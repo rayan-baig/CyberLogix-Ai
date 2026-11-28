@@ -1226,9 +1226,12 @@ function render(d, health) {
     calm && !s.low_battery ? "" :
     tile("Flat batteries", `${s.low_battery ?? 0}`,
          s.low_battery ? "replace before they go dark" : "all healthy"),
+    // 3.47.0: "32 out of range" was said under both this and Readings in
+    // range; where that tile says it, this one says what the record is.
     calm ? "" :
     tile("Readings logged", Number(s.readings_logged || 0).toLocaleString("en-US"),
-         `${Number(s.readings_breached || 0).toLocaleString("en-US")} out of range`),
+         inRangeSaysOut(s) ? "each one sealed in order"
+           : `${Number(s.readings_breached || 0).toLocaleString("en-US")} out of range`),
   ].join("");
   animateFigures($("tiles"));
   // "Heading for trouble" is the forecast's card: not shown at all on a
@@ -1429,6 +1432,13 @@ function Noun(count) {
    is out of range now, so "100%" never sits beside an open alert. The
    figure itself never rounds up to 100% while any reading was out
    (console_api.in_range_percent). */
+/* Whether the Readings in range tile's note gives the readings out of
+   range (inRangeNote's last case), so Readings logged needn't repeat it. */
+function inRangeSaysOut(s) {
+  return Boolean(s.compliance_ready && s.compliance_percent !== null && !s.open_incidents
+    && !s.sensors_breaching && s.readings_breached);
+}
+
 function inRangeNote(s) {
   const days = `last ${s.compliance_days} days`;
   const live = s.open_incidents || 0;
@@ -2717,8 +2727,19 @@ function plainAudit(detail) {
     const s = sensors.find((x) => x.sensor_id === id);
     return s ? ((s.location_name || "").trim() || id) : id;
   };
+  // 3.47.0: an alert by its code alone ("INC-2-PCST: food thrown away.")
+  // is the alert on its unit too, from the alerts this page loaded.
+  const incidents = (typeof state !== "undefined" && state.data && state.data.incidents) || [];
+  const alertOn = (code) => {
+    const i = incidents.find((x) => x && x.incident_id === code);
+    return i && i.sensor_id ? "the alert on " + named(i.sensor_id) : "an alert";
+  };
   let out = detail
     .replace(/\bINC-[A-Za-z0-9-]+ on ([A-Za-z0-9][A-Za-z0-9_-]*)/g, (_, id) => `The alert on ${named(id)}`)
+    .replace(/\bINC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\b/g, (code, at) => {
+      const words = alertOn(code);
+      return at === 0 ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+    })
     .replace(/\b(\d+(?:\.\d+)?)% escalator\b/g, "prices rise $1% a year");
   sensors.forEach((s) => {
     const name = (s.location_name || "").trim();
@@ -7694,7 +7715,7 @@ $("hook-form").addEventListener("submit", (event) => {
 $("hook-kind").addEventListener("change", () => {
   $("hook-target").placeholder = $("hook-kind").value === "pagerduty"
     ? "Events API v2 routing key"
-    : "https://hooks.slack.com/services/...";
+    : "https://hooks.slack.com/…";
 });
 
 /* The viewer sandbox blocks page-initiated downloads, so the CSV is opened

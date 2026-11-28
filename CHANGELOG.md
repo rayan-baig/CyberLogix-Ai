@@ -6,6 +6,87 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.47.0 — 2026-11-28
+
+Every Pilot answer now says what a question must ask for it to fit, and
+that is checked last, after the pick: a loose word match gives way to the
+next answer that fits, or to the honest note. Pilot answers a unit's limit
+and wait, the past, who can answer by role, what the alert text says and
+how many texts go out. /today after Close anyway says it's closed and when
+a new alert texts, once; plain words in Who did what; one count of the
+kinds of business. No price, plan, brand or sector offered has changed.
+
+- **Pilot: every answer has a fit.** Each review found about four new
+  confident wrong answers of one kind: "which of our three sites has the
+  most trouble" got "Yes... press Add site", "which fridge was the warmest
+  overnight" the warmest now, "how warm can the walk-in get before you
+  text me" its reading now, "how long do you hang on to the temperature
+  records" how to print the log. Every answer (all 99) now has a fit: the
+  cue the question must carry for it (adding a site needs add, open,
+  another or new and a site word; the status now needs no past period and
+  no limit asked about; the inspector's log needs print, log, inspector,
+  show or download; how long records are kept needs how long and keep,
+  store or hang on to; the pitch for a trade needs a visitor or "will it
+  work for"). A pick that doesn't fit gives way to the next candidate
+  that does (a past period to History, a limit to the unit's limit, the
+  other phrases the question fits, the answers its words surely point
+  at), else the honest note. A test fails when an answer has no fit.
+- **"Yes." or "No." only to a yes-or-no question.** "How do I add a
+  second location" and "what if nobody answers at 3am" started "Yes.";
+  an answer to a question that doesn't start with can, does, is, will and
+  the like starts with what it says. A greeting, a sorry or a please
+  around a question no longer hides it.
+- **Pilot: the limit and the wait.** "How warm can the walk-in get before
+  you text me" is the unit's own limit and wait, in the words the console
+  uses when a unit is added: "we alert if it stays over 41°F for 20
+  minutes, or at once if it reaches 56°F, so a door opened for a minute
+  wakes nobody", with Change limit and Alert wait.
+- **Pilot: the past is History.** A reading overnight, last night, at
+  3am or yesterday ("which fridge was the warmest overnight", "what was
+  the walk-in freezer at 6am") is the inspector's log and the unit's
+  History button, never the status now.
+- **Pilot answers the reviewer's misses:** who did you notify, alert,
+  tell, text, message or ping; who closed the bakery alert and why, what
+  we did with the food, what we lost in the bakery incident (that alert's
+  own story); "can Theo answer alerts" (from the people who can sign in,
+  by role: a viewer can't press I'm on it, and anyone texted can reply 1);
+  "turn the walk-in down to 36 please"; adding someone to the call list;
+  a food truck or a coffee cart (yes, with Wi-Fi or a hotspot that stays
+  on); what the alert text says (as the alert code writes it, in one text
+  of 160 characters); whether texts are capped (100 a day for a business,
+  15 on the trial, read from the server; one text a person an alert); a
+  registered company or a side project; the worst of our three sites.
+  A question nothing fits on an owner's own page is never offered "Will it
+  work for my café?".
+- **Checked against 363 new questions** (263 written and scored first,
+  then 100 unseen), as a visitor, an owner on /today, a business on the
+  trial and the demo's console with the bakery alert closed by hand.
+  Before: 526 of 1,052 right, 247 of them confident wrong answers; the
+  unseen 100, scored once before any further fix, 333 of 400 right, 42
+  confident wrong. After: all of them, and every earlier table still.
+- **/today after Close anyway.** "Closed by hand… We'll alert again"
+  above "Keep the food cold until it is back in range. It closes by itself
+  once it is cold" said it twice, and as if the alert were still open.
+  Now: "It's closed (Morgan closed it by hand at 3:35 PM), and it reads
+  45.9°F. If it's still over 41°F at 3:55 PM, a new alert texts the list;
+  keep the food cold until then", with the unit's own limit and time, and
+  no job below for the unit the headline already shows.
+- **Plain words.** Who did what said "INC-2-PCST: food thrown away"; it
+  says "The alert on Commissary / Prep fridge, bakery: food thrown away".
+  Pilot's trial count said "4 mores can be added": "4 more". The signup
+  page's kind of business says "Choose one" (it was cut off at 375px).
+- **One count of kinds of business.** /for says 19; Pilot's knowledge pack
+  said "12 industries in all". The pack now reads the count from the
+  server, from the same pages /for counts.
+- **A 320px console.** The pack address's Save sat 3px past the card; the
+  address box takes the full width under 360px. The Slack address's
+  example is shorter. The robot keeps off the demo's fridge cards and the
+  header on /for. "Readings logged" no longer repeats "32 out of range"
+  from "Readings in range" beside it.
+- Display only where it touches records: stored times stay UTC, and sealed
+  reports old and new still check as genuine.
+
+
 ## 3.46.0 — 2026-11-28
 
 Pilot tells an alert that is over as it happened, who it reached and

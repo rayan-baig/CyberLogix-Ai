@@ -381,3 +381,26 @@ test("3.40.0: three or more sensors that went quiet together are one card, not o
   assert.doesNotMatch(two.nodes.todo.innerHTML, /stopped together/);
   assert.equal((two.nodes.todo.innerHTML.match(/has gone quiet/g) || []).length, 2);
 });
+
+test("3.47.0: after Close anyway while still warm, the headline says it's closed and when a new alert texts, with the unit's limit, once", async () => {
+  const closedAt = new Date(Date.now() - 5 * 60000).toISOString();
+  const alertAt = new Date(Date.now() + 15 * 60000).toISOString();
+  const unit = Object.assign(fridge({ state: "watching", too: "warm", held_after_close: true, closed_by: "Morgan Hale", closed_at: closedAt,
+    alert_at: alertAt, out_since: closedAt, temperature_display: 45.9, temperature_unit: "F", far_display: 56 }, 45.9), { danger_above_display: 41 });
+  const { nodes, CLXWords } = await today(base({ sensors: [unit] }));
+  const at = CLXWords.clock(alertAt);
+  assert.match(nodes.verdict.innerHTML, /<h1>Walk-in fridge is still too warm<\/h1>/);
+  const p = nodes.verdict.innerHTML.replace(/&#39;/g, "'");
+  assert.ok(p.includes(`It's closed (Morgan closed it by hand at ${CLXWords.clock(closedAt)}), and it reads 45.9°F. If it's still over 41°F at ${at}, a new alert texts the list; keep the food cold until then.`), p);
+  assert.doesNotMatch(p, /closes by itself|We'll alert again/);
+  // Said once: no job below repeating the headline's unit.
+  assert.doesNotMatch(nodes.todo.innerHTML, /Walk-in fridge/);
+  // Beside an urgent job the headline is that job's, and the held unit's
+  // job says the same words.
+  const quiet = Object.assign(fridge({ state: "offline" }), { sensor_id: "Q-1", location_name: "Bar fridge", last_seen: new Date(Date.now() - 3 * 3600000).toISOString() });
+  const both = await today(base({ sensors: [unit, quiet] }));
+  const todo = both.nodes.todo.innerHTML.replace(/&#39;/g, "'");
+  assert.match(todo, /<strong>Walk-in fridge<\/strong>: still too warm at 45\.9°F\./);
+  assert.ok(todo.includes(`It's closed (Morgan closed it by hand at ${CLXWords.clock(closedAt)}). If it's still over 41°F at ${at}, a new alert texts the list; keep the food cold until then.`), todo);
+  assert.doesNotMatch(todo, /closes by itself/);
+});

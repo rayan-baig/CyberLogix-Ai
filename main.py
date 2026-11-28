@@ -883,6 +883,29 @@ def pilot_facts() -> Dict[str, str]:
         # joined by ";", so "Do you do florists?" finds the florists' page
         # and price, and any sector offered is recognised.
         "sectors": ";".join("|".join(row) for row in _sector_pages()),
+        # 3.47.0: how many kinds of business have a page at /for (the
+        # count /for itself shows), for the knowledge pack; and the daily
+        # ceilings on texts and calls (costs.py) and when a failed text is
+        # tried again, for Pilot's "is there a limit to how many texts?".
+        "sector-count": str(len(_sector_pages())),
+        **_message_caps(),
+    }
+
+
+def _message_caps() -> Dict[str, str]:
+    """The daily text and call ceilings for each business, read from
+    costs.py at serve time (they can be set by the environment), and the
+    minutes after an alert opens that a failed text is tried again."""
+    import costs
+    from domain import SMS_RETRY_AFTER_MINUTES
+
+    retry = [f"{m:g}" for m in SMS_RETRY_AFTER_MINUTES]
+    return {
+        "sms-per-day": str(costs.MAX_SMS_PER_DAY),
+        "trial-sms-per-day": str(costs.TRIAL_MAX_SMS_PER_DAY),
+        "calls-per-day": str(costs.MAX_VOICE_CALLS_PER_DAY),
+        "trial-calls-per-day": str(costs.TRIAL_MAX_VOICE_CALLS_PER_DAY),
+        "sms-retry": ", ".join(retry[:-1]) + f" and {retry[-1]}" if len(retry) > 1 else "".join(retry),
     }
 
 
