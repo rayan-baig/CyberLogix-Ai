@@ -2041,6 +2041,8 @@ html .pilot-foot > .pilot-compose { min-width: 0; }
    under the name. */
 @media (max-width: 359px) {
   #hook-form .row > #hook-target { flex: 1 1 100%; }
+  /* The pack address's Save sat 3px past the card at 320px (3.47.0). */
+  .addr-form .row > .grow { flex: 1 1 100%; }
   .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
   .site-row { flex-wrap: wrap; }
 }

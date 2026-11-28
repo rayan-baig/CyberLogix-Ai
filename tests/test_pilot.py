@@ -308,7 +308,20 @@ def test_the_packs_figures_are_the_ones_the_product_runs_on():
         f" and {SMS_RETRY_AFTER_MINUTES[-1]} minutes" in pack
     assert f"Growth (up to {PLAN_TIERS['growth']['max_sensors']} sensors" in pack
     assert f"Enterprise (up to {PLAN_TIERS['enterprise']['max_sensors']:,}" in pack
-    assert f"{len(INDUSTRY_PROFILES)} industries in all" in pack
+    # 3.47.0: the count of kinds of business is the one /for shows (its
+    # industries and trades), served to the pack, never written into it.
+    from main import _sector_pages
+    assert facts["sector-count"] == str(len(_sector_pages())) == str(len(INDUSTRY_PROFILES) + len(__import__("trades").index()))
+    assert "${f.sectorCount} kinds of business in all" in pack
+    assert "industries in all" not in pack
+    # 3.47.0: the text and call ceilings Pilot quotes are the ones costs.py
+    # enforces, and the retries the ones automation.py runs.
+    import costs
+    assert facts["sms-per-day"] == str(costs.MAX_SMS_PER_DAY)
+    assert facts["trial-sms-per-day"] == str(costs.TRIAL_MAX_SMS_PER_DAY)
+    assert facts["calls-per-day"] == str(costs.MAX_VOICE_CALLS_PER_DAY)
+    assert facts["trial-calls-per-day"] == str(costs.TRIAL_MAX_VOICE_CALLS_PER_DAY)
+    assert facts["sms-retry"] == ", ".join(str(m) for m in SMS_RETRY_AFTER_MINUTES[:-1]) + f" and {SMS_RETRY_AFTER_MINUTES[-1]}"
     assert f"Paying yearly gives {yearly_label()}" in pack
     for words in ("What you need", "If the power or the internet goes off", "proof of monitoring report",
                   "Simple view", "Advanced", "not a ruling", "STRENGTHS"):
@@ -525,3 +538,17 @@ console.log(JSON.stringify(pills.map((p) => [p.icon, p.label, p.link ? "link " +
     out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=20)
     assert out.returncode == 0, out.stderr[-1500:]
     return [tuple(row) for row in json.loads(out.stdout)]
+
+
+def test_pilots_alert_text_is_the_one_wording_sends():
+    """3.47.0: "What does the text message actually say?" is answered with
+    the alert text as wording.alert_sms builds it: the app's name first, the
+    unit and place, the reading and how far past the limit, the restaurant
+    line of what to check, and how to answer."""
+    import brand
+    import wording
+    config = (ROOT / "static/pilot-kryozyn.js").read_text()
+    assert wording.SMS_HEAD == f"{brand.APP_SHORT}: "
+    assert "`${F.appShort}: ${unit} at ${place}: ${limit + over}${scale}, ${over}${scale} above the ${limit}${scale} limit. " in config
+    assert f'{wording.ACTIONS["restaurant"]} {wording.SMS_ACK}`;' in config
+    assert f"({wording.SMS_LIMIT} characters)" in config

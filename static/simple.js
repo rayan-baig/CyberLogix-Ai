@@ -379,9 +379,11 @@ function verdict(units, jobs, paused, live, food, loss, left) {
          <p>Nobody has been texted about them yet. Each one says below when
             we will. Check the doors are shut and nothing warm went in.</p>`;
     } else if (c.held) {
+      const held = heldWords(out[0]);
+      heldShown = out[0].sensor_id;
       box.innerHTML =
         `<h1>${esc(name)} is still ${c.word === "Too cold" ? "too cold" : "too warm"}</h1>
-         <p>${esc(c.line)}</p>`;
+         <p>${esc(held.closed)} ${esc(held.next)}</p>`;
     } else {
       box.innerHTML =
         `<h1>${esc(name)} is ${c.word === "Too cold" ? "too cold" : "too warm"}</h1>
@@ -717,6 +719,33 @@ function quietGroupJob(group, units) {
     help: "/help#sensor-offline" };
 }
 
+/* After "Close anyway" while still out of range (3.47.0): the alert is
+   closed, and a new one texts the list if the unit is still out at its
+   time, said with its own limit. "Keep the food cold until it is back in
+   range. It closes by itself once it is cold" read as if the alert were
+   still open, and the headline and the job below said it twice. */
+function heldWords(unit) {
+  const c = unit.condition || {};
+  const scale = c.temperature_unit || unit.temperature_unit || "F";
+  const cold = c.too === "cold";
+  const value = cold ? unit.danger_below_display : unit.danger_above_display;
+  const limit = value != null ? `${cold ? "under" : "over"} ${value}°${scale}` : "out of range";
+  const at = c.alert_at ? CLXWords.clock(c.alert_at) : "";
+  const temp = c.temperature_display != null ? `${c.temperature_display}°${scale}` : "";
+  const who = c.closed_by ? CLXWords.person(null, c.closed_by) : "";
+  const when = c.closed_at ? ` at ${CLXWords.clock(c.closed_at)}` : "";
+  const how = who ? ` (${who} closed it by hand${when})` : when ? ` (closed by hand${when})` : "";
+  return {
+    closed: `It's closed${how}${temp ? `, and it reads ${temp}` : ""}.`,
+    closedBare: `It's closed${how}.`,
+    now: `still ${cold ? "too cold" : "too warm"}${temp ? ` at ${temp}` : ""}`,
+    next: `If it's still ${limit}${at ? ` at ${at}` : " when its wait is up"}, a new alert texts the list; keep the food cold until then.`,
+  };
+}
+// The unit whose "Close anyway" the headline shows, so its job below
+// isn't said twice.
+let heldShown = null;
+
 function render(data) {
   // One clock everywhere (3.45.0): the business's, labelled, as on the
   // console, the pack and the proof report; the reader's where it has none.
@@ -739,11 +768,10 @@ function render(data) {
     // Out of range inside its wait: nobody has been texted yet, and this
     // says exactly when we will, as the console's card does.
     if (state.state === "watching" && state.held) {
-      jobs.push({ now: false, mark: "!",
-        what: `<strong>${esc(name)}</strong>: ${esc(state.why)}`,
-        todo: "Keep the food somewhere cold until it is back in range. It "
-            + "closes by itself once it is cold, and a reading far past its "
-            + "limit alerts everyone at once." });
+      const held = heldWords(unit);
+      jobs.push({ now: false, mark: "!", held: unit.sensor_id,
+        what: `<strong>${esc(name)}</strong>: ${esc(held.now)}.`,
+        todo: `${held.closedBare} ${held.next}` });
     } else if (state.state === "watching") {
       jobs.push({ now: Boolean(state.overdue), mark: "!",
         what: `<strong>${esc(name)}</strong>: ${state.overdue ? "" : "watching. "}${esc(state.why)}`,
@@ -790,7 +818,9 @@ function render(data) {
   });
 
   const food = foodQuestions(data);
+  heldShown = null;
   const shownAbove = verdict(units, jobs, (data.account || {}).paused, live, food, data.recent_loss, setupLeft(data)) === true;
+  if (heldShown) jobs.splice(0, jobs.length, ...jobs.filter((j) => j.held !== heldShown));
   textsNote();
   const byId = Object.fromEntries(units.map((u) => [u.sensor_id, u]));
   (shownAbove ? food.slice(1) : food).forEach((i) => {

@@ -175,5 +175,5 @@ def test_pilot_reads_texts_off_from_the_page():
 
 
 def test_the_changelog_and_version_say_3_46_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.46.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.46.0")
+    # 3.47.0 followed; its entry stays in the changelog.
+    assert "## 3.46.0" in (ROOT / "CHANGELOG.md").read_text()
