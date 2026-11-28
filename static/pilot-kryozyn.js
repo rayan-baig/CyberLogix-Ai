@@ -90,6 +90,9 @@
     callsLive: d.callsLive || "",
     // The names, from brand.py through Pilot's script tag (main.pilot_facts).
     appName: d.appName || "", appShort: d.appShort || "", companyName: d.companyName || "",
+    // 3.46.0: the company's food-safety checklist app (brand.py), for "is
+    // this a real company?".
+    checklistApp: d.checklistApp || "",
   };
   // The summary's name, a label and a key in the word lists below.
   const DID_LABEL = `What ${F.appShort} did for you`;
@@ -439,7 +442,14 @@
     };
     return { units: fits.length ? fits : named, dayWord, onDay, any: Boolean(named.length || dayWord) };
   }
+  // A food named (3.46.0: "is the custard safe"): Kryozyn can't judge food,
+  // so that first, then how long the unit was over its limit.
   function foodAnswer(ctx) {
+    const named = foodNamed(said(ctx));
+    const lead = named ? `${F.appShort} can't tell you whether the ${words(named).toLowerCase()} is safe: it reads the air in the fridge, not the food. Your own food safety rules decide, with someone looking at and probing it. What ${F.appShort} can tell you is how long the unit was over its limit.\n\n` : "";
+    return lead + foodMeasured(ctx);
+  }
+  function foodMeasured(ctx) {
     const dd = overview();
     if (!dd) return `${RULE}\n\n${NOT_A_RULING}\n\n${NOT_LOADED}`;
     const units = Array.isArray(dd.sensors) ? dd.sensors : [];
@@ -680,6 +690,11 @@
     const mine = live.filter((i) => !i.site_wide && near && near.some((u) => u.sensor_id === i.sensor_id));
     if (mine.length) return explainAlert(mine[0], dd, live.length - 1);
     if (!near && live.length) return explainAlert(live[0], dd, live.length - 1);
+    // An alert that is over (3.46.0): "how long did it take us to respond
+    // to the bakery alert" got "No alert is open... check the door". With
+    // no word for now in the question ("now", "still", "currently", "is
+    // it"), the unit's alert of the last 7 days answers it.
+    if (near && !PRESENT_CUE.test(typed) && recentAlerts(dd, near).length) { lastTopic = "pastalert"; return pastAlertAnswer(ctx); }
     const lines = [];
     if (named.length === 1) {
       const u = named[0];
@@ -705,7 +720,8 @@
     const other = live.filter((i) => !i.site_wide)[0];
     if (other) {
       const u = units.find((x) => x.sensor_id === other.sensor_id) || { sensor_id: other.sensor_id };
-      lines.push(`The alert open now is on **${unitName(u)}**: ask **What does this alert mean?**`);
+      // Within a place named, never another place's unit by name (3.46.0).
+      lines.push(scope.places.length ? "Another alert is open, elsewhere: ask **What does this alert mean?**" : `The alert open now is on **${unitName(u)}**: ask **What does this alert mean?**`);
     }
     return lines.join("\n\n");
   }
@@ -809,17 +825,25 @@
   // Signed in, "Why did nobody get a text?": what the alert's own delivery
   // record says (texts off, failed, or how many went), never a list of
   // people.
-  function deliveryAnswer() {
+  function deliveryAnswer(ctx) {
     const dd = overview();
     if (!dd) {
       return ownPage && signedIn() ? NOT_LOADED
         : "Sign in to see what happened to an alert's texts: [sign in](/console). Each alert keeps a record of every text: who it went to, and whether it went through.";
     }
+    // A person named ("why didn't Priya get a text"): whether that alert
+    // was texted to them, from its own rows (3.46.0).
+    const typed = ctx && typeof ctx.label === "string" ? ctx.label : "";
+    const rowsOf = (x) => (Array.isArray(x.sms_fanout) ? x.sms_fanout.filter(Boolean) : []);
+    const named = typed && (dd.incidents || []).some((x) => rowsOf(x).some((r) => wordsIn(typed).includes(stemWord(String(firstName(r.contact_name)).toLowerCase()))));
+    if (named && !textsOffNow()) return whoToldAnswer(ctx);
+    // Texts off on this server (3.46.0): that is why, whatever the alert.
+    if (textsOffNow()) return TEXTS_OFF(ctx).replace(/^\*\*Texts are off on this server\*\*/, "**Because texts are off on this server**");
     const units = Array.isArray(dd.sensors) ? dd.sensors : [];
     const mine = (dd.incidents || []).filter((i) => i && !i.site_wide);
     const live = liveAlerts(dd).filter((i) => !i.site_wide);
     const i = live[0] || mine.slice().sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)))[0];
-    const check = `Check each number under **Who gets alerts**, then press **Send a test alert** to see one arrive. [Open Who gets alerts](${TEAM_LINK})`;
+    const check =`Check each number under **Who gets alerts**, then press **Send a test alert** to see one arrive. [Open Who gets alerts](${TEAM_LINK})`;
     if (!i) return `No alert has gone out yet, so nobody has been texted.\n\n${check}`;
     const name = unitName(units.find((u) => u.sensor_id === i.sensor_id) || { sensor_id: i.sensor_id });
     const at = clock(i.opened_at);
@@ -1019,12 +1043,15 @@
       return `**${unitName(u).split("/").pop().trim()}**${multi && u.site_name ? ` at ${words(u.site_name)}` : ""}${limit ? ` (limit ${limit})` : ""}`;
     });
     const how = `Press **Change limit** on its card${onConsole ? "" : " in the console"} (the **Fridges** tab), type ${to || "the new limit"} under **Text us if it goes over**, and press **Save**.`;
+    // "Set the walk-in to 38" (3.46.0): the thermostat is the unit's own.
+    const thermostat = /\b(?:set|put|turn|bring|keep)\b/i.test(typed) && !/\blimits?\b|\bthresholds?\b|\balarm\w*|\balert\w*|\bgo(?:es)? off\b|\btrigger\w*/i.test(typed)
+      ? `${F.appShort} can't change a unit's own temperature: it only reads, and the thermostat is set on the unit itself. To be alerted ${to ? `above ${to}°` : "at a different temperature"} instead, change its limit.\n\n` : "";
     if (which.length) {
       const who = "An owner or operator can change it; Pilot doesn't change limits for you.";
-      return which.length === 1 ? `For ${which[0]}: ${how} ${who}`
-        : `${how} ${who}\n\nThe ${which.length} that fit:\n${which.map((w) => `- ${w}`).join("\n")}`;
+      return thermostat + (which.length === 1 ? `For ${which[0]}: ${how} ${who}`
+        : `${how} ${who}\n\nThe ${which.length} that fit:\n${which.map((w) => `- ${w}`).join("\n")}`);
     }
-    return `Every fridge and freezer has its own limit. ${how} A fridge starts at ${fig(F.fridgeLimit, "41")}°F and a freezer at ${fig(F.freezerLimit, "10")}°F.${ownPage && signedIn() ? "" : " [Start a free trial](/signup)"}`;
+    return `${thermostat}Every fridge and freezer has its own limit. ${how} A fridge starts at ${fig(F.fridgeLimit, "41")}°F and a freezer at ${fig(F.freezerLimit, "10")}°F.${ownPage && signedIn() ? "" : " [Start a free trial](/signup)"}`;
   }
 
   // "Sum up my fridges" (core 1.4.2's screenChip, on the console and
@@ -1359,6 +1386,27 @@
   // The manifest (display: standalone) and the console's service worker
   // make it installable from the browser; there is no app-store app.
   const APP = () => `There's no app to download from an app store: ${F.appShort} installs from the browser. Open [the console](/console) on your phone and add it to your home screen (on an iPhone: **Share**, then **Add to Home Screen**; on Android: the browser's menu, then **Install app**). It opens full screen, like an app.\n\nAlerts come by text${F.callAfterMinutes ? ", and on plans with calls by phone," : ""} whether it is open or not.`;
+  // One alert in a line (3.44.0), as the week's list and the story of one
+  // alert say it: "**Commissary / Prep fridge, bakery**, 1:11 PM (worst
+  // 46.5°F): closed by hand while still out of range at 46.0°F, answered
+  // in 1 hour 6 minutes, food thrown away".
+  function alertLine(i, dd) {
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const u = units.find((x) => x.sensor_id === i.sensor_id) || { sensor_id: i.sensor_id };
+    const name = i.site_wide ? "Several fridges at once" : unitName(u);
+    const at = clock(i.opened_at);
+    const answered = i.acknowledged_at ? outFor(i.opened_at, i.acknowledged_at) : "";
+    const worst = !i.site_wide && i.peak_display != null ? degrees(i.peak_display, u, dd) : "";
+    // How it closed, as the pack says it (3.44.0): "closed by hand
+    // while still out of range at 46.5°F" when that is what happened.
+    const shut = i.closed_out_of_range ? `closed by hand while still out of range${i.close_display != null ? ` at ${degrees(i.close_display, u, dd)}` : ""}`
+      : i.closed_how === "itself" ? "back in range by itself" : i.closed_how === "fixed_then_itself" ? "said fixed, then back in range by itself"
+        : i.closed_how === "person" ? "closed by hand once back in range" : "closed";
+    const how = i.state === "resolved" ? `${shut}${answered ? `, answered in ${answered}` : ""}`
+      : i.state === "acknowledged" ? "open, someone is on it" : "open, nobody has answered yet";
+    const food = i.product_disposition === "discarded" ? ", food thrown away" : i.product_disposition === "unaffected" ? ", food kept" : "";
+    return `- **${name}**${at ? `, ${at}` : ""}${worst ? ` (worst ${worst})` : ""}: ${how}${food}`;
+  }
   // 3.43.0: a unit, a place or a day asked about ("Was the Old Mill
   // freezer alert on Wednesday handled?", "Who answered the Wednesday
   // alert?"): those alerts only, from the page's own record. They got
@@ -1367,6 +1415,9 @@
     const dd = overview();
     if (!dd) return NOT_LOADED;
     const typed = said(ctx);
+    // One alert that is over, by its unit or as "the last alert" (3.46.0):
+    // its own story, from when it opened to the food.
+    if (typed && pastOneAsked(typed)) return pastAlertAnswer(ctx);
     const units = Array.isArray(dd.sensors) ? dd.sensors : [];
     // The last 7 days, or the month asked about (3.45.0).
     const day = typed ? dayIn(typed) : null;
@@ -1380,23 +1431,7 @@
     // For a month on one page, the proof report; this list is what the
     // page has.
     const monthNote = month ? `\n\nFor a whole month on one page, an owner makes the **proof of monitoring** report on the ${onConsole ? "" : "console's "}**Proof** tab: every alert, how fast it was answered, and how much of the month each sensor was watched.` : "";
-    const unitOf = (i) => units.find((u) => u.sensor_id === i.sensor_id) || { sensor_id: i.sensor_id };
-    const line = (i) => {
-      const u = unitOf(i);
-      const name = i.site_wide ? "Several fridges at once" : unitName(u);
-      const at = clock(i.opened_at);
-      const answered = i.acknowledged_at ? outFor(i.opened_at, i.acknowledged_at) : "";
-      const worst = !i.site_wide && i.peak_display != null ? degrees(i.peak_display, u, dd) : "";
-      // How it closed, as the pack says it (3.44.0): "closed by hand
-      // while still out of range at 46.5°F" when that is what happened.
-      const shut = i.closed_out_of_range ? `closed by hand while still out of range${i.close_display != null ? ` at ${degrees(i.close_display, u, dd)}` : ""}`
-        : i.closed_how === "itself" ? "back in range by itself" : i.closed_how === "fixed_then_itself" ? "said fixed, then back in range by itself"
-          : i.closed_how === "person" ? "closed by hand once back in range" : "closed";
-      const how = i.state === "resolved" ? `${shut}${answered ? `, answered in ${answered}` : ""}`
-        : i.state === "acknowledged" ? "open, someone is on it" : "open, nobody has answered yet";
-      const food = i.product_disposition === "discarded" ? ", food thrown away" : i.product_disposition === "unaffected" ? ", food kept" : "";
-      return `- **${name}**${at ? `, ${at}` : ""}${worst ? ` (worst ${worst})` : ""}: ${how}${food}`;
-    };
+    const line = (i) => alertLine(i, dd);
     const scope = typed ? scopeOf(typed, dd) : null;
     if (scope && (scope.unknown || scope.ambiguous.length)) return notHere(scope, dd);
     const narrowed = Boolean(scope && (scope.units.length || scope.places.length));
@@ -1410,6 +1445,24 @@
       const who = /\bwho\b/i.test(typed) ? "\n\nPilot doesn't name people: who answered and who closed it are on the alert itself, under **Alerts**." : "";
       const between = /\b(?:warmest|hottest|highest|peak|how (?:warm|cold|hot)|coldest|lowest|max(?:imum)?|top)\b/i.test(typed)
         ? `\n\nEach alert keeps its worst reading. For every reading in between, open the **Log for an inspector** on the ${onConsole ? "" : "console's "}**Proof** tab.` : "";
+      // This morning, this afternoon or this evening (3.46.0), on the
+      // business's clock: "this morning" listed a 1:11 PM alert. The rest
+      // of today's are said too, by when.
+      const part = day && day.word === "today" && shown.length ? partIn(typed) : null;
+      if (part) {
+        const inPart = shown.filter((i) => { const b = bizAt(i.opened_at); return b && partOfHour(b.hour) === part; });
+        const rest = shown.filter((i) => !inPart.includes(i));
+        const NUM = ["no", "one", "two", "three", "four", "five", "six"];
+        const restWords = ["morning", "afternoon", "evening"].filter((p) => p !== part).map((p) => {
+          const got = rest.filter((i) => { const b = bizAt(i.opened_at); return b && partOfHour(b.hour) === p; });
+          return got.length ? `${NUM[got.length] || got.length} this ${p} at ${got.map((i) => clock(i.opened_at)).filter(Boolean).join(" and ")}` : "";
+        }).filter(Boolean);
+        const later = { morning: 0, afternoon: 12, evening: 17 }[part] > (bizAt(Date.now()) || { hour: 0 }).hour ? " yet" : "";
+        if (!inPart.length) {
+          return `Nothing${which} this ${part}${later}${restWords.length ? `; ${restWords.join(", and ")}` : ", and no other alert today"}${rest.length ? `:\n${rest.slice(0, 6).map(line).join("\n")}` : "."}${who}${between}`;
+        }
+        return `**${count(inPart.length, "alert")}**${which} this ${part}:\n${inPart.slice(0, 6).map(line).join("\n")}${restWords.length ? `\n\nAnd ${restWords.join(", and ")}.` : ""}${who}${between}`;
+      }
       if (!shown.length) {
         const rest = all.length && !(month && !narrowed) ? ` ${all.length === 1 ? "There was 1 alert" : `There were ${all.length} alerts`} on other units${month ? "" : " or days"} ${span}: ask **${month ? "How many alerts this month?" : "How many alerts this week?"}**`
           : month ? "" : " Every fridge and freezer stayed in range, or came back before anybody needed to be texted.";
@@ -1584,9 +1637,21 @@
     const month = dd.this_month || {};
     const usd0 = (v) => `$${Math.round(Number(v)).toLocaleString("en-US")}`;
     if (roi.loss_avoided_usd) {
-      return `**About ${usd0(roi.loss_avoided_usd)} of food kept in the last ${roi.period_days || 30} days**: ${count(roi.quantified_saves, "closed alert")} with the food recorded as kept. It is an estimate of what a typical fridge or freezer of each kind holds${roi.return_multiple ? `, ${roi.return_multiple}× the subscription` : ""}.`;
+      // What it is made of (3.46.0): "about $4,000, 8.9× the subscription"
+      // beside one kept alert read as inflated. Each alert where the food
+      // was kept, at what a typical unit of its kind holds; an estimate,
+      // never a count of this business's stock.
+      const kept = (Array.isArray(roi.detail) ? roi.detail : []).filter((r) => r && r.caught_failure && r.loss_avoided_usd);
+      const parts = kept.length ? Object.values(kept.reduce((acc, r) => {
+        const k = `${r.loss_avoided_usd}|${r.stock_kind || ""}`;
+        acc[k] = acc[k] || { n: 0, usd: r.loss_avoided_usd, kind: r.stock_kind };
+        acc[k].n += 1;
+        return acc;
+      }, {})).map((x) => `${count(x.n, "alert")} × ${usd0(x.usd)}${x.kind ? `, what a typical ${words(x.kind)} holds` : ""}`) : [];
+      const basis = parts.length ? parts.join("; ") : `${count(roi.quantified_saves, "closed alert")} with the food recorded as kept, at what a typical fridge or freezer of that kind holds`;
+      return `**An estimate: about ${usd0(roi.loss_avoided_usd)} of food kept in the last ${roi.period_days || 30} days.** It is ${basis}, counted for each alert closed with the food recorded as kept. It is not a count of your own stock, and alerts where the food was thrown away or nobody said count nothing.`;
     }
-    if (month.food_usd) return `**About ${usd0(month.food_usd)} of food kept this month**: an estimate of what a typical fridge or freezer of each kind holds.`;
+    if (month.food_usd) return `**An estimate: about ${usd0(month.food_usd)} of food kept this month**, at what a typical fridge or freezer of each kind holds, for each alert closed with the food recorded as kept. It is not a count of your own stock.`;
     return "Nothing counted yet: the figure is the food recorded as **kept** on closed alerts, and there hasn't been one in the last 30 days. No alert is a good month.";
   }
   // "Is anything about to go wrong?": the forecast's own figure on each
@@ -1962,6 +2027,32 @@
     return `I can't find a unit or a location called “${words(scope.unknown)}”${where}, so I won't guess with another one's numbers.${
       names.length ? ` ${scope.places.length ? "There" : "Yours"}: ${names.join(", ")}${units.length > names.length ? `, and ${units.length - names.length} more` : ""}.` : ""} Ask **Which fridges need me?** for all of them.`;
   }
+  // The day ("2026-11-28") and the hour (0 to 23) a moment falls on, on
+  // the business's clock where the page knows it (words.js, 3.45.0), else
+  // the reader's (3.46.0): "this morning" listed a 1:11 PM alert.
+  function bizAt(iso) {
+    const t = typeof iso === "number" ? iso : Date.parse(iso || "");
+    if (!Number.isFinite(t)) return null;
+    const d = new Date(t);
+    const w = W();
+    const z = w && typeof w.zone === "function" ? w.zone() : null;
+    if (z) {
+      try {
+        const p = {};
+        new Intl.DateTimeFormat("en-US", { timeZone: z, year: "numeric", month: "2-digit", day: "2-digit", hour: "numeric", hourCycle: "h23" })
+          .formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+        return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24 };
+      } catch (_) { /* an unknown zone: the reader's clock */ }
+    }
+    const pad = (n) => String(n).padStart(2, "0");
+    return { day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hour: d.getHours() };
+  }
+  // Morning is before noon, afternoon noon to 5 PM, evening after, on the
+  // business's clock.
+  const partOfHour = (h) => (h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
+  const PART_ASK = /\bthis (morning|afternoon|evening)\b|\b(morning|afternoon|evening)(?:'|’)?s?\s+(?:alerts?|alarms?|texts?|problems?)\b|^\s*(?:any(?:thing)?|alerts?)\b[^?]*\b(?:in the|this) (morning|afternoon|evening)\b/i;
+  const partIn = (text) => { const m = PART_ASK.exec(String(text || "")); return m ? (m[1] || m[2] || m[3]).toLowerCase() : null; };
+  const isToday = (iso) => { const a = bizAt(iso); const b = bizAt(Date.now()); return Boolean(a && b && a.day === b.day); };
   // A day asked about: {word, on, test(iso)}, or null.
   function dayIn(text) {
     const lower = String(text || "").toLowerCase();
@@ -1985,7 +2076,7 @@
       return { word: "last night", on: false, test: (iso) => { const t = ms(iso); return t >= midnight(1) + 17 * 3600000 && t < midnight(0) + 9 * 3600000; } };
     }
     if (/\byesterday\b/.test(lower)) return { word: "yesterday", on: false, test: (iso) => { const t = ms(iso); return t >= midnight(1) && t < midnight(0); } };
-    if (/\btoday\b|\bthis (?:morning|afternoon|evening)\b|\bearlier\b/.test(lower)) return { word: "today", on: false, test: (iso) => ms(iso) >= midnight(0) };
+    if (/\btoday\b|\bthis (?:morning|afternoon|evening)\b|\bearlier\b|\b(?:morning|afternoon|evening)(?:'|’)?s? (?:alerts?|alarms?)\b/.test(lower)) return { word: "today", on: false, test: (iso) => isToday(iso) };
     if (/\b(?:over )?(?:the |this |last )?weekend\b/.test(lower)) {
       return { word: "at the weekend", on: false, test: (iso) => { const t = ms(iso); const d = new Date(t).getDay(); return Number.isFinite(t) && (d === 0 || d === 6) && Date.now() - t < 7 * 24 * 3600 * 1000; } };
     }
@@ -2147,15 +2238,46 @@
     if (scope.unknown || scope.ambiguous.length) return notHere(scope, dd);
     const ids = scope.units.length ? new Set(scope.units.map((u) => u.sensor_id)) : null;
     const mine = (dd.incidents || []).filter((i) => i && !i.site_wide && (!ids || ids.has(i.sensor_id)));
-    const live = liveAlerts(dd).filter((i) => (ids ? !i.site_wide && ids.has(i.sensor_id) : true));
+    // A day asked about (3.46.0: "was anyone notified today"): that day's
+    // alerts only, this morning on the business's clock.
+    const day = dayIn(typed);
+    const part = day && day.word === "today" ? partIn(typed) : null;
+    const onDay = (x) => !day || ((day.month ? Date.parse(x.opened_at || "") >= day.since && Date.parse(x.opened_at || "") < day.until : day.test(x.opened_at))
+      && (!part || partOfHour((bizAt(x.opened_at) || { hour: 0 }).hour) === part));
+    const live = liveAlerts(dd).filter((i) => (ids ? !i.site_wide && ids.has(i.sensor_id) : true)).filter(onDay);
     const week = Date.now() - 7 * 24 * 3600 * 1000;
-    const i = live[0] || mine.filter((x) => Date.parse(x.opened_at || "") >= week)
-      .sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)))[0];
+    const recent = mine.filter((x) => (day ? onDay(x) : Date.parse(x.opened_at || "") >= week))
+      .sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)));
+    const i = live[0] || recent[0];
     const named = scope.units.length === 1 ? ` on **${unitName(scope.units[0])}**` : "";
-    if (!i) return `No alert${named} in the last 7 days, so nobody has been told about one. Who would be texted now: ask **Who gets the texts?**`;
+    const when = day ? (part ? ` this ${part}` : day.on ? ` on ${day.word}` : ` ${day.word}`) : " in the last 7 days";
+    if (!i) return `No alert${named}${when}, so nobody has been told about one.${day ? "" : " Who would be texted now: ask **Who gets the texts?**"}`;
+    // A person asked about by first name ("did Priya get the text"): from
+    // the alerts' own rows, never anyone's number.
+    const rowsOf = (x) => (Array.isArray(x.sms_fanout) ? x.sms_fanout.filter(Boolean) : (x.sms_delivery ? [x.sms_delivery] : []));
+    const known = [...new Set((dd.incidents || []).flatMap((x) => rowsOf(x).map((r) => firstName(r.contact_name))).filter(Boolean))];
+    const asked = wordsIn(typed);
+    const person = known.find((n) => asked.includes(stemWord(String(n).toLowerCase())));
+    if (person) {
+      const nameOf = (x) => (x.site_wide ? "several fridges at once" : unitName(units.find((u) => u.sensor_id === x.sensor_id) || { sensor_id: x.sensor_id }));
+      const got = rowsOf(i).filter((r) => firstName(r.contact_name) === person);
+      const others = [...new Set(rowsOf(i).map((r) => firstName(r.contact_name)).filter((n) => n && n !== person))];
+      const at = clock(i.opened_at);
+      const fake = rowsOf(i).length && rowsOf(i).every((r) => r.demo) ? " (a pretend text: nothing is really sent from the demo)" : "";
+      if (got.length) {
+        const through = got.some((r) => r.delivered);
+        return `**Yes: ${person} was texted** about **${nameOf(i)}**${at ? ` (${at})` : ""}${fake}${fake ? "" : through ? ", and the phone network took it" : ", but it didn't go through"}.${others.length ? ` So were ${listed(others)}.` : ""}${fake || through ? " If it still isn't on the phone, check the number under **Who gets alerts**." : ""}`;
+      }
+      const lines = [`**No: ${person} wasn't texted** about **${nameOf(i)}**${at ? ` (${at})` : ""}.${others.length ? ` It went to ${listed(others)}${fake}.` : ""}`];
+      if (dd.texted_by_rotation) lines.push(`With your rotation, an alert is texted to whoever is on call then (and anyone in no rotation), not to everyone on the list.`);
+      const before = recent.concat(mine).find((x) => x !== i && rowsOf(x).some((r) => firstName(r.contact_name) === person));
+      if (before) lines.push(`${person} was texted for **${nameOf(before)}**${clock(before.opened_at) ? ` (${clock(before.opened_at)})` : ""}.`);
+      return lines.join("\n\n");
+    }
     const name = i.site_wide ? "several fridges at once" : unitName(units.find((u) => u.sensor_id === i.sensor_id) || { sensor_id: i.sensor_id });
     const at = clock(i.opened_at);
-    const head = `${live[0] ? "" : `No alert${named} is open right now. The last one, on`}${live[0] ? `The alert on **${name}**` : ` **${name}**`}${at ? ` (${at})` : ""}`;
+    const head = day && !live[0] ? `The alert${when}, on **${name}**${at ? ` (${at})` : ""}`
+      : `${live[0] ? "" : `No alert${named} is open right now. The last one, on`}${live[0] ? `The alert on **${name}**` : ` **${name}**`}${at ? ` (${at})` : ""}`;
     const closed = i.state === "resolved";
     const rows = Array.isArray(i.sms_fanout) ? i.sms_fanout.filter(Boolean) : (i.sms_delivery ? [i.sms_delivery] : []);
     const lines = [];
@@ -2197,6 +2319,182 @@
     "Until it is set up, alerts still open and show at the top of the page, but nobody is texted or phoned, so keep an eye on the page and check the fridges with a thermometer.",
     `What to do: tell whoever runs ${F.appShort} for you (the banner's own note, on hover, says what they set). Once texts are on, the banner goes, and **Send a test alert** on the **Team** tab checks they arrive.`,
   ].join("\n\n");
+
+  // ---------------------------------------------------------------- 3.46.0
+  //
+  // An alert that is over, asked about ("how long did it take us to
+  // respond to the bakery alert", "was the old mill freezer alert our
+  // fault"): when it opened, how quickly it was answered, how it closed
+  // and the food, from its own record. Never "No alert is open... check
+  // the door", and never a verdict on whose fault it was.
+  const PRESENT_CUE = /\b(?:now|right now|currently|at the moment|still|ongoing|is|are|isn'?t|aren'?t|keeps?|keeping)\b|\b(?:what|how)(?:'|’)s\b/i;
+  const FAULT_ASK = /\bfault\b|\bblame\b|\bcaus(?:e|ed|ing)\b|\bwhy\b|\breason\b|\bwent wrong\b|\b(?:something|anything) wrong\b|\bmistake\b|\bresponsible\b|\bslow\b|\btoo long\b|\bproperly\b/i;
+  // A unit's alerts of the last 7 days, newest first.
+  function recentAlerts(dd, near, since) {
+    const ids = near ? new Set(near.map((u) => u.sensor_id)) : null;
+    const from = since !== undefined ? since : Date.now() - 7 * 24 * 3600 * 1000;
+    return (dd.incidents || []).filter((i) => i && !i.site_wide && (!ids || ids.has(i.sensor_id)) && Date.parse(i.opened_at || "") >= from)
+      .sort((a, b) => String(b.opened_at).localeCompare(String(a.opened_at)));
+  }
+  function pastAlertAnswer(ctx) {
+    if (!(ownPage && signedIn())) {
+      return ownPage ? NOT_LOADED
+        : "Signed in, I can tell you about an alert that is over, from its own record: when it opened, how quickly it was answered, how it closed and what happened to the food. [Sign in](/console)";
+    }
+    const dd = overview();
+    if (!dd) return NOT_LOADED;
+    const typed = said(ctx);
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const scope = scopeOf(typed, dd);
+    if (scope.unknown || scope.ambiguous.length) return notHere(scope, dd);
+    const near = scope.units.length ? scope.units : scope.places.length ? scope.here : null;
+    const day = dayIn(typed);
+    const pool = recentAlerts(dd, near, day && day.month ? day.since : undefined)
+      .filter((i) => !day || day.month || day.test(i.opened_at));
+    const which = scope.units.length === 1 ? ` on **${unitName(scope.units[0])}**`
+      : scope.units.length ? ` on the ${scope.units.length} units that fit` : scope.places.length ? ` at **${placeWord(scope)}**` : "";
+    const when = day ? (day.on ? ` on ${day.word}` : ` ${day.word}`) : " in the last 7 days";
+    if (!pool.length) {
+      const other = recentAlerts(dd, null)[0];
+      const elsewhere = other && near ? ` The last alert was on **${unitName(units.find((u) => u.sensor_id === other.sensor_id) || { sensor_id: other.sensor_id })}**${clock(other.opened_at) ? ` (${clock(other.opened_at)})` : ""}: ask **How many alerts this week?**` : "";
+      return `No alert${which}${when}, so there is nothing to look back on.${elsewhere}`;
+    }
+    const i = pool[0];
+    const u = units.find((x) => x.sensor_id === i.sensor_id) || { sensor_id: i.sensor_id };
+    const who = (full) => (full ? `**${firstName(full)}**` : "");
+    // The alert in a line, as the week's list says it, then the rest.
+    const limit = limitDegrees(u.danger_above_display, u, dd);
+    const lines = [`${alertLine(i, dd).replace(/^- /, "")}.${limit ? ` Its limit is ${limit}.` : ""}`];
+    // How quickly it was answered.
+    if (i.acknowledged_at && i.acknowledged_by_name) lines.push(`It was answered by ${who(i.acknowledged_by_name)}.`);
+    else if (!i.acknowledged_at && i.state === "resolved") lines.push("Nobody pressed **I'm on it** before it closed.");
+    else if (!i.acknowledged_at && i.state !== "acknowledged") lines.push(`Press ${ON_IT} to say someone has it.`);
+    // How it closed, and who closed it.
+    if (i.state === "resolved") {
+      const by = who(i.resolved_by_name);
+      const at = clock(i.resolved_at);
+      const out = outFor(i.out_since || i.opened_at, i.out_until || i.resolved_at);
+      if (i.closed_out_of_range) {
+        const after = outFor(i.opened_at, i.resolved_at);
+        lines.push(`${by || "Someone"} closed it${at ? ` at ${at}` : ""}${after ? `, ${after} after it opened` : ""}${i.close_note ? `, with the reason “${words(i.close_note)}”` : ""}; the unit was still watched after that.`);
+      } else if (i.closed_how === "itself" || i.closed_how === "fixed_then_itself" || (!i.closed_how && i.back_to_normal_on_its_own)) {
+        lines.push(`It came back in range${at ? ` at ${at}` : ""}${out ? `, after ${out} out of range` : ""}.`);
+      } else {
+        lines.push(`${by || "Someone"} closed it${at ? ` at ${at}` : ""}, once it was back in range${out ? ` (out of range for ${out})` : ""}.`);
+      }
+    }
+    // The food: thrown away or kept is in the line; who said so, or that
+    // nobody has.
+    const fate = i.product_disposition;
+    if (i.food_auto) lines.push("The food was recorded as safe by itself: it was out for only a short time.");
+    else if (fate && fate !== "discarded" && i.food_answered_by_name) lines.push(`${who(i.food_answered_by_name)} recorded the food as kept.`);
+    else if (!fate && i.state === "resolved") lines.push("Nobody has said yet what happened to the food.");
+    const note = i.corrective_action && i.corrective_action !== i.close_note ? words(i.corrective_action) : "";
+    if (note) lines.push(`What was written on it${i.corrective_action_by_name ? ` (${who(i.corrective_action_by_name)})` : ""}: “${note}”`);
+    if (FAULT_ASK.test(typed)) {
+      lines.push(`Pilot can't say why it happened or whose fault it was: the record shows what the sensor read and who did what, not the cause.${note || i.close_note
+        ? " What was written on it is your team's own account."
+        : " Nobody has written down what was found: a line on the alert puts it in the record, for an inspector or an insurer."}`);
+    }
+    if (pool.length > 1) lines.push(`There ${pool.length === 2 ? "was 1 more alert" : `were ${pool.length - 1} more alerts`}${which}${when}: ask **How many alerts this week?**`);
+    return lines.join("\n\n");
+  }
+
+  // Texts off on this server, as the page knows it (health's
+  // message_delivery): true, false, or null when the page doesn't say.
+  function textsOffNow() {
+    try {
+      const bridge = onConsole ? window.KryozynConsole : onToday ? window.KryozynToday : null;
+      if (bridge && typeof bridge.textsOff === "function") {
+        const v = bridge.textsOff();
+        if (v === true || v === false) return v;
+      }
+    } catch (_) { /* the page doesn't say */ }
+    return null;
+  }
+  // "Why didn't I get a text when I pressed Send a test?" got how to press
+  // it. With texts off, that is why; with them on, what to check
+  // (contacts.test_alert: each person's result shows under the button).
+  function testFailAnswer() {
+    const off = signedOwn() ? textsOffNow() : null;
+    if (off) {
+      return [
+        "**Because texts are off on this server**: a test is recorded, but nobody's phone gets it. The result under **Send a test alert** says “recorded, not texted” for each person.",
+        `It isn't your plan (every plan sends texts) and it isn't a switch in the console: whoever runs ${F.appShort} for you sets up its text service. Until then, alerts still open and show at the top of the page, but nobody is texted or phoned.`,
+      ].join("\n\n");
+    }
+    return [
+      `${off === false ? "Texts are on for this server, so the test went to the phone network. " : ""}What to check:`,
+      "- **The result under the button.** Each person shows “handed to the network” or why not (a failed number, or “recorded, not texted” when texts are off on this server).",
+      "- **That you are on the list.** The test goes to the people under **Who gets alerts**, not to the person who pressed it.",
+      "- **The number.** With its country code (+1 for the US and Canada), and a mobile, not a landline: press **Edit** beside it to fix it.",
+      "- **The phone.** Signal, and that it isn't filtering texts from unknown senders as spam.",
+      "- **How often.** One test every ten minutes and five a day; a press past that says so instead of sending.",
+      "",
+      `Still nothing with “handed to the network” beside your name? Tell whoever runs ${F.appShort} for you: the text service's own log says what the phone network did with it.${signedOwn() ? ` [Open Who gets alerts](${TEAM_LINK})` : " [Sign in](/console)"}`,
+    ].join("\n");
+  }
+  // WhatsApp, Telegram, Signal, Messenger: none. Texts to mobiles (and calls
+  // on plans with them); an owner can add Slack, Teams, PagerDuty or any
+  // web address under How we reach you (webhooks.py); email copies.
+  const CHANNELS = () => [
+    `**No WhatsApp, Telegram, Signal or Messenger.** Alerts go out as ordinary text messages to each mobile under **Who gets alerts**${F.callAfterMinutes ? `, and on plans with calls, as a phone call when nobody answers within ${fig(F.callAfterMinutes, "10")} minutes` : ""}. A text needs no app and arrives on any phone.`,
+    `An owner can also send every alert to **Slack**, **Microsoft Teams**, **PagerDuty** or any web address, under **How we reach you** on the console's **Alerts** tab; each alert is also emailed once, as a copy, to the business's own email address.`,
+  ].join("\n\n");
+  // "Is this a real company?": what the pages say (brand.py: "A product of
+  // MTRX Horizyn"; the agreements at /legal; sealed reports at /verify).
+  const COMPANY = () => [
+    `**${F.appName || F.appShort} is a product of ${F.companyName || "its company"}**${F.checklistApp ? `, which also makes ${F.checklistApp}, a food-safety checklist app` : ""}.`,
+    `The agreements you accept at sign-up (the terms, the privacy statement and what is promised) are on [the agreements page](/legal). Every reading is sealed, and anyone can check that a report from ${F.appShort} is genuine at [/verify](/verify).`,
+    `To judge it for yourself: [see it live](/demo) with pretend fridges, or try it free for ${fig(F.trialDays, "14")} days with no card. [Start a free trial](/signup)`,
+  ].join("\n\n");
+  // "How many sensors am I using out of my plan?": the account's own
+  // count (licenses: seats_used of seats_total) and what the plan covers.
+  function usageAnswer() {
+    const dd = own();
+    if (!dd) {
+      return ownPage && signedIn() ? NOT_LOADED
+        : `Signed in, the console shows how many sensors you use: the top of the page says “12/50 units”. The free trial takes up to ${fig(F.trialUnits, "5")}, Starter up to ${fig(F.starterUnits, "3")}, and Growth ${fig(F.unitsPerLocation, "10")} a location before each extra one is $${fig(F.extraUnit, "15")} a month. [Sign in](/console)`;
+    }
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const t = dd.tenant || {};
+    const used = Number.isFinite(Number(t.seats_used)) && t.seats_used != null ? Number(t.seats_used) : units.length;
+    const total = Number(t.seats_total) || null;
+    const plan = (dd.subscription && dd.subscription.plan) || (dd.account && dd.account.plan) || t.plan || "";
+    const lines = [`**${count(used, "sensor")} in use${total ? `, of ${total} your account allows` : ""}.**`];
+    if (plan === "trial" || onTrialNow()) {
+      const cap = Number(fig(F.trialUnits, "5"));
+      const left = Math.max(0, cap - used);
+      lines.push(`The free trial takes up to ${cap}: ${left ? `${count(left, "more")} can be added` : "that is all of them"}. A paid plan takes more.`);
+    } else if (plan === "starter") {
+      lines.push(`Starter takes up to ${fig(F.starterUnits, "3")} at one location; Growth takes more. [Compare plans](/pricing)`);
+    } else if (plan === "growth" || plan === "") {
+      const per = Number(fig(F.unitsPerLocation, "10"));
+      const sites = [...new Set(units.map((u) => u.site_name).filter(Boolean))];
+      const each = sites.map((s) => ({ s, n: units.filter((u) => u.site_name === s).length }));
+      lines.push(`On Growth each location covers up to ${per} fridges and freezers; each one past that is $${fig(F.extraUnit, "15")} a month.${each.length ? ` Yours: ${each.map((x) => `${words(x.s)} ${x.n}`).join(", ")}${each.some((x) => x.n > per) ? "" : `, all within the ${per}`}.` : ""}`);
+    }
+    lines.push(`The **Money** tab shows what that comes to; **Add a fridge or freezer** adds one.`);
+    return lines.join("\n\n");
+  }
+  // "Which site has the most problems?": the alerts of the last 30 days
+  // on the page, counted by location.
+  function worstSiteAnswer() {
+    const dd = own();
+    if (!dd) return ownPage && signedIn() ? NOT_LOADED : "Signed in, I can count each location's alerts from your own record. [Sign in](/console)";
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const sites = [...new Set(units.map((u) => u.site_name).filter(Boolean))];
+    if (sites.length < 2) return "You have one location, so there is nothing to compare. Ask **How many alerts this week?** for its alerts.";
+    const since = Date.now() - 30 * 24 * 3600 * 1000;
+    const siteOf = (i) => (units.find((u) => u.sensor_id === i.sensor_id) || {}).site_name;
+    const recent = (dd.incidents || []).filter((i) => i && !i.site_wide && Date.parse(i.opened_at || "") >= since);
+    const tally = sites.map((s) => ({ s, n: recent.filter((i) => siteOf(i) === s).length })).sort((a, b) => b.n - a.n);
+    if (!recent.length) return `**No alerts at any of your ${sites.length} locations in the last 30 days**, so none stands out.`;
+    const top = tally.filter((x) => x.n === tally[0].n);
+    const lead = top.length === 1 ? `**${words(top[0].s)}**, with ${count(top[0].n, "alert")} in the last 30 days.`
+      : `**A tie**: ${listed(top.map((x) => words(x.s)))}, with ${count(top[0].n, "alert")} each in the last 30 days.`;
+    return `${lead}\n${tally.map((x) => `- ${words(x.s)}: ${x.n}`).join("\n")}\n\nA count of alerts, not a verdict on a kitchen: one unit with a worn door seal can be most of it. Ask about a location by name for its alerts.`;
+  }
 
   // Words a typed question may use for each answer or link that needs no
   // key (core 1.4.2, matchTyped). With no key, "Is my walk-in fridge OK?"
@@ -2385,6 +2683,14 @@
     { id: "whotold", labels: [], ask: "Who has been told about this alert?", answer: whoToldAnswer },
     { id: "closedhand", labels: [], ask: "What does Closed by hand mean?", answer: CLOSED_HAND },
     { id: "textsoff", labels: [], ask: "Why are texts off?", answer: TEXTS_OFF },
+    // 3.46.0: an alert that is over, a test text that didn't come, WhatsApp,
+    // the company, the sensors used and the location with the most alerts.
+    { id: "pastalert", labels: [], ask: "What happened with that alert?", answer: pastAlertAnswer, only: () => ownPage && signedIn() },
+    { id: "testfail", labels: [], ask: "Why didn't my test text come?", answer: testFailAnswer },
+    { id: "channels", labels: [], ask: "Can I get alerts on WhatsApp?", also: ["whatsapp", "telegram", "messenger", "imessage"], answer: CHANNELS },
+    { id: "company", labels: [], ask: "Is this a real company?", answer: COMPANY },
+    { id: "usage", labels: [], ask: "How many sensors am I using?", answer: usageAnswer, only: () => ownPage && signedIn() },
+    { id: "worstsite", labels: [], ask: "Which location has the most alerts?", answer: worstSiteAnswer, only: () => ownPage && signedIn() },
     { id: "seeing", labels: ["What am I seeing?"], answer: () => DEMO_WHAT, only: () => path === "/demo" },
     { id: "demo", labels: ["See it live"], answer: DEMO_LINK },
     { id: "signin", labels: ["How do I sign in?"], answer: () => SIGN_IN, only: () => !signedIn() },
@@ -2409,7 +2715,7 @@
   // names, and what is not about one alarm ("the alert wait", "who gets
   // the walk-in alerts").
   const UNIT_WORDS = /\b(?:fridges?|freezers?|coolers?|walk-?ins?|refrigerators?|chillers?|units?|display|cold room)\b/i;
-  const ALARM_NOT = /\b(?:wait|delay|limits?|thresholds?|who|whom|turn off|switch off|stop|mute|pause|how many|this week|last week|calls?|texts?|sms|cost|price|false|test|nobody|no one|answer(?:ed)?|mean|means)\b/i;
+  const ALARM_NOT = /\b(?:wait|delay|limits?|thresholds?|who|whom|staff|team|people|employees?|crew|turn off|switch off|stop|mute|pause|how many|this week|last week|calls?|texts?|sms|cost|price|false|test|nobody|no one|answer(?:ed)?|mean|means)\b/i;
   // 3.42.0, for the phrases below. The food asked about ("is the food
   // still ok", "should I throw out the milk", "can I still serve the
   // fish"); not food safety in general ("raw chicken above cooked", a
@@ -2480,7 +2786,12 @@
   // Something in the past: the 7-day history, or for a visitor the honest
   // note, never the alert open now or which unit needs you now.
   const PAST_STRONG = /\b(?:yesterday|last night|last week|this week|past week|(?:last|past) (?:7|seven) days|last month|earlier(?: today| on)?|this morning|ago|over the weekend|last weekend|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!s))\b/i;
-  const PAST_WEAK = /\bwho (?:closed|shut|resolved)\b|\b(?:was|were|did|had)\b(?:(?!\b(?:will|would|should|could|can|if)\b)[^?])*\b(?:handled|answered|acknowledged|closed|dealt with|responded(?: to)?|sorted|picked up|happen(?:ed)?)\b|\b(?:last|previous|latest|most recent) (?:alert|alarm|warning)s?\b|\bhow many times (?:did|has|have|was)\b|\b(?:any|were there|was there)\b[^?]*\b(?:alerts?|alarms?|problems?|issues?|warm)\b[^?]*\bovernight\b|\b(?:was|were|did)\b[^?]*\b(?:warm|alarm\w*|alert\w*|go off|went off)\b[^?]*\bovernight\b/i;
+  // 3.46.0: how long an alert took to answer, whose fault it was, why it
+  // happened or what caused it ("how long did it take us to respond to the
+  // bakery alert", "was the old mill freezer alert our fault") are about
+  // an alert that is over: they got "No alert is open... check the door".
+  const PAST_ONE = /\bhow (?:long|fast|quick(?:ly)?|soon)\b[^?]*\b(?:did|was|were|had)\b[^?]*\b(?:respond\w*|answer\w*|react\w*|deal\w*|dealt|pick\w* up|picked up|sort\w*|clos\w*|get to it|stay(?:ed)? (?:warm|open|out))\b|\b(?:take|took|taken|taking)\b[^?]*\b(?:to )?(?:respond|answer|react|get answered|deal with|sort)\b|\bresponse time\b|\btime to respond\b|\b(?:our|my|whose|anyone(?:'|’)?s|somebody(?:'|’)?s|someone(?:'|’)?s|staff(?:'|’)?s?|the team(?:'|’)?s) fault\b|\bat fault\b|\bwho(?:'|’)?s to blame\b|\bwho (?:caused|was responsible)\b|\bwhat caused\b|\b(?:the )?reason for (?:the|that|this|our|my)\b|\bwhy did\b(?![^?]*\b(?:i|we|you|my phone)\b[^?]*\b(?:get|got|receive|texted|called|phoned|woken)\b)|\bdid (?:we|i|they|someone|anyone|the team|my staff) (?:do (?:something|anything) wrong|take too long|answer (?:it )?in time|deal with it)\b|\b(?:were|was) (?:we|i|they) (?:too )?slow\b|\bwhen did (?:the|that|this|our|my)\b[^?]*\b(?:alert|alarm)\w*\b|\bwhen did\b[^?]*\blast (?:alert|alarm|go off)\w*|\bhow long ago\b[^?]*\b(?:alert|alarm)\w*|\bwhen was the last (?:alert|alarm)\b|\bdid (?:we|i|they|someone|somebody|anyone|anybody|the team|my staff|staff) (?:\w+ )?(?:deal with|respond to|react to|answer|pick up|handle|sort)\b[^?]*\b(?:in time|quickly|fast|properly|well|right|soon enough|too slowly|late)\b|\bhow did (?:we|i|they|you|the team|my staff|staff|everyone|someone)\b[^?]*\b(?:respond|react|deal|handle)\w*|\bdid (?:the|that|this|my|our|it)\b[^?]*\bcome back\b|\bhow long (?:before|until|till) (?:anyone|anybody|someone|somebody|we|i|they)\b[^?]*\b(?:responded|answered|reacted|picked up|dealt)\b|\bwas (?:the )?door (?:left )?(?:open|ajar)\b|\bwhat (?:note|notes|reason|comment)s?\b[^?]*\b(?:left|written|given|added|put)\b|\bwhat did [a-z]+ (?:write|note|put down)\b|\bwas the (?:food|stock) (?:kept|thrown|binned)\b|\bhow long (?:was|were|did)\b[^?]*\b(?:out of range|out|warm|too warm|over|above)\b|\bwhat happened (?:to|with) (?:the|that|this|our|my) (?:[\w-]+ ){0,3}?(?:alert|alarm|problem|issue|incident)\b|\b(?:did|was|were|had)\b[^?]*\b(?:alert|alarm|warm|go(?:es)? off|went off|happen)\w*\b[^?]*\btoday\b|\bhow (?:quick(?:ly)?|fast|slow) (?:were|was) (?:we|i|they|you|the team|staff|everyone|someone)\b|\bhow long did (?:we|i|they|you|the team|staff|someone|anyone) (?:leave|let|take)\b|\bcause of (?:the|that|this|our|my)\b|\bhow did (?:the|that|this|our|my)\b[^?]*\b(?:alert|alarm|problem)s?\b[^?]*\b(?:end|finish|close|get closed|get sorted|go)\b|\bdid (?!(?:anyone|anybody|someone|somebody|we|i|you|they|it|everyone|nobody)\b)[a-z]+ (?:sort|deal with|close|handle|fix)(?: out)?\b[^?]*\b(?:alert|alarm|problem)\b|\bhow long (?:was|were|did)\b[^?]*\b(?:alert|alarm)\b[^?]*\b(?:open|last|go on)\b/i;
+  const PAST_WEAK = new RegExp(String.raw`\bwho (?:closed|shut|resolved)\b|\b(?:was|were|did|had)\b(?:(?!\b(?:will|would|should|could|can|if)\b)[^?])*\b(?:handled|answered|acknowledged|closed|dealt with|responded(?: to)?|sorted|picked up|happen(?:ed)?)\b|\b(?:last|previous|latest|most recent) (?:alert|alarm|warning)s?\b|\bhow many times (?:did|has|have|was)\b|\b(?:any|were there|was there)\b[^?]*\b(?:alerts?|alarms?|problems?|issues?|warm)\b[^?]*\bovernight\b|\b(?:was|were|did)\b[^?]*\b(?:warm|alarm\w*|alert\w*|go off|went off)\b[^?]*\bovernight\b|${PAST_ONE.source}`, "i");
   const PAST_NOT = /\b(?:pay|paid|bill|billed|billing|invoice|charged?|price|cost|cancel\w*|trial|refund|will|going to|next|tomorrow|tonight|on[\s-]*call|rota|rotation|shift|plan|every|wi-?fi|internet|power|outage|router|electricity|blackout|logs?|inspectors?|inspections?|health|records?|reports?|export|print|pdf|download|summary|saved?|nobody|no one|no-one)\b|\bwhat happens\b|\bdo for (?:me|us)\b|\bdone for\b/i;
   // Earlier today (3.45.0): "did anyone answer the alert from this
   // afternoon" got "No alert is open". Only about something that happened
@@ -2542,7 +2853,8 @@
   //   - several questions at once get the honest note.
   // Places and units it can't pin down exactly are said so by the answers
   // themselves (scopeOf: notHere).
-  const DATA_TOPICS = new Set(["status", "reading", "week", "warmest", "sites", "alarm", "alert", "food", "oncall", "forecast", "lossnote", "delivery", "whotold"]);
+  const DATA_TOPICS = new Set(["status", "reading", "week", "warmest", "sites", "alarm", "alert", "food", "oncall", "forecast", "lossnote", "delivery", "whotold",
+    "pastalert", "usage", "worstsite"]);
   const TIME_OF_DAY = /\b\d{1,2}(?:[:.]\d{2})?\s?(?:am|pm|a\.m\b\.?|p\.m\b\.?)(?![a-z])|\b\d{1,2}:\d{2}\b|\bo['’]?\s?clock\b|^\s*at (?:[1-9]|1[0-2])\b(?![.\d])|\bat (?:[1-9]|1[0-2])(?:[:.][0-5]\d)?\b(?![.\d])(?=[^?]*\b(?:morning|evening|afternoon|tonight|last night|in the night|midnight)\b)|\b\d{1,2} in the (?:morning|evening|afternoon|night)\b|\b(?:from|between) \d{1,2} (?:till|until|to|and) \d{1,2}\b/i;
   const DAY_NAME = "(?:mon|tues|wednes|thurs|fri|satur|sun)day";
   const IF_ASK_RE = new RegExp(`\\bif\\b|\\bwhat if\\b|\\bwould\\b|\\bsuppos(?:e|ing)\\b|\\bimagin(?:e|ing)\\b|\\bin case\\b|\\bshould (?:the|a|an|my|our|it|any|one)\\b[^?]*\\b(?:fail|die|break|stop|go|warm|pack)|\\bwhen(?:ever)? (?:the |a |an |my |our |one |any )?[\\w ,'’-]{0,40}?\\b(?:fails?|dies|breaks?(?: down)?|stops? working|packs? (?:in|up)|conks? out|goes (?:off|down|warm|wrong)|gets? (?:warm|too warm)|loses? power)\\b|\\b(?:a|on a|any) ${DAY_NAME}\\b|\\bon a (?:bank )?holiday\\b|\\bon christmas\\b`, "i");
@@ -2642,11 +2954,38 @@
   // Who an alert reached ("who has been told about this", "who got the
   // alert", "has anyone been texted about the bakery fridge"): the past,
   // never who would get one (that is "Who gets the texts?").
+  // 3.46.0: "which of my staff got notified about the bakery problem" (it
+  // got the pitch for bakeries), "did Priya get the text", "who received
+  // the bakery alert", "were my staff told", "how many people were texted".
+  const TOLD_WORDS = "(?:told|notified|alerted|texted|informed|contacted|messaged|warned)";
+  const NOTE_WORDS = "(?:texts?|texted|alerts?|alerted|alarms?|messages?|notifications?|notified|sms)";
+  const WHO_TOLD_MORE = new RegExp([
+    `\\b(?:which|what)(?: ones?)?(?: of)? (?:my |our |the )?(?:[\\w-]+ )?(?:staff|people|team|employees?|members? of (?:my |our |the )?(?:staff|team|crew)|team members?|crew|workers?|numbers?|phones?|chefs?|managers?|persons?)\\b[^?]*\\b(?:got|were|was|have been|has been|had|received|saw)\\b[^?]*\\b(?:${TOLD_WORDS}|${NOTE_WORDS})\\b`,
+    `\\bdid (?!you\\b|it\\b|that\\b|this\\b)[a-z'’]+(?: [a-z'’]+){0,3} (?:get|receive|see|got)\\b(?: (?:the|a|an|that|this|my|our|any|his|her|their))?(?: [\\w-]+){0,3}? ?${NOTE_WORDS}\\b`,
+    `\\bdid (?:the|that|this|my|our) (?:[\\w-]+ ){0,3}?(?:text|alert|alarm|message)s? (?:reach|get to|go to|go out to)\\b`,
+    `\\bwho did (?:the|that|this|my|our) (?:[\\w-]+ ){0,3}?(?:alert|alarm|text)s? (?:text|go to|reach|notify|alert|wake|call)\\b`,
+    `\\bwho (?:got|received|has had|has got|saw|was sent) (?:the |this |that |an |my |our )?(?:[\\w-]+ ){0,3}?(?:alert|text|alarm|message|notification)s?\\b`,
+    `\\bwho got ${TOLD_WORDS}\\b`, `\\bwho got it\\b`, `\\bwho knew\\b`,
+    `\\b(?:did|has|have|was|were) (?:anyone|anybody|someone|somebody) else (?:get |been |got )?${TOLD_WORDS}\\b`,
+    `\\b(?:was|were) (?:i|we) (?:ever )?${TOLD_WORDS}\\b`,
+    `\\b(?:was|were|have|has) (?:any of )?(?:my |our |the |any )?(?:[\\w-]+ ){0,2}?(?:staff|people|team|employees?|crew|chefs?|managers?|workers?)(?: (?:been|all))? ${TOLD_WORDS}\\b`,
+    `\\bhow many (?:people|staff|numbers|phones|persons|of (?:my|our|the) [\\w-]+)\\b[^?]*\\b(?:${TOLD_WORDS}|got (?:the |a |an )?(?:[\\w-]+ ){0,2}?(?:texts?|alerts?|alarms?|messages?))`,
+  ].join("|"), "i");
   function whoToldAsked(t) {
     const text = String(t || "");
     if (/\b(?:wi-?fi|password|price|prices|plan|bill|invoice|change|news|update)\b/i.test(text)) return false;
-    // A day asked about is the history's ("was anybody texted on saturday").
-    if (PAST_STRONG.test(text) || PAST_TODAY.test(text) || /\btoday\b/i.test(text)) return false;
+    // A day asked about (3.46.0: "was anyone notified today") is that day's
+    // alerts, said by whoToldAnswer; a week or a month is the history's.
+    if (/\b(?:last|this|past) (?:week|month)\b|\b(?:7|seven|30|thirty) days\b|\bhow many (?:alerts|alarms|times)\b/i.test(text)) return false;
+    // Another day ("was anybody texted on saturday") is the history's.
+    if (PAST_STRONG.test(text.replace(/\bthis morning\b|\bearlier today\b/gi, " "))) return false;
+    // "Why didn't I get a text?" is the delivery's.
+    if (/\bwhy\b|\b(?:didn'?t|did not|not|never|nobody|no one)\b/i.test(text)) return false;
+    // "Did we get an alert last night?", "did the bakery get an alert
+    // today" ask whether there was one.
+    if (/\bdid (?:the|my|our)\b[^?]*\bget (?:an?|any) (?:[\w-]+ )?(?:alerts?|alarms?)\b/i.test(text)) return false;
+    if (/\bdid (?:we|i|us) (?:get|have|receive) (?:an?|any|the)? ?(?:[\w-]+ )?(?:alerts?|alarms?)\b/i.test(text)) return false;
+    if (WHO_TOLD_MORE.test(text)) return true;
     return /\bwho(?:'s|’s| has| have| was| were)? (?:been )?(?:told|notified|alerted|texted|informed|contacted)\b(?! (?:if|when|whenever))|\bwho (?:got|received|has had|has got) (?:the |this |that |an |my )?(?:alert|text|alarm|message|notification)s?\b|\bwho knows about\b|\bwho (?:has|have|was|were) (?:the |this |that |my |our )?(?:[\w-]+ ){0,3}?(?:alert|text|alarm)s? (?:gone|been sent|sent|been) to\b|\bwho did (?:the |this |that |my |our )?(?:[\w-]+ ){0,3}?(?:alert|text|alarm)s? go to\b|\b(?:has|have|was|were) (?:anyone|anybody|someone|somebody|the team|everyone|(?!(?:we|you|they|i|it|us|he|she|there)\b)[A-Za-z]+) (?:been )?(?:told|texted|notified|alerted|informed)\b|\bdid (?:the|my|our|that|this) (?:text|alert)s? (?:reach|get to|go to) (?:anyone|anybody|someone|people|everyone)\b/i.test(text);
   }
   // A door opened ("will the alarm go off every time a cook opens the
@@ -2685,7 +3024,86 @@
     const scope = scopeOf(text, dd);
     return Boolean(scope.units.length || ((scope.unknown || scope.ambiguous.length) && UNIT_WORDS.test(text)));
   }
+  // ---------------------------------------------------------------- 3.46.0, for the phrases
+  //
+  // One alert that is over, asked about by its unit or as "the last alert"
+  // (how long it took to answer, whose fault, why, how it closed): that
+  // alert's own story. A day, a week or "any alerts" is the list (week).
+  function pastOneAsked(t) {
+    const text = String(t || "");
+    const whoDid = namedNow(text) && /\bwho (?:answered|acknowledged|responded to|took|dealt with|closed)\b|\bhow (?:was|did)\b[^?]*\b(?:clos|handl|answer|respon|deal|sort)\w*/i.test(text);
+    if (!pastAsked(text) && !PAST_ONE.test(text) && !whoDid) return false;
+    if (/\bhow many\b|\bany\b|\b(?:alerts|alarms|problems|issues|incidents)\b|\b(?:this|last|past) (?:week|month)\b|\btoday\b|\bthis (?:morning|afternoon|evening)\b|\bearlier today\b|\byesterday\b|\blast night\b|\bovernight\b|\bweekend\b|\b(?:7|seven|30|thirty) days\b|\baverage\b|\btypical(?:ly)?\b|\busually\b/i.test(text)) return false;
+    if (new RegExp(`\\b${DAY_NAME}(?:'|’)?s?\\b`, "i").test(text)) return false;
+    if (/\b(?:pay|paid|bill|invoice|price|cost|trial|plan|password|sign(?:ed)? up|sensor key|wi-?fi|power)\b/i.test(text)) return false;
+    const target = namedNow(text) || /\b(?:the|that|this|our|my) (?:last |latest |previous |most recent )?(?:alert|alarm|problem|incident)\b|\blast (?:alert|alarm)\b/i.test(text);
+    const one = PAST_ONE.test(text) || /\bwho (?:closed|shut|resolved|answered)\b|\bhow (?:was|did)\b[^?]*\b(?:clos|handl|answer|respon|deal|sort)\w*|\b(?:handled|dealt with|sorted|answered|closed|happen(?:ed)?|went wrong|come back)\b/i.test(text);
+    return Boolean(target && one);
+  }
+  // An owner asking about their own units, alerts or people (3.46.0):
+  // "which of my staff got notified about the bakery problem" got the
+  // pitch for bakeries. Never the trade's answer when signed in.
+  function ownAsked(t) {
+    if (!(ownPage && signedIn())) return false;
+    const text = String(t || "");
+    return /\b(?:my|our)\b[^?]*\b(?:staff|people|team|crew|employees?|alerts?|alarms?|fridges?|freezers?|units?|sensors?|problems?|issues?|readings?)\b|\b(?:alerts?|alarms?|problems?|issues?|notified|texted|told|alerted|warm\w*|too cold|temp(?:erature)?s?|readings?|fault|respon\w*|reacted|answered|closed|today|this (?:morning|afternoon|evening)|earlier|yesterday|last (?:night|week))\b/i.test(text)
+      || (/\b(?:my|our) (?:bakery|bar|deli|caf[eé]|kitchen|shop|restaurant|pub|diner)(?![a-z])/i.test(text) && !/\bfor (?:my|our) (?:small |little )?(?:bakery|bar|deli|caf[eé]|kitchen|shop|restaurant|pub|diner)(?![a-z])/i.test(text))
+      || (namedNow(text) && /\bthe (?:bakery|bar|deli|caf[eé]|pastry|kitchen)\b/i.test(text));
+  }
+  // A food named ("is the custard safe", "can we still serve the cream
+  // cakes from the bakery fridge"): the food answer, which says Kryozyn
+  // can't judge food. Never a cooking or holding temperature.
+  const FOOD_NOUN = /\b(?:custards?|cream(?: cakes?)?|cakes?|cheesecakes?|milk|dairy|cheeses?|butter|yogh?urts?|chicken|meat|beef|pork|lamb|fish|seafood|prawns?|shrimp|salmon|sandwich(?:es)?|salads?|eggs?|ice[\s-]?cream|desserts?|pastr(?:y|ies)|tarts?|pies|ham|sauces?|soups?|leftovers|produce|veg(?:etables?)?|fruit|berries)\b/i;
+  // The food named, if any: never a unit's own name ("the pastry fridge",
+  // "Prep fridge, pastry", "the dairy cooler").
+  function foodNamed(t) {
+    const text = String(t || "").replace(new RegExp(`${FOOD_NOUN.source}[\\s,-]+(?:${UNIT_NOUNS}|walk-?ins?|units?|case|cases)\\b`, "gi"), " ");
+    const m = FOOD_NOUN.exec(text);
+    if (!m) return null;
+    const dd = own();
+    const names = dd && Array.isArray(dd.sensors) ? dd.sensors.map((u) => wordsIn(u.location_name || "")).flat() : [];
+    // A unit's word ("dairy", "ice cream") is the food when the question
+    // says where it is kept ("the dairy from the bakery fridge").
+    const unitWord = wordsIn(m[0]).every((w) => names.includes(w));
+    return unitWord && !/\b(?:from|in|out of|inside|after)\b/i.test(text) ? null : m[0];
+  }
+  function foodNamedAsked(t) {
+    const text = String(t || "");
+    if (!foodNamed(text)) return false;
+    // "We sell ice cream from a cart" says what the business is.
+    if (/\b(?:we|i) (?:sell|make|serve|bake|do|run|have|own)\b/i.test(text)) return false;
+    if (/\btemp(?:erature)?s?\b|\bdegrees\b|\bhow (?:hot|cold|warm)\b|\brecipes?\b|\bcook(?:ed|ing)?\b|\breheat\w*|\bheld at\b|\bfreez(?:e|ing) (?:it|them)\b|\bprice\b|\bcost\b/i.test(text)) return false;
+    return /\b(?:safe|ok|okay|good|fine|alright|all right|still|bin|throw|toss|chuck|discard|serve|use|sell|eat|keep|spoil\w*|gone off|go(?:ne)? bad)\b/i.test(text);
+  }
+  // A unit set to a figure ("set the walk-in to 38"): its limit, and that
+  // the thermostat is the unit's own.
+  function setFigureAsked(t) {
+    const text = String(t || "");
+    if (/\bset[\s-]?up\b|\bquiet\b|\bnight\b|\bwait\b|\bminutes?\b|\bmins?\b|\bhours?\b/i.test(text)) return false;
+    const m = /\b(?:set|put|turn|change|make|bring|keep)\b(?: (?:the|my|our))?(?: [\w,'’-]+){0,5}? (?:to|at|down to|up to|on) -?\d{1,3}(?:\.\d)?(?:\s*(?:°\s*[cf]?|degrees?(?: [cf])?|f|c))?\s*[?.!]*\s*$/i.exec(text);
+    return Boolean(m) && (UNIT_WORDS.test(text) || namedNow(text) || /\bwalk-?ins?\b/i.test(text));
+  }
+  // The sensors used out of the plan, and the location with the most
+  // alerts (3.46.0).
+  function usageAsked(t) {
+    const text = String(t || "");
+    if (/\b(?:cheapest|starter|growth|enterprise|cost|price|how much|pay)\b/i.test(text) && !/\bmy\b|\bour\b|\bam i\b|\bare we\b/i.test(text)) return false;
+    return /\bhow many (?:sensors?|units?|fridges? and freezers?|devices?)\b[^?]*\b(?:am i|are we|have i|have we)\b[^?]*\b(?:using|used|got)\b|\bhow many (?:sensors?|units?) (?:have i|have we|am i|are we|do i) (?:used|using|got left)\b|\b(?:sensors?|units?) (?:used|in use|left)\b(?! for)|\b(?:near|close to|reached|hit|at|over) (?:my|our|the) (?:sensor|unit|plan)(?:(?:'|’)s)? (?:limit|cap|allowance|maximum|max)\b|\b(?:sensor|unit) (?:limit|allowance|cap|count|quota)\b|\bhow many (?:more )?(?:sensors?|units?|fridges?)\b[^?]*\b(?:can (?:i|we) still (?:add|have)|left|remaining|does my plan|on my plan|in my plan)\b|\bhow many more (?:sensors?|units?|fridges?)\b[^?]*\bcan (?:i|we) (?:add|have)\b|\bout of (?:my|our) (?:plan|allowance|limit)\b/i.test(text);
+  }
+  const WORST_SITE = /\b(?:which|what) (?:(?:one )?of (?:my|our|the) )?(?:sites?|locations?|restaurants?|kitchens?|stores?|branch(?:es)?|places?|venues?|shops?)\b[^?]*\b(?:most|more|worst|least reliable)\b|\bworst (?:site|location|restaurant|kitchen|store|branch|venue)\b|\bmost (?:alerts|alarms|problems|issues)\b[^?]*\b(?:by|per|at which|which) (?:site|location|restaurant|kitchen)\b|\bwhere do (?:most|the most)\b[^?]*\b(?:alerts|alarms|problems|issues)\b|\b(?:site|location)s? (?:alarms?|alerts?) the most\b|\b(?:alerts|alarms|problems) (?:by|per) (?:site|location)\b/i;
   const PHRASES = [
+    // 3.46.0, first: WhatsApp and the like; whether the company is real;
+    // a test text that didn't come.
+    [/\bwhats ?app\b|\btelegram\b|\b(?:facebook )?messenger\b|\bimessage\b|\bviber\b|\bwechat\b|\b(?:signal|whats ?app) or (?:signal|whats ?app)\b|\bon signal\b|\bvia signal\b/i, "channels"],
+    [/\b(?:real|legit(?:imate)?|genuine|trustworthy|proper|actual) (?:company|business|firm|outfit)\b|\bis (?:this|it|kryozyn|this (?:app|site|service|company)) (?:legit(?:imate)?|real|a scam|a real (?:company|business)|genuine|trustworthy)\b|\bwho(?:'|’)?s behind\b|\bwho is behind\b|\bwho (?:makes|made|owns|runs|built|created|developed) (?:this|it|kryozyn|the app|this app|this service|this site|you)\b|\bwhat company (?:is|makes|owns|runs)\b|\bwhat company is this\b|\b(?:are you|is kryozyn) a (?:real )?(?:company|business)\b|\bwhich company\b|\bcompany behind\b|\bbehind (?:this|it|kryozyn)(?: app| service| site)?\s*[?.!]*\s*$/i, "company"],
+    [{ test: (t) => /\btest(?:s|ed|ing)?\b/i.test(String(t || "")) && !/\btest[\s-]?drive\b/i.test(String(t || ""))
+      && /\b(?:didn'?t|did not|never|nothing|not (?:received|receiv\w*|arriv\w*|com\w*|work\w*|get|got|show\w*)|no (?:text|message|sms)|got nothing|hasn'?t|haven'?t|wasn'?t|won'?t|doesn'?t|isn'?t|failed|why no)\b/i.test(String(t || "")) }, "testfail"],
+    // Why an alert's text didn't come: the delivery record (texts off
+    // first), never the unit's alarm.
+    [/\bwhy (?:no|not a|wasn'?t (?:there )?an?|weren'?t (?:there )?any) (?:texts?|sms|messages?)\b|\bwhy (?:didn'?t|did not|did nobody|did no ?one|hasn'?t|haven'?t|wasn'?t|weren'?t)\b[^?]*\b(?:texts?|texted|sms|messages?)\b|\bwhy (?:didn'?t|did not)\b[^?]*\b(?:get|got|receive)\b[^?]*\b(?:alerts?|alarms?|notifications?|notified)\b|\bhow come\b[^?]*\b(?:never|no|not|didn'?t|nobody|no ?one)\b[^?]*\b(?:texts?|texted|sms)\b|\bwhy (?:did|was|were|have|has) (?:i|we|they|you|he|she|[a-z]+) not\b[^?]*\b(?:get|got|receive|received|texted|told|notified)\b/i, "delivery"],
+    [/\b(?:do|does|will|would|can|could) (?:my|our|the) (?:[\w-]+ )?(?:staff|team|crew|employees?|chefs?|cooks?|managers?|workers?)\b[^?]*\b(?:get|receive|see) (?:the |these |those )?(?:alerts?|texts?|alarms?)\b/i, "team"],
+    [{ test: usageAsked }, "usage"], [{ test: (t) => !(ownPage && signedIn()) && usageAsked(t) && !/\btrial\b/i.test(String(t || "")) }, "miss"],
+    [WORST_SITE, "worstsite"], [{ test: (t) => !(ownPage && signedIn()) && WORST_SITE.test(String(t || "")) }, "miss"],
     // 3.40.0, first: hello on its own; what Kryozyn is; the sensor key; a
     // reading typed in and the limits ("should" is never which fridge
     // needs you); calls left; the trial's end; the food kept; turning texts
@@ -2729,9 +3147,12 @@
     [{ test: doorAsked }, "door"],
     [/\bkeys?\b[^?]*\b(?:nothing|no (?:readings?|data|temp\w*|numbers?)|still (?:waiting|blank|empty|says waiting|nothing)|blank|empty|not (?:showing|working|appearing|coming))\b|\b(?:sensor|it)\b[^?]*\b(?:connected|set up|installed|plugged in|paired)\b[^?]*\b(?:but|still)\b[^?]*\b(?:nothing|no (?:readings?|data|temp\w*)|blank|empty|waiting)\b|\bsensor\b[^?]*\b(?:blank|empty)\b|\bwizard\b[^?]*\b(?:no|nothing)\b[^?]*\b(?:data|readings?|showing|happen\w*)\b|\bstill (?:says |shows |on )?waiting\b|\bsays waiting\b/i, "noreadings"],
     [{ test: setToAsked }, "limits"],
+    [{ test: setFigureAsked }, "limit"],
+    [{ test: foodNamedAsked }, "food"],
     [{ test: (t) => ownPage && signedIn() && /\bwhat(?:'|’)?s (?:the )?(?:limit|threshold|alarm (?:limit|temp(?:erature)?)) (?:on|of|for|set on) (?:the|my|our)\b/i.test(String(t || "")) && namedNow(t) }, "limit"],
     [{ test: (t) => !pastAsked(t) && /\bwhich (?:one|fridge|freezer|unit|cooler|walk-?in|chiller)s?\b[^?]*\b(?:problems?|issues?|wrong|playing up|acting up|misbehaving|broken|faulty)\b|\bproblem (?:fridge|freezer|unit|cooler)s?\b/i.test(String(t || "")) }, "status"],
     [{ test: unitReadingAsked }, "status"],
+    [/\b(?:is|are) (?:the |my |our )?[\w ,'’-]{0,40}?\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?|displays?)\b(?: \d+)? (?:back to normal|back in range|ok again|okay again|fine again|working again|recovered|cold again)\b/i, "status"],
     [/\bhow (?:did|have) we (?:do|done|get on|been doing)\b(?![^?]*\b(?:alerts?|alarms?|last week|this week)\b)/i, "did"],
     // 3.44.0, first: a what-if (how the alerts work when a unit fails at
     // night or on a holiday, the calls, the power), a manager kept to one
@@ -2740,7 +3161,7 @@
     [{ test: (t) => whatIf(t) === "calls" }, "calls"], [{ test: (t) => whatIf(t) === "power" }, "power"],
     [{ test: (t) => whatIf(t) === "battery" }, "battery"], [{ test: (t) => whatIf(t) === "door" }, "door"],
     [{ test: (t) => whatIf(t) === "noreadings" }, "noreadings"], [{ test: (t) => whatIf(t) === "ifwarm" }, "ifwarm"],
-    [{ test: (t) => /\bpaus\w*|\bsnooze\w*|\bholidays?\b|\bclos(?:ed|ing)\b/i.test(String(t || "")) && placeNamedNow(t) && !UNIT_WORDS.test(String(t || "")) }, "miss"],
+    [{ test: (t) => /\bpaus\w*|\bsnooze\w*|\bholidays?\b|\bclos(?:ed|ing)\b/i.test(String(t || "")) && placeNamedNow(t) && !UNIT_WORDS.test(String(t || "")) && !/\balert|\balarm/i.test(String(t || "")) }, "miss"],
     [/\bmove\b[^?]*\b(?:sensors?|units?|fridges?|freezers?)\b[^?]*\b(?:to|between) (?:another|a different|the other|other|a new)\b|\brename\b|\bchange (?:the |a |its )?name\b/i, "miss"],
     [{ test: siteScopeAsked }, "sitescope"],
     [{ test: (t) => /\b(?:warmest|hottest|coldest)\b/i.test(String(t || "")) && !(ownPage && signedIn()) }, "miss"],
@@ -2764,6 +3185,10 @@
     [{ test: limitChangeAsked }, "limit"],
     [/\b(?:change|set|adjust|alter|make|increase|decrease|lengthen|shorten|extend)\b(?![\s-]*up\b)[^?]*\bhow long\b[^?]*\b(?:before|until|till)\b[^?]*\b(?:alert|alerts|alerting|texts?|texting|warns?)\b|\b(?:wait|waits) longer before\b|\b(?:longer|shorter) (?:wait|delay) before\b|\b(?:different|own|separate|individual) (?:alert )?(?:waits?|delays?)\b/i, "wait"],
     [{ test: (t) => pastAsked(t) && !(ownPage && signedIn()) }, "miss"],
+    // One alert that is over (3.46.0): the week's answer tells that one's
+    // story (pastAlertAnswer).
+    [{ test: (t) => ownPage && signedIn() && pastOneAsked(t) }, "week"],
+    [{ test: (t) => !(ownPage && signedIn()) && PAST_ONE.test(String(t || "")) }, "miss"],
     [{ test: pastAsked }, "week"],
     [/\b(?:buzzed|woke (?:me|us)|went off|rang|pinged|beeped)\b[^?]*\bwhy\b/i, "alert"],
     [{ test: teamAddAsked }, "team"],
@@ -2824,7 +3249,7 @@
     // 3.43.0: "how's the old mill bar fridge", "are all the Old Mill units
     // fine", "is the blast chiller 2 working": that unit or place now.
     [{ test: (t) => !/\b(?:food|stock|chicken|meat|milk|fish|should|vaccines?|plan|price|trial)\b/i.test(String(t || ""))
-      && (/^\s*how(?:'|’)?s (?:the |my |our )?[\w ,'’-]{0,40}?\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?|displays?)\s*[?.!]*\s*$/i.test(String(t || ""))
+      && (/^\s*how(?:(?:'|’)?s| is| are) (?:the |my |our )?[\w ,'’-]{0,40}?\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?|displays?)\s*[?.!]*\s*$/i.test(String(t || ""))
         || /\b(?:is|are) (?:all )?(?:the |my |our )?[\w ,'’-]{0,40}?\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?|displays?)\b(?: \d+)? (?:all )?(?:ok|okay|fine|alright|all right|good|working|running|cold enough)\b/i.test(String(t || ""))) }, "status"],
     [/\bhow(?:'|’)?s\b[^?]*\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?|everything)\b[^?]*\b(?:doing|looking|going)\b|\bhow (?:is|are) (?:the|my|our) [\w ,-]{0,30}?\b(?:fridges?|freezers?|coolers?|walk-?ins?|units?|chillers?)\b[^?]*\b(?:doing|looking|going)\b/i, "status"],
     [/\bwhat(?:'|’)?s (?:the |my |our )?(?:[\w,-]+ ){0,3}?(?:fridge|freezer|cooler|walk-?in)s? (?:at|reading|temp(?:erature)?)\b|\bwhat is (?:the |my |our )?(?:[\w,-]+ ){0,3}?(?:fridge|freezer|cooler|walk-?in)s? (?:at|reading)\b|\bhow (?:cold|warm) is (?:the|my|our)\b/i, "status"],
@@ -2856,7 +3281,8 @@
     // 3.41.0: an alarm on a unit named ("the bakery fridge alarm, what
     // should I do", "the walk-in is beeping"), signed in: the alert on it,
     // never the pitch for bakeries. A shop's word in a unit's name counts.
-    [{ test: (t) => ownPage && signedIn() && shopInUnit(t) }, "alarm"],
+    [{ test: (t) => ownPage && signedIn() && shopInUnit(t) && !/\b(?:staff|team|people|employees?|crew)\b/i.test(String(t || "")) }, "alarm"],
+    [{ test: (t) => !(ownPage && signedIn()) && ALARM_RE.test(String(t || "")) && (PAST_ONE.test(String(t || "")) || /\bwhat happened\b|\bhas\b[^?]*\bbeen\b|\bwhat (?:time|note)\b|\bwhy did(?:n'?t| not)?\b|\bwrite\b/i.test(String(t || ""))) }, "miss"],
     [{ test: (t) => ALARM_RE.test(String(t || "")) && (UNIT_WORDS.test(String(t || "")) || namedNow(t))
       && !ALARM_NOT.test(String(t || "")) }, "alarm"],
     // 3.38.0, before the texts and the night: the account's own bill, a
@@ -2902,10 +3328,12 @@
     [/\b(?:on|from|with|using|via) (?:my |a |an |the |your |our )?(?:phone|mobile|cell ?phone|cell|smartphone|iphone|android|tablet|ipad)\b(?!\s*(?:calls?|numbers?|list))|\bmobile[\s-]*(?:friendly|version|site)\b|\b(?:phone|mobile)(?:'|’)?s? browser\b/i, "mobile"],
     // A butcher's, a bakery or a deli as a business, not "the deli fridge".
     // "I have a food truck, is that ok?" (3.42.0) asks about the truck.
-    [{ test: (t) => FOOD_SHOP.test(String(t || "")) && !/\b(?:fridges?|freezers?|coolers?|cases?|warm|cold|temp(?:erature)?s?)\b/i.test(String(t || ""))
+    [{ test: (t) => FOOD_SHOP.test(String(t || "")) && !ownAsked(t) && !/\b(?:the|this|that) (?:bakery|butcher(?:'|’)?s?|deli)\b|\b(?:bakery|butcher|deli) (?:alerts?|alarms?|problems?|issues?)\b/i.test(String(t || "")) && !/\b(?:fridges?|freezers?|coolers?|cases?|warm|cold|temp(?:erature)?s?)\b/i.test(String(t || ""))
       && (!/\b(?:ok|okay)\b/i.test(String(t || "")) || /\b(?:is (?:that|it|this)|would (?:that|it|this) be|be) (?:ok|okay)\b/i.test(String(t || ""))) }, "cafe"],
+    // "Would this suit a café?" (3.46.0), never an owner's own.
+    [{ test: (t) => !ownAsked(t) && /\b(?:suit(?:able)?|good|right|ok(?:ay)?|work|made|designed|meant)\b[^?]*\bfor (?:a |an |my |our )?(?:small |little )?(?:caf[eé]s?|coffee shops?|bars?|pubs?|restaurants?|diners?|bakery|bakeries)(?![a-z])|\bwould (?:this|it) suit (?:a |an |my )?(?:small |little )?(?:caf[eé]|coffee shop|bar|pub|restaurant|diner|bakery)(?![a-z])/i.test(String(t || "")) }, "cafe"],
     // 3.41.0: any other sector with a page ("Do you do florists?").
-    [{ test: (t) => Boolean(sectorIn(t)) && !/\b(?:fridges?|freezers?|coolers?|cases?|warm|temp(?:erature)?s?|alarms?|alerts?)\b/i.test(String(t || ""))
+    [{ test: (t) => Boolean(sectorIn(t)) && !ownAsked(t) && !/\b(?:fridges?|freezers?|coolers?|cases?|warm|temp(?:erature)?s?|alarms?|alerts?)\b/i.test(String(t || ""))
       && (!/\b(?:ok|okay)\b/i.test(String(t || "")) || /\b(?:ok|okay) for\b|\b(?:is (?:that|it|this)|would (?:that|it|this) be|be) (?:ok|okay)\b/i.test(String(t || ""))) }, "sector"],
     // The Wi-Fi or the power dropping, and a card's "No signal".
     [/\b(?:wi-?fi|internet|power|connection|router|network|broadband|electricity)\b.*\b(?:drops?|dropped|dropping|down|off|out|cuts?|fails?|failed|goes|went|lost|lose|loses|outage|offline|reboot\w*|restart\w*|resets?)\b|\b(?:drops?|dropped|lost|lose|no)\b.*\b(?:wi-?fi|internet|power|connection)\b|\boffline\b|\boutage\b|\bblackout\b|\bpower cut\b|\bno signal\b|\b(?:without|needs?|requires?)\b[^?]*\b(?:wi-?fi|internet)\b/i, "power"],
@@ -2942,7 +3370,8 @@
     const phrased = phraseFor(text);
     if (phrased) return phrased[1] === "miss" ? null : TOPICS.find((t) => t.id === phrased[1]);
     const asked = wordsIn(text);
-    const barred = (t) => Boolean(t) && t.id === "status" && NOT_STATUS.test(String(text || ""));
+    // 3.46.0: an owner's own bakery or bar is never the pitch for the trade.
+    const barred = (t) => Boolean(t) && ((t.id === "status" && NOT_STATUS.test(String(text || ""))) || ((t.id === "cafe" || t.id === "sector") && ownAsked(text)));
     let best = null;
     let top = 0;
     const score = (t) => asked.reduce((n, w) => n + (t.words.includes(w) ? 1 / SHARED[w] : 0), 0);
@@ -3614,7 +4043,10 @@
       // corner was the header's own, beside °F. Listed, the robot keeps
       // clear of it (it hides rather than sit there). Only the console's:
       // the public pages' and /today's headers stay off the list.
-      "#app > .nav"].filter((sel) => !(onToday && TODAY_EDGE.has(sel))).concat(onToday ? TODAY_WORDS : []),
+      "#app > .nav"].filter((sel) => !(onToday && TODAY_EDGE.has(sel))).concat(onToday ? TODAY_WORDS : [])
+      // The pricing page's headline (3.46.0): at 320px the robot sat a
+      // little over "Small café? Starter is $59 a month."
+      .concat(path === "/pricing" ? ["main > h1"] : []),
     // Not the logo (3.31.0): it is a picture and words, not a link, on most
     // pages, so core 1.4.2's handle may peek in beside it at the screen's
     // left edge. At 320px and 375x667 on /today with an alert that is the

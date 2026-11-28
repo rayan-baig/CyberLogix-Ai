@@ -154,6 +154,14 @@
     // server's message says so, with where to change it.
     const auto = Boolean(body && body.incident && body.incident.food_auto);
     if (!ask) { cfg.say(auto ? body.message : closedWords, "ok"); cfg.done(); return; }
+    // The alert behind the sheet says it is closed (3.46.0): after Close
+    // anyway, the card under "Closed. What about the food?" still said
+    // "Being dealt with... press It's fixed again". The page draws the
+    // closed alert from the server's answer at once, then looks again.
+    if (body && body.incident && typeof cfg.closed === "function") {
+      try { cfg.closed(id, body.incident); } catch (_) { /* the fresh look below redraws it */ }
+    }
+    cfg.done();
     const d = buildFood();
     d.dataset.id = id;
     d.dataset.closed = closedWords;
