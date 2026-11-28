@@ -268,7 +268,6 @@ def ingest_reading(tenant: Tenant, scoped, payload: "GenericWebhookPayload", sig
         )
         return {
             "status": "INGESTION_SUCCESS",
-            "byod_architecture": "Active - Zero proprietary hardware required",
             "device_serial": payload.device_sn,
             "bound_sensor_id": sensor.sensor_id,
             "processed_metric": payload.reading_value,
@@ -295,7 +294,6 @@ def ingest_reading(tenant: Tenant, scoped, payload: "GenericWebhookPayload", sig
         STORE.record_humidity(sensor, payload.reading_value)
         return {
             "status": "INGESTION_SUCCESS",
-            "byod_architecture": "Active - Zero proprietary hardware required",
             "device_serial": payload.device_sn,
             "bound_sensor_id": sensor.sensor_id,
             "processed_metric": payload.reading_value,
@@ -326,14 +324,26 @@ def ingest_reading(tenant: Tenant, scoped, payload: "GenericWebhookPayload", sig
     )
 
     alert_triggered = result["status"] != "nominal"
-    if alert_triggered:
-        action = (
-            f"{result['breach_details']} Incident {result.get('incident_id')} "
-            f"{'updated' if result['status'].endswith('ONGOING') else 'opened'} "
-            "and the on-call director alerted."
-        )
+    # What happened, in plain words for whoever reads the response
+    # (3.45.0: "the on-call director alerted" was said even while the
+    # unit was only being watched through its wait).
+    details = (result.get("breach_details") or "").strip()
+    lead = f"{details} " if details else ""
+    state = str(result["status"])
+    if state.endswith("TRIGGERED"):
+        action = f"{lead}Alert {result.get('incident_id')} opened, and the person on call was alerted."
+    elif state.endswith("ONGOING"):
+        action = f"{lead}Alert {result.get('incident_id')} is still open; the person on call already has it."
+    elif state == "WATCHING":
+        action = f"{lead}Out of range: the person on call is alerted if it stays out past its wait."
+    elif state == "PAUSED":
+        action = f"{lead}Out of range, but alerts are paused, so nobody was texted."
+    elif state == "DEFROST_CYCLE":
+        action = f"{lead}This looks like the unit's own defrost cycle, so nobody was texted."
+    elif alert_triggered:
+        action = f"{lead}Recorded.".strip()
     else:
-        action = "Nominal telemetry received."
+        action = "Reading recorded; within its limits."
 
     logger.info(
         "BYOD ingest: device=%s sensor=%s metric=%s value=%s alert=%s",
@@ -346,7 +356,6 @@ def ingest_reading(tenant: Tenant, scoped, payload: "GenericWebhookPayload", sig
 
     return {
         "status": "INGESTION_SUCCESS",
-        "byod_architecture": "Active - Zero proprietary hardware required",
         "device_serial": payload.device_sn,
         "bound_sensor_id": sensor.sensor_id,
         "processed_metric": payload.reading_value,

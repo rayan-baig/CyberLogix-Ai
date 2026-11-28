@@ -60,9 +60,44 @@
     return String(text).replace(/(^|[^\d:])0(\d:\d\d)(?=\s*[AaPp]\.?\s?[Mm])/g, "$1$2");
   }
 
-  /* The time of day alone: "5:54 PM". */
+  /* One clock everywhere (3.45.0). The console and /today said an alert's
+     time on the reader's clock ("6:55 PM") while the pack and the proof
+     report said it on the business's ("12:55 PM CST"). A page that knows
+     the business's clock (the overview's time_zone, from its on-call
+     rotation as the proof report finds it) sets it here, and every time
+     below is said on it, labelled. With none set, the reader's own clock,
+     as before. Display only: the times stay UTC everywhere else. */
+  let pageZone = null;
+  function knownZone(zone) {
+    if (!zone) return false;
+    try { new Intl.DateTimeFormat("en-US", { timeZone: zone }); return true; } catch (_) { return false; }
+  }
+  function setZone(zone) { pageZone = knownZone(zone) ? String(zone) : null; return pageZone; }
+  function zone() { return pageZone; }
+  /* "CST", "EST", "GMT+1": the short name of the zone at that moment. */
+  function zoneLabel(d, z) {
+    try {
+      const part = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "short" }).formatToParts(d)
+        .find((x) => x.type === "timeZoneName");
+      return part ? part.value : "";
+    } catch (_) { return ""; }
+  }
+  /* Midnight of the day a moment falls on, on the page's clock, as a day
+     number, so "today" and "Sun" are the business's days too. */
+  function dayNumber(d) {
+    if (!pageZone) return Math.round(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
+    const p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: pageZone, year: "numeric", month: "numeric", day: "numeric" })
+      .formatToParts(d).forEach((x) => { p[x.type] = x.value; });
+    return Math.round(Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day)) / 86400000);
+  }
+  const labelled = (text, d) => (pageZone ? `${text} ${zoneLabel(d, pageZone)}`.trim() : text);
+
+  /* The time of day alone: "5:54 PM", or on the page's clock "5:54 PM
+     CST" (3.45.0). */
   function timeOf(d) {
-    return unpad(d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    return labelled(unpad(d.toLocaleTimeString([], pageZone ? { hour: "numeric", minute: "2-digit", timeZone: pageZone }
+      : { hour: "numeric", minute: "2-digit" })), d);
   }
 
   /* A moment as the reader's own clock says it, with the day whenever it
@@ -72,12 +107,11 @@
   function clock(iso) {
     const d = at(iso);
     if (!d) return "";
-    const today = new Date(now());
-    const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-    const days = Math.round(Math.abs(midnight(d) - midnight(today)) / 86400000);
+    const days = Math.abs(dayNumber(d) - dayNumber(new Date(now())));
+    const tz = pageZone ? { timeZone: pageZone } : {};
     if (days === 0) return timeOf(d);
-    if (days < 7) return `${d.toLocaleDateString([], { weekday: "short" })} ${timeOf(d)}`;
-    return unpad(d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+    if (days < 7) return `${d.toLocaleDateString([], { weekday: "short", ...tz })} ${timeOf(d)}`;
+    return labelled(unpad(d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...tz })), d);
   }
 
   /* A day and a time: "Nov 21, 5:50 PM" (and the year with `year`). For
@@ -96,6 +130,8 @@
         return unpad(d.toLocaleString("en-US", { ...o, weekday: "short", timeZone: opts.zone })).replace(/^([A-Z][a-z]{2}), /, "$1 ");
       } catch (_) { /* an unknown zone: the reader's clock, as before */ }
     }
+    // On the page's clock where it has one (3.45.0), labelled.
+    if (pageZone) return labelled(unpad(d.toLocaleString([], { ...o, timeZone: pageZone })), d);
     return unpad(d.toLocaleString([], o));
   }
 
@@ -238,7 +274,7 @@
   function setNow(fn) { clockNow = typeof fn === "function" ? fn : () => Date.now(); }
 
   const api = { minutes, between, outFor, clock, dateTime, date, person, condition, pollDelay, setNow, roundHalfEven, nobodyYet,
-    foodBack, changeable, count };
+    foodBack, changeable, count, setZone, zone };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.CLXWords = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

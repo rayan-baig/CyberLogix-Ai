@@ -34,6 +34,15 @@ h1.lede {
   border: 1px solid var(--border); background: var(--surface);
   box-shadow: var(--lift-1);
 }
+/* A phone (3.45.0): the page's own 16px gutter, and cards that keep their
+   words wide; at 320px the words sat 50px in from each edge, and 77px in
+   a card. Pilot adds no side room of its own here (pilot-kryozyn.js). */
+@media (max-width: 720px) {
+  .wrap > main { padding-left: 0; padding-right: 0; }
+}
+@media (max-width: 480px) {
+  .slab { padding: 20px 18px; }
+}
 .slab h2 {
   font-family: var(--mono); font-size: 10.5px; letter-spacing: .16em;
   text-transform: uppercase; color: var(--muted);

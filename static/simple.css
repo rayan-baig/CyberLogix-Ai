@@ -157,7 +157,9 @@ h2.plain {
   .thing { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
   .thing-temp { min-width: 68px; font-size: 24px; grid-row: 1 / span 2; }
   .thing-word { grid-column: 2; justify-self: start; }
-  :root.pilot-on .thing { padding-right: 60px; }
+  /* No room kept for the robot on every row (3.45.0): 60px off each row
+     at 320px wrapped every fridge's name to six lines. The robot already
+     keeps off the rows' words (Pilot's avoid list and textInCorners). */
 }
 
 /* "Needs you now": a live alert, with the two buttons that deal with it.

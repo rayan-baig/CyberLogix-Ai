@@ -706,6 +706,9 @@ function quietGroupJob(group, units) {
 }
 
 function render(data) {
+  // One clock everywhere (3.45.0): the business's, labelled, as on the
+  // console, the pack and the proof report; the reader's where it has none.
+  CLXWords.setZone(data.time_zone || null);
   const units = data.sensors || [];
   const jobs = [];
   const live = liveAlerts(data);

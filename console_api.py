@@ -263,9 +263,20 @@ def console_overview(
 
         sensors.append(row)
 
+    # The business's own clock (3.45.0), as the proof report and the pack
+    # use it: every incident time on the console and /today is said in it,
+    # labelled. Display only; the stored times stay UTC.
+    business_zone = business_time_zone(tenant)
+    zones_by_site: Dict[Optional[str], str] = {}
+
     incidents = []
     for incident in STORE.incidents_for(tenant.tenant_id):
         row = incident.public()
+        alert_sensor = STORE.get_sensor(incident.sensor_id) if incident.sensor_id else None
+        site_id = alert_sensor.site_id if alert_sensor else None
+        if site_id not in zones_by_site:
+            zones_by_site[site_id] = site_time_zone(tenant, site_id) or business_zone
+        row["time_zone"] = zones_by_site[site_id]
         row["temperature_display"] = display_temperature(
             incident.temperature_fahrenheit, unit
         )
@@ -416,6 +427,9 @@ def console_overview(
         "sensors": sensors,
         "incidents": incidents,
         "site_wide_alerts": site_wide,
+        # The business's clock (3.45.0): an IANA name, or "" when the
+        # account names none (the pages then use the reader's own clock).
+        "time_zone": business_zone,
         "grace_window_minutes": VOICE_ESCALATION_GRACE_MINUTES,
         # The first-day checklist, ticked from what the account holds.
         "first_day": checklist(tenant),
@@ -439,6 +453,41 @@ def console_overview(
         # Where the About card tells people to write, or "" for only /help.
         "support_email": support_address(),
     }
+
+
+def site_time_zone(tenant: Tenant, site_id: Optional[str]) -> str:
+    """The IANA name of a site's clock as the proof report finds it
+    (sitewide.site_timezone), or "" when the account names none or names
+    one this server doesn't know."""
+    try:
+        import oncall
+        from sitewide import site_timezone
+
+        name = site_timezone(tenant, site_id, "")
+        if name:
+            oncall.zone(name)
+        return name or ""
+    except Exception:  # noqa: BLE001 - a clock problem must not cost the overview
+        return ""
+
+
+def business_time_zone(tenant: Tenant) -> str:
+    """The business's own clock (3.45.0), for the times on the console and
+    /today: the estate's (its rotation, or somebody's quiet hours), else
+    the first of its sites' rotations, else "" (the reader's clock)."""
+    name = site_time_zone(tenant, None)
+    if name:
+        return name
+    try:
+        import oncall
+
+        for rotation in oncall.rotations_for(STORE._db, tenant.tenant_id):
+            if rotation.timezone:
+                oncall.zone(rotation.timezone)
+                return rotation.timezone
+    except Exception:  # noqa: BLE001
+        return ""
+    return ""
 
 
 def texted_by_rotation(tenant: Tenant) -> bool:

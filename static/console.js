@@ -74,9 +74,22 @@ function setTerminal(on, options = {}) {
   catch (_) {}
 }
 
+/* Recent activity with nothing in it yet (3.45.0): it said only "Session
+   opened.", which told nobody what the panel is for. */
+const TERM_EMPTY = "Nothing yet on this visit. What happens here shows up as it happens: "
+  + "an alert answered or fixed, a unit added, a test alert sent. Every day's record of "
+  + "who did what is under Who did what, on the Setup tab.";
+function termEmpty() {
+  const body = $("term-body");
+  if (!body) return;
+  body.innerHTML = `<div class="term-row term-empty"><span class="info">${esc(TERM_EMPTY)}</span></div>`;
+}
+
 function logToConsole(message, kind = "info") {
   const body = $("term-body");
   if (!body) return;
+  const empty = body.querySelector(".term-empty");
+  if (empty) empty.remove();
   // A plain row with its time, as the rest of the console says a time
   // (3.44.0): no "> " and no 24-hour terminal clock.
   const line = document.createElement("div");
@@ -395,7 +408,7 @@ async function enter(token, user) {
   // Off unless this browser asked for it. A scrolling log reads as a demo,
   // not as the console of a service that bills five figures a month.
   setTerminal(readTerminalPreference());
-  logToConsole("Session opened.", "info");
+  termEmpty();
   await loadIndustries();
   markFresh();
   startPolling();
@@ -604,15 +617,17 @@ async function loadIndustries() {
   const ordered = body.industries.slice().sort((a, b) =>
     ((ADD_FIRST.indexOf(a.vertical) + 1) || 99) - ((ADD_FIRST.indexOf(b.vertical) + 1) || 99)
     || a.name.localeCompare(b.name));
+  // The business's name alone in each option (3.45.0): "Restaurants &
+  // Cafés — $149 / lo…" was clipped at 320px. Its price is the hint under
+  // the list (showVerticalPrice), the same price as before.
   $("add-vertical").innerHTML = ordered
-    .map((i) => `<option value="${esc(i.vertical)}">`
-      + `${esc(i.name)} — ${i.monthly_usd == null ? esc(i.price_label)
-        : `$${i.monthly_usd} / ${esc(i.billing_unit)}`}</option>`)
+    .map((i) => `<option value="${esc(i.vertical)}">${esc(i.name)}</option>`)
     .join("");
   const plain = ordered
     .map((i) => `<option value="${esc(i.vertical)}">${esc(i.name)}</option>`)
     .join("");
   $("tx-vertical").innerHTML = plain;
+  showVerticalPrice($("add-vertical").value);
   showUnitKinds($("add-vertical").value);
   // The overview may already have landed; if it has, this is the call
   // that actually sets the sector.
@@ -631,8 +646,21 @@ $("add-trade-change").addEventListener("click", () => {
 
 $("add-vertical").addEventListener("change", (event) => {
   showSectorExample(event.target.value);
+  showVerticalPrice(event.target.value);
   showUnitKinds(event.target.value);
 });
+
+/* The chosen kind of business's price, under the list (3.45.0), as the
+   options said it before: "$149 / location", or "Custom pricing — ask
+   for a quote". */
+function showVerticalPrice(vertical) {
+  const hint = $("add-vertical-price");
+  if (!hint) return;
+  const i = (state.industries || []).find((x) => x.vertical === vertical);
+  hint.textContent = !i ? "" : i.monthly_usd == null ? String(i.price_label || "")
+    : `$${i.monthly_usd} / ${i.billing_unit}`;
+  hint.hidden = !hint.textContent;
+}
 
 /* "Fridge or freezer?" for the sectors where the answer sets the limit.
  * A required choice with no default, because a freezer saved as a fridge
@@ -1060,6 +1088,10 @@ function badge(kind, label) {
 function render(d, health) {
   const s = d.summary;
   const t = d.tenant;
+  // One clock everywhere (3.45.0): every alert time on this page on the
+  // business's clock, labelled, as the pack and the proof report say it;
+  // the reader's own clock only where the business names none.
+  CLXWords.setZone(d.time_zone || null);
 
   $("sys-status").textContent = health.status === "online" ? "online" : health.status;
   $("about-version").textContent = health.version ? `Version ${health.version}` : "Version —";
@@ -1224,7 +1256,11 @@ function render(d, health) {
   $("fleet-title").textContent = d.sensors.length
     ? `${d.sensors.length} ${noun(d.sensors.length)} being watched`
     : "Your fridges and freezers";
-  $("fleet-search").placeholder = `Search ${noun(2)}, location or site`;
+  // Short enough for a 320px phone (3.45.0): "Search fridges and
+  // freezers, location or site" was clipped. Its label ("Search the
+  // fleet", for a screen reader) is unchanged.
+  const fleetWord = noun(2);
+  $("fleet-search").placeholder = `Search ${fleetWord === "fridges and freezers" ? "fridges" : fleetWord}…`;
   $("fleet-filter").options[0].textContent = `All ${noun(2)}`;
   const shown = visibleSensors(d.sensors);
   // The title already says how many; the note only when a filter hides some.
@@ -2594,10 +2630,52 @@ function renderCosts(report) {
        </div>`;
 }
 
-/* "alert.test_sent" -> "Alert test sent": the trail's own codes, read as
-   words. */
+/* Each line's name in plain words (3.45.0): "Incident corrective action"
+   and "Doorstep adopted" were the record's own codes read aloud. A code
+   with no name here is still said, its dots and underscores as spaces. */
 const AUDIT_NAMES = { "legal.accepted": "Agreements accepted",
-  "alert.test_sent": "Test alert", "alert.test_failed": "Test alert did not go out" };
+  "alert.test_sent": "Test alert", "alert.test_failed": "Test alert did not go out",
+  "incident.acknowledged": "Alert answered", "incident.fix_reported": "Said it's fixed",
+  "incident.resolved": "Alert closed", "incident.closed": "Alert closed", "incident.escalated": "Alert phoned through",
+  "incident.corrective_action": "Food note added", "incident.food": "Food kept or thrown away",
+  "incident.reviewed": "Alert reviewed",
+  "account.bootstrap": "Owner sign-in made", "account.signed_up": "Signed up", "account.invited": "Someone added to sign in",
+  "account.joined": "Joined with a join code", "account.join_code_issued": "Join code made",
+  "account.join_code_revoked": "Join code switched off", "account.password_reset": "Password changed",
+  "account.reset_requested": "Password reset asked for", "account.switched_in": "Switched to this business",
+  "account.business_added": "Business added",
+  "contact.added": "Added to Who gets alerts", "contact.removed": "Taken off Who gets alerts",
+  "contact.updated": "Who gets alerts changed", "contact.gap": "Nobody to alert",
+  "rotation.set": "On-call rotation saved", "rotation.removed": "On-call rotation removed",
+  "sensor.registered": "Fridge or freezer added", "license.key_rotated": "Key for other software replaced",
+  "doorstep.adopted": "Waiting device added", "doorstep.dismissed": "Waiting device turned away",
+  "site.created": "Location added", "site.updated": "Location changed", "site.deleted": "Location removed",
+  "site.sensor_assigned": "Unit moved to a location", "site.sensor_removed": "Unit taken off a location",
+  "business.site_address": "Site address saved",
+  "proof_report.created": "Proof report made", "proof_report.revoked": "Proof report link switched off",
+  "pause.started": "Account paused", "pause.ended": "Pause ended",
+  "contract.signed": "Contract signed", "contract.renewed": "Contract renewed", "contract.cancelled": "Plan cancelled",
+  "contract.interval": "Billing changed (monthly or yearly)", "contract.add_ons": "Extras changed", "contract.billed": "Bill made",
+  "invoice.issued": "Bill sent", "invoice.paid": "Bill paid", "invoice.part_paid": "Bill part paid", "invoice.voided": "Bill cancelled",
+  "ai_key.saved": "AI key saved", "ai_key.replaced": "AI key replaced", "ai_key.removed": "AI key removed",
+  "poller.added": "Sensor maker's cloud connected", "poller.removed": "Sensor maker's cloud disconnected",
+  "poller.stopped": "Sensor maker's cloud stopped", "poller.tested": "Sensor maker's cloud checked",
+  "webhook.added": "Message link added", "webhook.removed": "Message link removed",
+  "webhook.updated": "Message link changed", "webhook.tested": "Message link tested",
+  "staff.added": "Crew member added", "staff.departed": "Crew member left",
+  "task.added": "Job added", "task.done": "Job done", "task.dropped": "Job dropped", "task.reopened": "Job reopened",
+  "task.from_meeting": "Job from meeting notes",
+  "repair.quote_requested": "Repair quote asked for", "digest.weekly_text": "Weekly text",
+  "certificate.published": "Certificate published", "certificate.rotated": "Certificate renewed",
+  "certificate.withdrawn": "Certificate withdrawn",
+  "recovery.found": "Lost record found", "recovery.stopped": "Record search stopped",
+  "offer.accepted": "Offer accepted", "founder_code.entered": "Founder code entered", "founder_code.used": "Founder code used",
+  "partner_code.used": "Partner code used", "referral.joined": "Referral joined", "referral.rewarded": "Referral reward",
+  "credential.added": "Saved sign-in added", "shortcut.generated": "Shortcut made",
+  "billing.cluster_provisioned": "Group billing set up", "billing.branches_changed": "Locations on the group bill changed",
+  "billing.cluster_cancelled": "Group billing cancelled",
+  "omniarmor.connected": `Connected to ${BRAND.checklist}`, "omniarmor.updated": `${BRAND.checklist} connection changed`,
+  "omniarmor.disconnected": `Disconnected from ${BRAND.checklist}` };
 
 function auditWords(action) {
   if (AUDIT_NAMES[action]) return AUDIT_NAMES[action];
@@ -4550,12 +4628,16 @@ $("task-form").addEventListener("submit", async (event) => {
 function renderStaff(book) {
   const box = $("staff-list");
   if (!book || !book.count) {
-    box.innerHTML = `<div class="sub">Nobody on the books yet. Add the
-      crew and their card dates follow them.</div>`;
+    // Which list this is (3.45.0): "Nobody on the books yet" sat beside
+    // three people on Who gets alerts, as if they had been lost. It is
+    // the staff records, kept apart from those two lists.
+    box.innerHTML = `<div class="sub">No staff records yet. This list is
+      for who works here and their card dates; the people under Who gets
+      alerts and People who can sign in are kept on those lists, not here.</div>`;
     return;
   }
   const here = book.people.filter((row) => row.active);
-  box.innerHTML = `<h3 class="sub-head">On the books (${here.length})</h3>`
+  box.innerHTML = `<h3 class="sub-head">Staff records (${here.length})</h3>`
     + here.map((row) => {
         const creds = row.credentials || [];
         const lapsed = creds.filter((c) => c.state === "expired").length;
@@ -4618,7 +4700,7 @@ function renderLeavers(seen) {
   $("people-note").textContent = seen.count
     ? (bleeding
         ? `$${bleeding.toLocaleString()} a month still going out`
-        : `${seen.count} person(s) have left`)
+        : `${seen.count} ${seen.count === 1 ? "person has" : "people have"} left`)
     : "nobody has left";
   if (!seen.count) {
     $("leavers").innerHTML = "";
@@ -7556,8 +7638,7 @@ $("term-toggle").addEventListener("click", () => {
 });
 
 $("term-clear").addEventListener("click", () => {
-  $("term-body").innerHTML = "";
-  logToConsole("Log cleared.", "info");
+  termEmpty();
 });
 
 $("contact-form").addEventListener("submit", (event) => {
