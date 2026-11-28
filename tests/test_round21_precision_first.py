@@ -253,5 +253,5 @@ def test_a_proof_report_with_a_closed_anyway_alert_still_checks_as_genuine(api, 
 
 
 def test_the_changelog_and_version_say_3_44_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.44.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.44.0")
+    # 3.45.0 followed; its entry stays in the changelog.
+    assert "## 3.44.0" in (ROOT / "CHANGELOG.md").read_text()

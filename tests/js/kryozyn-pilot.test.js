@@ -2166,7 +2166,7 @@ const ADVERSARIAL = [
   ["is it suitable for a vaccine fridge", "pharmacy|sector"],
   ["Can I use it for two restaurants?", "addsite"], ["I have three restaurants, can I see them all in one place?", "addsite"],
   ["We own 2 cafes", "addsite|quote"], ["does it work for multiple locations", "addsite"], ["can one account cover two sites", "addsite"],
-  ["do you work in canada", "canada"], ["does it show celsius", "canada"], ["do you work in the UK?", "miss"],
+  ["do you work in canada", "canada"], ["does it show celsius", "celsius|canada"], ["do you work in the UK?", "miss"],
   ["Is it HACCP compliant?", "haccp"], ["does it help with haccp", "haccp"], ["is haccp included", "haccp"],
   ["do you give me a haccp plan", "haccp"], ["what about food safety compliance", "haccp|log"],
   ["Will this keep the health inspector happy?", "log|haccp"], ["can i print a temperature log for the inspector", "log"],
@@ -3068,4 +3068,318 @@ test("3.44.0: the misses reach their answers, true to the console", async () => 
   // A fridge below freezing is never "fine".
   const cold = await ask(v(), "my fridge is at 2.5 degrees");
   assert.match(cold.text, /^\*\*2\.5°F is below freezing for a fridge\.\*\*/);
+});
+
+// ---------------------------------------------------------------- 3.45.0: the day, the month, the sensor's scale, who was told
+//
+// Round 22's table: written before anything was changed, and scored in the
+// four contexts as it stood (CHANGELOG 3.45.0). A visitor, an owner on
+// /today and the demo's console on the real demo account, and a business
+// on the trial. Where an answer from the data would be a guess, the honest
+// note ("miss") is the right one.
+const ROUND22 = [
+  // The past, today: never what is open now.
+  ["did anyone answer the alert from this afternoon", { v: "miss", all: "week" }], ["was the alert this morning handled", { v: "miss", all: "week" }],
+  ["who dealt with this evening's alert", { v: "miss", all: "week" }], ["any alerts earlier today", { v: "miss", all: "week" }],
+  ["did the walk-in alarm this afternoon", { v: "miss", all: "week" }], ["today's alerts", { v: "miss", all: "week" }],
+  ["what happened with the bakery fridge this afternoon", { v: "miss", all: "week" }], ["was anything out of range this morning", { v: "miss", all: "week" }],
+  ["did someone pick up the alert from earlier today", { v: "miss", all: "week" }], ["how was today's alert closed", { v: "miss", all: "week" }],
+  ["was the freezer alert this evening sorted", { v: "miss", all: "week" }], ["did the bar fridge go off this morning", { v: "miss", all: "week" }],
+  ["any problems this afternoon", { v: "miss", all: "week" }], ["who answered today's alarm", { v: "miss", all: "week|alert" }],
+  ["how many alerts today", { v: "miss", all: "week" }], ["what alarmed earlier today", { v: "miss", all: "week" }],
+  ["was the walk-in warm this morning", { v: "miss", all: "week|history|miss" }], ["this afternoon's alert, did anyone respond", { v: "miss", all: "week" }],
+  ["tuesday's alert on the walk-in, who answered", { v: "miss", all: "week" }], ["the alert from this morning, was the food ok", { v: "food|miss", all: "food|week|miss" }],
+  // A past day's readings: the log and the unit's History, never the alerts.
+  ["can I see last tuesday's temperatures for the salad fridge", "history"], ["monday's readings for the walk-in", "history"],
+  ["show me friday's temps", "history"], ["what were the dessert display temperatures last wednesday", "history|miss"],
+  ["sunday's temperature log", "history|log"], ["readings from last thursday", "history"],
+  ["the bar fridge temperatures on saturday", "history"], ["I need last monday's fridge temps for the inspector", "log|history"],
+  ["where can I see tuesday's readings", "history"], ["temperature chart for last friday", "history|miss"],
+  ["last saturday's readings please", "history"], ["can I get wednesday's freezer temperatures", "history"],
+  ["how do I see temperatures from last week", "history|log"], ["show the walk-in readings for last sunday", "history"],
+  ["show me this morning's readings", "history|miss"], ["today's temperatures for the bar fridge", "history|status|miss"],
+  ["what were the readings earlier today", "history|miss"],
+  // The sensor's scale, and the screen's.
+  ["my sensor reports in celsius, is that a problem", "celsius"], ["my sensor sends celsius", "celsius"],
+  ["does it matter if the probe reads in C", "celsius"], ["my thermometer is in fahrenheit, is that ok", "celsius"],
+  ["can the sensor send readings in celsius", "celsius"], ["what if my device doesn't say the unit", "celsius|miss"],
+  ["will celsius readings be converted", "celsius"], ["my sensor reads 4, is that celsius or fahrenheit", "celsius|miss"],
+  ["do you support celsius sensors", "celsius"], ["can I see readings in celsius", "celsius|canada"],
+  ["does it work in canada", "canada"], ["we're in Toronto, canadian numbers ok?", "canada"],
+  ["can i switch to celsius", "celsius|canada"], ["show temperatures in °C", "celsius|canada|miss"],
+  ["is everything in fahrenheit", "celsius|canada|miss"], ["do I have to tell it celsius every time", "celsius|miss"],
+  ["celsius or fahrenheit for the inspector log", "celsius|log|miss"],
+  // A month: the month, never the 7 days.
+  ["how many alerts this month", { v: "miss", all: "week" }], ["alerts this month", { v: "miss", all: "week" }],
+  ["how many times has the walk-in alarmed this month", { v: "miss", all: "week" }], ["any alerts in the last 30 days", { v: "miss", all: "week" }],
+  ["this month's alerts", { v: "miss", all: "week" }], ["how did we do this month", { v: "miss|did", all: "week|did|miss" }],
+  ["how many alarms in november", { v: "miss", all: "week|miss" }], ["were there any alerts last month", { v: "miss", all: "week|proof|miss" }],
+  ["how many alerts did we have this month at Harbourside", { v: "miss", all: "week" }], ["monthly alert count", { v: "miss", all: "week|miss" }],
+  // A door opened.
+  ["will the alarm go off every time a cook opens the door", "door"], ["does it alert when someone opens the fridge", "door"],
+  ["what happens when staff keep opening the walk-in", "door"], ["the door opens all day during service, will it keep texting", "door"],
+  ["will I get a text every time the freezer door opens", "door"], ["does opening the door set it off", "door"],
+  ["busy kitchen, door opens constantly, false alarms?", "door"], ["if a chef opens the door for a minute does it alarm", "door"],
+  ["does a delivery with the door propped open alert", "door|unitpause"], ["door left ajar for 5 minutes, does it text", "door"],
+  ["will it ping us whenever the door is opened", "door"], ["does it go off when we open the fridge to restock", "door|unitpause"],
+  // One unit's reading now: that unit, by its own name; none named, no guess.
+  ["what temp is the dessert display at", { v: "status|miss", all: "status" }], ["what's the temperature of the dessert display", { v: "status|miss", all: "status" }],
+  ["dessert display temp", { v: "status|miss", all: "status" }], ["how cold is the ice-cream freezer", { v: "status|miss", all: "status" }],
+  ["what is the blast chiller reading", { v: "status|miss", all: "status" }], ["what's the dairy cooler at right now", { v: "status|miss", all: "status" }],
+  ["temperature in the pastry fridge", { v: "status|miss", all: "status" }], ["current reading for the grill prep fridge", { v: "status|miss", all: "status" }],
+  ["what's the sushi fridge at", { v: "status|miss", all: "status|miss" }], ["how cold is the bar fridge", { v: "status|miss", all: "status" }],
+  ["what temp is the salads fridge", { v: "status|miss", all: "status" }], ["what's the reading on the walk-in freezer 2", { v: "status|miss", all: "status" }],
+  ["tell me the dairy cooler temperature", { v: "status|miss", all: "status" }], ["what temperature is the hot line fridge", { v: "status|miss", all: "status" }],
+  ["how warm is the bakery fridge", { v: "status|miss", all: "status|alarm" }], ["what's the Old Mill dessert display at", { v: "status|miss", all: "status" }],
+  ["reading on the commissary walk-in cooler", { v: "status|miss", all: "status|miss" }], ["what temp is it", "miss|status"],
+  ["what's the temperature of the fridge by the door", { v: "status|miss", all: "status|miss" }], ["how cold is the walk-in", { v: "status|miss", all: "status" }],
+  ["blast chiller 2 temperature", { v: "status|miss", all: "status|miss" }], ["what's the ice cream freezer reading now", { v: "status|miss", all: "status" }],
+  ["whats the temp in the sauces fridge", { v: "status|miss", all: "status" }], ["what is the walk-in freezer 1 at", { v: "status|miss", all: "status" }],
+  ["is the dessert display ok", { v: "status|miss", all: "status" }],
+  // The key is in and nothing shows.
+  ["I put the key in but nothing is showing", "noreadings"], ["entered the sensor key and still no readings", "noreadings"],
+  ["added the key, the card still says waiting", "noreadings"], ["I pasted the key into the sensor app but nothing appears", "noreadings"],
+  ["set up the sensor but no temperature showing", "noreadings"], ["the sensor is connected but nothing shows up", "noreadings"],
+  ["key's in, still waiting for its first reading", "noreadings"], ["why is my new sensor blank", "noreadings|miss"],
+  ["I typed the key in and nothing happened", "noreadings"], ["did everything the wizard said but no data", "noreadings"],
+  ["the key doesn't work", "noreadings|sensorkey|miss"], ["where do I put the sensor key", "sensorkey|connect"], ["lost the key", "sensorkey|miss"],
+  // What a unit should be set to: the limits it starts on.
+  ["what should the walk-in be set to", "limits"], ["what temperature should I set my freezer to", "limits"],
+  ["what should my fridge thermostat be on", "limits"], ["recommended temperature for a walk-in cooler", "limits"],
+  ["what's the right setting for a freezer", "limits"], ["what should the dessert display be set at", "limits"],
+  ["what temp do you recommend for fridges", "limits"], ["ideal freezer temperature", "limits"],
+  ["what should a reach-in fridge run at", "limits"], ["what do you set fridges to by default", "limits"],
+  ["what limit does a new freezer start with", "limits|limit"], ["what should I set the alarm limit to for a fridge", "limits|limit"],
+  ["what should a walk-in freezer be", "limits"], ["how cold should the dessert display be", "limits"],
+  // Security: what the code does.
+  ["can someone hack my fridge", "security"], ["is it secure", "security|privacy"],
+  ["could a hacker turn off my freezer through this", "security"], ["can kryozyn change my fridge settings", "security"],
+  ["what if someone steals my sensor key", "security|sensorkey"], ["is the sensor a security risk on my wifi", "security"],
+  ["can anyone fake the readings", "security"], ["could someone tamper with the temperature records", "security"],
+  ["how do you stop hackers", "security"], ["is my account safe from hackers", "security|privacy"],
+  ["can your system control my freezer", "security"], ["what about cyber attacks on fridges", "security"],
+  ["can someone hack the inspector's log", "security"], ["is my data encrypted", "security|privacy"],
+  // Who the open alert reached.
+  ["who has been told about this", { v: "whotold|miss", all: "whotold" }], ["who got the alert", { v: "whotold|team|miss", all: "whotold" }],
+  ["has anyone been texted about the bakery fridge", { v: "whotold|miss", all: "whotold" }], ["who was notified", { v: "whotold|miss", all: "whotold" }],
+  ["did the text reach anyone", { v: "whotold|delivery|miss", all: "whotold|delivery" }], ["who knows about the alert", { v: "whotold|miss", all: "whotold" }],
+  ["who has this alert gone to", { v: "whotold|miss", all: "whotold" }], ["was morgan told", { v: "whotold|miss", all: "whotold|miss" }],
+  ["who has been alerted so far", { v: "whotold|miss", all: "whotold" }], ["has the team been told", { v: "whotold|miss", all: "whotold" }],
+  // Closed by hand.
+  ["what does closed by hand mean", "closedhand"], ["it says closed by hand, what's that", "closedhand"],
+  ["closed by hand while still out of range?", "closedhand"], ["what is close anyway", "closedhand"],
+  ["why does the alert say closed by hand", "closedhand"], ["difference between closed by hand and back in range by itself", "closedhand"],
+  ["what happens after I press close anyway", "closedhand"], ["who closed it by hand", { v: "miss|closedhand", all: "week|closedhand" }],
+  ["can staff close an alert by hand", "closedhand|fixed"],
+  // Texts are off: the banner.
+  ["texts are off", "textsoff"], ["why are texts off", "textsoff"],
+  ["it says texts and calls are not switched on", "textsoff"], ["the banner says texts are off, what do I do", "textsoff"],
+  ["texts are not switched on for this server", "textsoff|texts"], ["why isn't texting turned on", "textsoff|texts"],
+  ["is texting off because of my plan", "textsoff"], ["how do I switch texts on", "texts|textsoff"],
+  ["what does texts off mean", "textsoff"], ["nobody gets texted because texts are off?", "textsoff"],
+  // Somebody else on the alerts.
+  ["can my sous chef get these alerts too", "team"], ["can my manager get the texts as well", "team"],
+  ["add my head chef to the alerts", "team"], ["how do I get my partner on the alert list", "team"],
+  ["I want my business partner to get alerts", "team"], ["can two people get the alerts", "team"],
+  ["my kitchen manager should also get texts", "team"], ["how do I add another person for alerts", "team"],
+  ["put my sous chef on the texts", "team"], ["can the night porter get these texts", "team"],
+  ["can my wife get the alerts too", "team"], ["how do I add someone to get the alarm texts", "team"],
+  ["can my sous chef see the console", "addlogin"], ["how do I remove my sous chef from the alerts", "removeperson"],
+  ["can my sous chef get the alerts but not me", "team|quiet|miss"],
+  // A look around, for a visitor.
+  ["can I poke around without an account", "demo"], ["can I poke around first", "demo|try"],
+  ["is there somewhere I can click around", "demo|miss"], ["let me see it before signing up", "demo|try"],
+  ["can I try the dashboard without registering", "demo|try"], ["show me what it looks like", "demo|miss"],
+  ["can I explore it without giving my email", "demo|try"], ["just want to have a look around", "demo"],
+  ["any way to see the console without an account", "demo"], ["can I test drive it", "demo|try|trial"],
+  // Which fridge is the problem: the problem first, or one line.
+  ["which fridge is the problem", { v: "status|miss", all: "status" }], ["which one is playing up", { v: "status|miss", all: "status|miss" }],
+  ["which unit has the issue", { v: "status|miss", all: "status" }], ["which freezer is the problem", { v: "status|miss", all: "status" }],
+  ["what's wrong with my fridges", { v: "status|miss", all: "status" }], ["is there a problem fridge", { v: "status|miss", all: "status" }],
+  ["which fridge is acting up", { v: "status|miss", all: "status|miss" }], ["which cooler is bad", { v: "status|miss", all: "status|miss" }],
+  // Close to these, and not ours: the honest note or the closer answer.
+  ["can I see the temperature in fahrenheit on my phone", "celsius|mobile|miss"], ["what's the temperature outside", "miss"],
+  ["what temp should chicken be cooked to", "miss"], ["what temperature does milk go off", "miss"],
+  ["who has been told the wifi password", "miss"], ["is it closed on sundays", "miss"],
+  ["what does the blue badge mean", "miss"], ["the fridge door won't close", "miss|door"],
+  ["how do I open the walk-in door", "miss"], ["what should I do with the food from tuesday", "miss|food"],
+  ["texts are working now?", "testalert|textsoff|miss"], ["what temperature is the walk-in set to", { v: "limits|status|miss", all: "limits|limit|status|miss" }],
+  ["what's the limit on the dessert display", { v: "limit|limits|miss", all: "limit|limits|status" }], ["who has been told about the price change", "miss"],
+  ["I'm free this afternoon, can you set it up for me", "miss|easy|connect"], ["how many fridges this month", "miss|sites"],
+  ["what's the price this month", "price|miss"], ["can my sensor send humidity too", "miss"],
+  ["what time zone are the alerts in", "miss"], ["can I see a graph of the dessert display", "history|miss"],
+  ["this morning's delivery: is the food ok", { v: "food|miss", all: "food|miss" }],
+];
+
+const ROUND22_AT = ROUND21_AT;
+
+test("3.45.0: round 22's table: today and the month, the sensor's scale, one unit's reading, who was told and the banners, never a confident wrong answer", async () => {
+  assert.ok(ROUND22.length >= 200, String(ROUND22.length));
+  const { wrong, asked, missed, right, confident } = await scoreScoped(ROUND22, ROUND22_AT);
+  if (process.env.PILOT_SCORE) console.log(`ROUND22 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+// Round 22's unseen batch: written after the table above passed, scored
+// once as it stood (CHANGELOG 3.45.0), then put right where it missed.
+const ROUND22_UNSEEN = [
+  // Earlier today and other days.
+  ["was the alarm earlier today dealt with", { v: "miss", all: "week" }], ["this evening's freezer alert, who took it", { v: "miss", all: "week" }],
+  ["did anything happen this afternoon", { v: "miss", all: "week" }], ["anything go off this morning?", { v: "miss", all: "week" }],
+  ["thursday's temps for the pastry fridge please", "history"], ["where do I find last friday's readings", "history"],
+  ["can you show sunday's fridge temperatures", "history"], ["temperatures from the weekend for the walk-in", "history|miss"],
+  // The month.
+  ["how many alarms this month", { v: "miss", all: "week" }], ["alerts in the past 30 days", { v: "miss", all: "week" }],
+  ["what alerts did we get last month", { v: "miss", all: "week|miss" }], ["give me a monthly summary of alerts", { v: "miss|did", all: "week|did|proof|miss" }],
+  // Celsius and Canada.
+  ["our probes are celsius, will that work", "celsius"], ["the sensor sends numbers without saying C or F", "celsius|miss"],
+  ["how do I change the display to celsius", "celsius|canada"], ["we're a canadian bakery, does it work here", "canada|cafe"],
+  ["is 4 in celsius ok for a fridge", "reading|celsius"], ["do my readings have to be fahrenheit", "celsius"],
+  // The door.
+  ["does it text me when the door opens", "door"], ["staff open the freezer all the time, will it keep alarming", "door"],
+  ["what if the door is opened for 10 minutes during a delivery", "door"], ["will the walk-in door opening wake me up", "door|quiet"],
+  // One unit's reading.
+  ["what's the pastry fridge reading", { v: "status|miss", all: "status" }], ["how cold is the dairy cooler right now", { v: "status|miss", all: "status" }],
+  ["what temperature is the ice cream freezer at", { v: "status|miss", all: "status" }], ["give me the bar fridge temperature", { v: "status|miss", all: "status" }],
+  ["what's the wine fridge at", { v: "status|miss", all: "status|miss" }], ["sauces fridge reading", { v: "status|miss", all: "status|miss" }],
+  ["what is the grill fridge temperature now", { v: "status|miss", all: "status" }], ["how warm is the blast chiller", { v: "status|miss", all: "status" }],
+  // The key, nothing showing.
+  ["I entered the key and it still says waiting for its first reading", "noreadings"], ["sensor key is in but the card is empty", "noreadings"],
+  ["I've connected the sensor but no data is coming in", "noreadings"], ["new sensor not showing anything", "noreadings"],
+  // What to set.
+  ["what should I set the walk-in freezer to", "limits"], ["what's the recommended fridge temperature", "limits"],
+  ["what temperature do new fridges start at", "limits"], ["what setting should a display fridge have", "limits"],
+  // Security.
+  ["could my fridges get hacked", "security"], ["is it safe to put the sensor on our wifi", "security|miss"],
+  ["can anyone switch my freezer off through your app", "security"], ["could someone change the readings afterwards", "security|miss"],
+  ["how secure is the sensor", "security"], ["what stops someone faking a temperature", "security|miss"],
+  // Who was told.
+  ["who did the alert go to", { v: "whotold|miss", all: "whotold" }], ["has anyone been notified about the bakery fridge", { v: "whotold|miss", all: "whotold" }],
+  ["who's been texted so far", { v: "whotold|miss", all: "whotold" }], ["did the alert reach Priya", { v: "whotold|miss", all: "whotold|miss" }],
+  ["who has the bakery alert been sent to", { v: "whotold|miss", all: "whotold" }], ["was anyone told", { v: "whotold|miss", all: "whotold" }],
+  // Closed by hand.
+  ["what's closed by hand", "closedhand"], ["why would someone close an alert anyway", "closedhand"],
+  ["what does close anyway do", "closedhand"], ["the log says closed by hand while still out of range", "closedhand"],
+  // Texts off.
+  ["why are my texts off", "textsoff"], ["texts off banner, what now", "textsoff"],
+  ["the page says texts are not switched on, help", "textsoff|texts"], ["are texts off because I'm on the trial", "textsoff"],
+  // Adding a person.
+  ["can my business partner get alerts as well", "team"], ["I'd like my sous chef to get the texts", "team"],
+  ["how can the manager also receive alerts", "team|miss"], ["get my chef on the text list", "team"],
+  ["can both me and my husband get the alerts", "team|miss"], ["add another number for alerts", "team"],
+  // A look around.
+  ["can I see it without signing up", "demo|try"], ["can I click around a demo", "demo"],
+  ["somewhere to explore before I sign up?", "demo|try"], ["is there a live demo", "demo"],
+  // Which one is the problem.
+  ["which freezer has a problem", { v: "status|miss", all: "status" }], ["which fridge is having issues", { v: "status|miss", all: "status" }],
+  ["is any unit playing up", { v: "status|miss", all: "status|miss" }], ["what's wrong with the freezers", { v: "status|miss", all: "status" }],
+  // Near misses: the honest note or the closer answer.
+  ["what temperature should soup be held at", "miss"], ["is the office closed at the weekend", "miss"],
+  ["how do I fix the walk-in door seal", "miss"], ["who has been told about the new plan", "miss"],
+  ["can I set the fridge temperature from here", "security|miss|limit"], ["what temp is it in the kitchen", "miss|status"],
+  ["what's the humidity in the walk-in", "miss|status"], ["is the thermometer accurate", "miss"],
+  ["I put the probe in the walk-in, now what", "connect|noreadings|next|miss"], ["can my sous chef close alerts", "addlogin|closedhand|fixed|miss"],
+];
+
+test("3.45.0: round 22's unseen batch, scored once before it was put right, gets its answers too", async () => {
+  assert.ok(ROUND22_UNSEEN.length >= 80, String(ROUND22_UNSEEN.length));
+  const { wrong, asked, missed, right, confident } = await scoreScoped(ROUND22_UNSEEN, ROUND22_AT);
+  if (process.env.PILOT_SCORE) console.log(`UNSEEN22 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+test("3.45.0: the reviewer's confident wrong answers and misses are put right, on the real demo account", async () => {
+  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
+  const v = () => chatAt("/pricing", { signedIn: false });
+  const demo = (o) => chatAt("/console", { overview: o || realDemo(), rotations: realRota() });
+  // Nothing open now: the past is the past, never "No alert is open".
+  const calm = realDemo();
+  calm.incidents = calm.incidents.filter((i) => i.state === "resolved");
+  calm.sensors.forEach((u) => { u.condition = { state: "ok" }; if (u.last_temperature_display > 41) u.last_temperature_display = 38.1; });
+  const afternoon = await ask(demo(calm), "did anyone answer the alert from this afternoon");
+  assert.equal(afternoon.topic, "week");
+  assert.match(afternoon.text, /^No alert today\./);
+  assert.doesNotMatch(afternoon.text, /No alert is open/);
+  const today = await ask(demo(), "did anyone answer the alert from this afternoon");
+  assert.match(today.text, /^\*\*1 alert\*\* today:\n- \*\*Commissary \/ Prep fridge, bakery\*\*.*: open, nobody has answered yet/);
+  // A weekday's readings: the log and that unit's History.
+  const tuesday = await ask(demo(), "can I see last tuesday's temperatures for the salad fridge");
+  assert.equal(tuesday.topic, "history");
+  assert.match(tuesday.text, /^Tuesday's readings, or any day's: open \*\*Log for an inspector\*\*/);
+  assert.match(tuesday.text, /For \*\*Old Mill \/ Prep fridge, salads\*\*, its \*\*History\*\* button on its card/);
+  assert.doesNotMatch(tuesday.text, /No alert on/);
+  // A sensor in Celsius is the sensor's scale; Canada is Canada.
+  const celsius = await ask(demo(), "my sensor reports in celsius, is that a problem");
+  assert.equal(celsius.topic, "celsius");
+  assert.match(celsius.text, /^\*\*Celsius is fine, as long as the reading says so\.\*\*/);
+  assert.match(celsius.text, /doesn't say C or F is held, never guessed/);
+  assert.doesNotMatch(celsius.text, /Canad|US dollars/);
+  assert.equal((await ask(v(), "does it work in canada")).topic, "canada");
+  // The month is the month, with the proof report for a whole one.
+  const month = await ask(demo(), "how many alerts this month");
+  assert.equal(month.topic, "week");
+  assert.match(month.text, /^\*\*\d+ alerts?\*\* this month:/);
+  assert.doesNotMatch(month.text, /last 7 days/);
+  assert.match(month.text, /\*\*proof of monitoring\*\* report/);
+  // A door opened by a cook.
+  const door = await ask(v(), "will the alarm go off every time a cook opens the door");
+  assert.equal(door.topic, "door");
+  assert.match(door.text, /^No\. A door opened for a minute doesn't alert anybody/);
+  // One unit's reading, by its own name; a name nobody has, said so.
+  const dessert = await ask(demo(), "what temp is the dessert display at");
+  assert.equal(dessert.topic, "status");
+  assert.match(dessert.text, /^\*\*Old Mill \/ Dessert display\*\* is at 37\.6°F now, under its 41°F limit\./);
+  const sushi = await ask(demo(), "what's the sushi fridge at");
+  assert.match(sushi.text, /^I can't find a unit or a location called “sushi fridge”/);
+  assert.equal((await ask(v(), "what temp is the dessert display at")).text.startsWith("Sign in to see your fridges"), true);
+  // The key in, nothing showing.
+  const key = await ask(demo(), "I put the key in but nothing is showing");
+  assert.equal(key.topic, "noreadings");
+  assert.match(key.text, /The key on its own doesn't make a reading appear/);
+  assert.match(key.text, /Waiting for its first reading/);
+  // What to set: the limits it starts on, from the server's figures.
+  const set = await ask(v(), "what should the walk-in be set to");
+  assert.equal(set.topic, "limits");
+  assert.match(set.text, /^Kryozyn doesn't set the unit's own thermostat: it watches each reading against a limit, and alerts on that\. \*\*A fridge: under 41°F\. A freezer: under 10°F\.\*\*/);
+  // Security, as the code does it.
+  const hack = await ask(v(), "can someone hack my fridge");
+  assert.equal(hack.topic, "security");
+  assert.match(hack.text, /^\*\*Nobody can change your fridge through Kryozyn: it only reads\.\*\*/);
+  assert.match(hack.text, /its own key, which can only send readings for that one unit/);
+  // Who the open alert reached, by first name, from its own rows.
+  const told = await ask(demo(), "who has been told about this");
+  assert.equal(told.topic, "whotold");
+  assert.match(told.text, /^The alert on \*\*Commissary \/ Prep fridge, bakery\*\* \(.+\) was texted to \*\*Morgan\*\* \(a pretend text/);
+  assert.doesNotMatch(told.text, /Hale|\+1 555/);
+  // Closed by hand, texts off, someone else on the alerts, a look around.
+  const hand = await ask(demo(), "what does closed by hand mean");
+  assert.equal(hand.topic, "closedhand");
+  assert.match(hand.text, /^\*\*Closed by hand\*\* means a person closed the alert/);
+  assert.match(hand.text, /\*\*Close anyway\*\* closes it while it is still out of range/);
+  const off = await ask(demo(), "texts are off");
+  assert.equal(off.topic, "textsoff");
+  assert.match(off.text, /^\*\*Texts are off on this server\*\*: its text service hasn't been set up by whoever runs it\. It isn't your plan/);
+  assert.equal((await ask(demo(), "can my sous chef get these alerts too")).topic, "team");
+  assert.equal((await ask(v(), "can my sous chef get these alerts too")).topic, "team");
+  assert.equal((await ask(v(), "can I poke around without an account")).topic, "demo");
+  // A visitor's miss offers what a visitor can use, never their fridges.
+  const chat = v();
+  chat.send("how do I make a sandwich");
+  const offered = J(chat.given.chips(chat.given.screen()).map((c) => c.label));
+  assert.ok(!offered.includes("Which fridges need me?"), offered.join(" / "));
+  assert.ok(offered.length === 2, offered.join(" / "));
+  await chat.tick();
+  for (const words of ["is my walk-in temp ok", "what colour is the sensor"]) {
+    const c = v();
+    c.send(words);
+    assert.ok(!c.given.chips(c.given.screen()).some((x) => x.label === "Which fridges need me?"), words);
+    await c.tick();
+  }
+  // Which fridge is the problem, with none: one line, not fifteen.
+  const none = await ask(demo(calm), "which fridge is the problem");
+  assert.equal(none.text, "Nothing needs you right now: all 15 fridges are within their limits, and the other 5 too.");
+  const one = await ask(demo(), "which fridge is the problem");
+  assert.match(one.text, /^This one needs you:\n- \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
+  assert.match(one.text, /The other 19 are within their limits\./);
+  assert.doesNotMatch(one.text, /, fine/);
 });

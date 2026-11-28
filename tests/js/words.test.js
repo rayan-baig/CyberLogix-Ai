@@ -128,3 +128,32 @@ test("3.44.0: dateTime in a place's own clock, with the weekday, whatever the re
   // An unknown zone: the reader's clock, never an error.
   assert.ok(W.dateTime("2026-12-05T14:00:00Z", { zone: "Nowhere/Atlantis" }).length > 0);
 });
+
+test("3.45.0: one clock everywhere: with the business's zone set, every time is on its clock, labelled", () => {
+  W.setNow(() => Date.parse("2026-11-28T19:00:00Z"));
+  try {
+    assert.equal(W.zone(), null);
+    // The business's clock: Central, labelled as the pack labels it.
+    assert.equal(W.setZone("America/Chicago"), "America/Chicago");
+    assert.equal(W.clock("2026-11-28T18:55:00Z"), "12:55 PM CST");
+    assert.equal(W.clock("2026-11-26T18:55:00Z"), "Thu 12:55 PM CST");
+    assert.equal(W.clock("2026-11-10T18:55:00Z"), "Nov 10, 12:55 PM CST");
+    // "Today" is the business's day: 1:30 AM UTC on the 29th is the 28th in Chicago.
+    W.setNow(() => Date.parse("2026-11-29T01:30:00Z"));
+    assert.equal(W.clock("2026-11-28T18:55:00Z"), "12:55 PM CST");
+    assert.equal(W.dateTime("2026-11-21T23:50:00Z"), "Nov 21, 5:50 PM CST");
+    // A place's own clock asked for by name is still that one, unlabelled
+    // (the rotation card adds its own label).
+    assert.equal(W.dateTime("2026-12-05T14:00:00Z", { zone: "Europe/London" }), "Sat Dec 5, 2:00 PM");
+    // The condition lines follow.
+    const c = W.condition({ condition: { state: "alert", too: "warm", out_since: "2026-11-28T18:55:00Z" } });
+    assert.match(c.line, /since 12:55 PM CST\.$/);
+    // No zone, or one this browser doesn't know: the reader's clock, unlabelled.
+    assert.equal(W.setZone("Nowhere/Atlantis"), null);
+    assert.doesNotMatch(W.clock("2026-11-28T18:55:00Z"), /CST|UTC|GMT/);
+    assert.equal(W.setZone(""), null);
+  } finally {
+    W.setZone(null);
+    W.setNow(null);
+  }
+});

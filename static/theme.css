@@ -681,6 +681,7 @@ body.has-terminal main { padding-bottom: 148px; }
 #term-body .ok { color: var(--ink); }
 #term-body .err { color: var(--critical); }
 #term-body .info { color: var(--ink-2, var(--ink)); }
+#term-body .term-empty .info { color: var(--muted); }
 
 #toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px; }
 /* Off the sensor key and its instructions (console.js, placeToasts). */
@@ -1161,6 +1162,13 @@ body.acct-small .nav .status-line { display: none; }
   .card-head { flex-wrap: wrap; row-gap: 8px; }
   #fleet-card .card-head .card-title { flex: 1 1 100%; }
   #fleet-card .card-head .nav-spacer { display: none; }
+}
+/* At 360px and under (3.45.0) a tile's few words go under its figure:
+   beside it, "32" left "out of range" a column one word wide, so it read
+   "32 / out / of / range" down the tile. */
+@media (max-width: 360px) {
+  .tile { grid-template-columns: minmax(0, 1fr); }
+  .tile-foot { grid-column: 1 / -1; }
 }
 /* Simulate and Table view start where the title does (3.32.0): the empty
    note beside the title took a gap of its own, so on a phone the buttons

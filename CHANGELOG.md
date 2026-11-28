@@ -6,6 +6,84 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.45.0 — 2026-11-28
+
+Pilot knows earlier today from now, a weekday's readings from its
+alerts, a sensor's scale from Canada and a month from a week, and
+answers more of the questions people ask; every alert time on the
+console and /today is on the business's clock, as the pack and the
+proof report say it; a 320px phone reads cleanly; plainer words in the
+bridge, the audit trail, the crew card and the activity panel. No price,
+plan, brand or sector offered has changed.
+
+- **Pilot: earlier today is the past.** "Did anyone answer the alert
+  from this afternoon" got "No alert is open". This afternoon, this
+  evening, this morning, earlier today and today's are the day's alerts,
+  with how each was answered, whenever the question is about something
+  that happened.
+- **Pilot: a weekday's readings.** "Can I see last tuesday's
+  temperatures for the salad fridge" got "No alert on Tuesday". A
+  weekday's own readings, "last <weekday>" and the weekend are the
+  inspector's log and that unit's History button, named.
+- **Pilot: a sensor's scale is not Canada.** "My sensor reports in
+  celsius, is that a problem" got the answer about Canada. Celsius is
+  fine when the reading says so (`temperature_celsius`, a unit beside
+  it, °C, or `temp_c`); a reading that doesn't say is held on its card,
+  never guessed. Canada is answered for Canada only. An earlier
+  question, "does it show celsius", now gets this closer answer too.
+- **Pilot: a month is the month.** "How many alerts this month" was
+  answered with the last 7 days. This month, last month, a month named
+  and the last 30 days are listed from the page's own alerts, with the
+  proof of monitoring report for a whole month on one page.
+- **Pilot answers more:** a door a cook opens; one unit's reading by
+  its own name ("what temp is the dessert display at": its reading and
+  limit; a name nobody has is said so, and no unit named gets no
+  answer from the data); a key put in with nothing showing; what a
+  fridge or freezer should be set to (the limits it starts on, and that
+  its thermostat is set on the unit); whether a fridge can be hacked
+  (it only reads; one key per sensor; sealed readings); who an alert
+  reached, by first name from its own texts; what "Closed by hand"
+  means; the texts-off banner (the server's text service, not the plan);
+  a sous chef getting the alerts too; a look around without an account.
+  A question about cooking or holding temperatures, opening a door or
+  opening hours gets the honest note.
+- **Pilot: misses fit the person.** A visitor is never offered "Which
+  fridges need me?": the demo, the prices and how it works instead.
+  "Which fridge is the problem" with nothing wrong is one line, and with
+  one wrong, that one and "the other 19 are within their limits".
+- **Checked against 307 new questions** (225 written and scored first,
+  then 82 unseen), as a visitor, an owner on /today, a business on the
+  trial and the demo's console, in the JavaScript tests. Before: 510 of
+  900 right, 135 of them confident wrong answers; the unseen 82, scored
+  once before any fix, 293 of 328 right, 17 confident wrong. After: all
+  of them, and every earlier table still.
+- **One clock everywhere.** The console and /today said an alert's time
+  on the browser's clock ("6:55 PM") while the pack and the proof report
+  said it on the business's ("12:55 PM CST"). The overview now carries
+  the business's clock, found as the proof report finds it (its on-call
+  rotation, else somebody's quiet hours), and every alert, reading and
+  activity time on both pages is said on it, labelled. With none, the
+  reader's own clock, as before. Display only: stored times stay UTC,
+  and sealed reports old and new still check as genuine.
+- **A 320px phone.** /today's fridge rows no longer keep 60px for the
+  robot (every name wrapped to six lines). The fleet search says
+  "Search fridges…" (its label is unchanged). The add form's "Kind of
+  business" lists names only, with the price in a line under it, the
+  same price as before. The summary tiles put their few words under the
+  figure at 360px and under ("32 / out / of / range" read down a tile).
+  /for and each industry page have a 16px gutter, not 50px. The robot
+  keeps off the Getting started ticks and every I'm on it and It's
+  fixed button.
+- **Plain words.** The bridge's responses lose "byod_architecture" and
+  say "the person on call was alerted", and say a watched or paused
+  reading as what it is. The audit trail names each line ("Food note
+  added", "Alert answered", "Waiting device added") instead of reading
+  its code aloud. The crew card says it is the staff records, a separate
+  list from Who gets alerts and People who can sign in, where it said
+  "Nobody on the books yet" beside three people. Recent activity on a
+  fresh visit says what it is for, not "Session opened.".
+
+
 ## 3.44.0 — 2026-11-28
 
 Pilot answers from your data only when the question is plainly about
