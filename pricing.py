@@ -1390,6 +1390,9 @@ def build_roi(tenant: Tenant, days: int) -> Dict[str, Any]:
             "caught_failure": bool(kept),
             "why": why,
             "loss_avoided_usd": float(kept["usd"]) if kept else None,
+            # The kind of unit whose typical stock it is (3.46.0): the
+            # Money tab and Pilot say what the total is made of.
+            "stock_kind": kept.get("kind") if kept else None,
         }
         estimable = sensor is not None and food_value.estimate(sensor) is not None
         (quantified if estimable else unquantified).append(row)

@@ -204,7 +204,7 @@ def test_the_unit_is_named_once_and_the_verifier_is_for_the_it_team(api, break_g
     assert "esc(loc.asset)} (${esc(loc.asset_type)})" not in packet
     assert "loc.asset_label || loc.asset" in packet
     assert '<div class="doc-it">' in packet and '<div class="doc-section">Verification</div>' not in packet
-    assert packet.index("doc-it") > packet.index("Prior incidents on this asset")
+    assert packet.index("doc-it") > packet.index("Earlier alerts on this unit")
     # The browser sends its own clock.
     assert "Intl.DateTimeFormat().resolvedOptions().timeZone" in packet
     theme = (STATIC / "theme.css").read_text()

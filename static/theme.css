@@ -2032,3 +2032,15 @@ html .pilot-handle-l::before { right: 2px; }
    button was clipped at the panel's edge. The shared core's own files are
    not this app's to edit; this lets the box shrink to the panel. */
 html .pilot-foot > .pilot-compose { min-width: 0; }
+
+/* A 320px phone (3.46.0). The Slack or Teams row kept its address box
+   69px wide beside the kind and Add, and the insurance-pack rows on Proof
+   and the location rows on Setup squeezed each name to about 75px beside
+   their buttons: a box or a name that grows from nothing never wraps. Under
+   360px the box takes the full width on its own line, and the buttons go
+   under the name. */
+@media (max-width: 359px) {
+  #hook-form .row > #hook-target { flex: 1 1 100%; }
+  .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
+  .site-row { flex-wrap: wrap; }
+}

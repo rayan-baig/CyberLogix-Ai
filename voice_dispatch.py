@@ -747,11 +747,17 @@ def resolve_incident(
         # "It's fixed" while the fridge is still 48°F is not fixed. Say so,
         # and keep the promise: it closes by itself once it is back to
         # normal. Whoever pressed it has it, so the calls stop.
-        STORE.report_fixed(incident, actor)
-        write_audit(tenant, operator, "incident.fix_reported",
-                    f"{incident.incident_id} on {incident.sensor_id}: said fixed "
-                    f"at {out['temperature']}, still out of range.",
-                    fallback_actor=actor)
+        # Who did what gets "Said it's fixed" once per alert (3.46.0): the
+        # alert keeps the first time somebody said so (report_fixed), and
+        # pressing It's fixed again, then "OK, keep watching it", wrote a
+        # new line each time for a claim the record already holds.
+        said_before = incident.fix_reported_at is not None
+        live = STORE.report_fixed(incident, actor)
+        if not said_before and getattr(live, "fix_reported_at", None) is not None:
+            write_audit(tenant, operator, "incident.fix_reported",
+                        f"{incident.incident_id} on {incident.sensor_id}: said fixed "
+                        f"at {out['temperature']}, still out of range.",
+                        fallback_actor=actor)
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={

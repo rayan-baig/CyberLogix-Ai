@@ -2971,19 +2971,28 @@ function renderBilling(subscription, roi, tenant) {
       <span class="u-tnum">$${l.line_total_usd.toLocaleString()}</span>
     </div>`).join("");
 
+  // What the estimate is made of (3.46.0): "about $4,000 · 8.9× the
+  // subscription" beside one kept alert read as inflated. Each alert where
+  // the food was kept, at what a typical unit of its kind holds
+  // (food_value.STOCK_USD), labelled an estimate; no multiple of the bill.
+  const keptRows = ((roi && roi.detail) || []).filter((r) => r && r.caught_failure && r.loss_avoided_usd);
+  const keptParts = Object.values(keptRows.reduce((acc, r) => {
+    const k = `${r.loss_avoided_usd}|${r.stock_kind || ""}`;
+    acc[k] = acc[k] || { n: 0, usd: r.loss_avoided_usd, kind: r.stock_kind };
+    acc[k].n += 1;
+    return acc;
+  }, {})).map((x) => `${x.n} alert${x.n === 1 ? "" : "s"} × $${Number(x.usd).toLocaleString("en-US")}${
+    x.kind ? `, what a typical ${x.kind} holds` : ""}`);
   const saved = roi && roi.loss_avoided_usd
     ? `<div class="u-bt u-mt-9 u-pt-9">
          <div class="u-d-flex u-justify-between u-fs-12-5">
-           <span class="u-c-ink-2">Food kept · 30 days</span>
+           <span class="u-c-ink-2">Food kept · 30 days (estimate)</span>
            <span class="s-good u-fw-650 u-tnum">
              about $${roi.loss_avoided_usd.toLocaleString("en-US")}</span>
          </div>
-         <div class="u-fs-11-5 u-c-muted u-mt-3">
-           ${roi.quantified_saves} closed alert${roi.quantified_saves === 1 ? "" : "s"}
-           with the food recorded as kept: an estimate of what a typical
-           fridge or freezer of each kind holds, as on the Simple view${
-             roi.return_multiple ? ` · ${roi.return_multiple}× the subscription` : ""
-           }
+         <div class="u-fs-11-5 u-c-muted u-mt-3">${esc(keptParts.length
+           ? `${keptParts.join("; ")}: each alert closed with the food recorded as kept, at a typical unit's stock. Not a count of your own stock.`
+           : `${roi.quantified_saves} closed alert${roi.quantified_saves === 1 ? "" : "s"} with the food recorded as kept, at what a typical fridge or freezer of that kind holds. Not a count of your own stock.`)}
          </div>
        </div>`
     : `<div class="u-bt u-mt-9 u-pt-9 u-fs-11-5 u-c-muted">
@@ -5263,7 +5272,7 @@ async function openPacket(incidentId) {
     </table></div>
     ${evidence.humidity_note && evidence.readings.length ? `<div class="card-note u-mt-8">${esc(evidence.humidity_note)}</div>` : ""}
 
-    <div class="doc-section">Prior incidents on this asset</div>
+    <div class="doc-section">Earlier alerts on this unit</div>
     ${packet.prior_incidents_90_days.length
       ? `<ul class="timeline">${packet.prior_incidents_90_days.map((p) =>
           `<li><b>${esc(p.incident_id)}</b> — ${esc(p.detail)}
@@ -5810,7 +5819,7 @@ function renderSites(d) {
   const rows = sites.map((site) => {
     const breaching = (d.sensors || []).filter(
       (s) => s.site_id === site.site_id && s.breaching).length;
-    return `<div class="u-d-flex u-items-center u-gap-9 u-p-7-0 u-bb">
+    return `<div class="site-row u-d-flex u-items-center u-gap-9 u-p-7-0 u-bb">
       <span class="grow">
         <span class="u-fs-13 u-fw-500">${esc(site.name)}</span>
         <span class="u-d-block u-fs-11-5 u-c-muted">
@@ -8043,7 +8052,8 @@ const ADV_SECTIONS = [
     say: "Your sealed safety records, how you compare, and who did what.",
     cards: ["find-compliance-vault", "find-sector-standing", "find-audit-trail"] },
   { id: "connect", title: "Sensors and connections",
-    say: `A sensor maker's cloud, a sensor you already own, ${BRAND.checklist}, an AI key, your industry's settings, the key for other software.`,
+    // ${BRAND.checklist} said what it is (3.46.0): a name nobody had met.
+    say: `A sensor maker's cloud, a sensor you already own, ${BRAND.checklist} (our food-safety checklist app), an AI key, your industry's settings, the key for other software.`,
     cards: ["find-vendor-clouds", "find-byod-sensor-webhook", "find-omniarmor", "find-ai-key", "find-sector-shortcuts", "find-business-key"] },
   { id: "jobs", title: "Jobs and staff",
     say: "Things to do, notes from a meeting, staff cards, your crew.",
@@ -8367,6 +8377,10 @@ window.KryozynConsole = Object.freeze({
   // The Bills card's invoices and the contract's next bill (3.41.0), as
   // this page last loaded them; null until then.
   bills: () => (state.token && state.bills ? state.bills : null),
+  // Whether texts are off on this server (health's message_delivery), for
+  // Pilot's "why didn't my test text come?" (3.46.0): true, false, or null
+  // before the health check has answered.
+  textsOff: () => (typeof state.textsOff === "boolean" ? state.textsOff : null),
   tab: () => {
     const on = document.querySelector('.f-tab[aria-pressed="true"]');
     return on ? on.textContent.trim() : "";

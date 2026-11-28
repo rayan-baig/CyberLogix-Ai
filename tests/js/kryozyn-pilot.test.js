@@ -1322,8 +1322,10 @@ function chatAt(pathname, opts = {}) {
     localStorage: { getItem: (k) => (signedIn && k === "cyberlogix.session" ? "t" : null) }, CLXWords: Words, fetch: fetchTrap };
   if (pathname === "/console") win.KryozynConsole = { signedIn: () => signedIn, tab: () => "Fridges", overview: () => (signedIn ? overview : null),
     rotations: () => (signedIn && opts.rotations !== undefined ? opts.rotations : null),
-    bills: () => (signedIn && opts.bills !== undefined ? opts.bills : null) };
-  if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null };
+    bills: () => (signedIn && opts.bills !== undefined ? opts.bills : null),
+    // Texts off on this server (3.46.0), as the page's health check says.
+    textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
+  if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null, textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
   const doc = { getElementById: () => ({ dataset: { ...NAMES, ...DATA, restaurantPrice: "149", pharmacyPrice: "199",
     unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, ...(opts.data || {}) } }), title: "Restaurants",
     addEventListener: (type, fn, capture) => { if (type === "submit" && capture) listener = fn; },
@@ -1923,7 +1925,11 @@ test("3.40.0: hello, insurance, a thermometer alarm, setup time, the next step, 
   const trial = chatAt("/today", { overview: demoOverview({ trial: true }) });
   assert.match(trial.send("When does my trial end?").text, /^\*\*Your free trial ends on Dec 12, 2026: 9 days left\.\*\* Nothing is billed during it/);
   assert.match(chatAt("/pricing", { signedIn: false }).send("When does the trial end?").text, /^The free trial lasts 14 days/);
-  assert.match(await say("How much has this saved me?"), /^\*\*About \$4,000 of food kept in the last 30 days\*\*: 1 closed alert with the food recorded as kept\. It is an estimate of what a typical fridge or freezer of each kind holds, 8\.9× the subscription\./);
+  // 3.46.0: labelled an estimate, with what it is made of, and no
+  // "8.9× the subscription" beside one kept alert.
+  const saved = await say("How much has this saved me?");
+  assert.match(saved, /^\*\*An estimate: about \$4,000 of food kept in the last 30 days\.\*\* It is 1 closed alert with the food recorded as kept, at what a typical fridge or freezer of that kind holds/);
+  assert.doesNotMatch(saved, /× the subscription/);
   const forecast = await say("Is anything about to go wrong?");
   assert.match(forecast, /^\*\*Heading the wrong way:\*\*\n- \*\*Walk-in cooler\*\* 35\.0°F: at this rate it passes its limit in about 2 hours/, forecast);
   assert.match(forecast, /already out of range: that's an alert, not a forecast/);
@@ -2526,7 +2532,7 @@ const ROUND20 = [
   ["is it easy for my staff", "training|easy"], ["do my staff need training", "training"],
   ["will my cooks understand the alerts", "training"], ["email alerts instead of text?", "email"],
   ["can I get alerts by email", "email"], ["do you send emails when it's warm", "email"],
-  ["can the alerts go to my email", "email"], ["whatsapp alerts?", "miss|email|texts"],
+  ["can the alerts go to my email", "email"], ["whatsapp alerts?", "miss|email|texts|channels"],
   ["can I see the history of a fridge", "log|retention|week|miss"], ["is there a weekly email", "did|miss|email"],
   ["how do I change who gets called first", "team|oncall|miss"], ["can I get a text when the alert is fixed", "miss"],
   ["do I need to keep the website open", "app|mobile|miss|what"], ["can I test the alerts", "testalert|texts|team|miss"],
@@ -3301,7 +3307,9 @@ test("3.45.0: the reviewer's confident wrong answers and misses are put right, o
   assert.match(afternoon.text, /^No alert today\./);
   assert.doesNotMatch(afternoon.text, /No alert is open/);
   const today = await ask(demo(), "did anyone answer the alert from this afternoon");
-  assert.match(today.text, /^\*\*1 alert\*\* today:\n- \*\*Commissary \/ Prep fridge, bakery\*\*.*: open, nobody has answered yet/);
+  // 3.46.0: on the business's clock, this afternoon's alone, or the one
+  // today said with when it was (the test runs at any hour).
+  assert.match(today.text, /^(?:\*\*1 alert\*\* this afternoon:\n|Nothing this afternoon(?: yet)?; one this (?:morning|evening) at [^:]+:\d\d [AP]M[^:]*:\n)- \*\*Commissary \/ Prep fridge, bakery\*\*.*: open, nobody has answered yet/);
   // A weekday's readings: the log and that unit's History.
   const tuesday = await ask(demo(), "can I see last tuesday's temperatures for the salad fridge");
   assert.equal(tuesday.topic, "history");
@@ -3382,4 +3390,332 @@ test("3.45.0: the reviewer's confident wrong answers and misses are put right, o
   assert.match(one.text, /^This one needs you:\n- \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
   assert.match(one.text, /The other 19 are within their limits\./);
   assert.doesNotMatch(one.text, /, fine/);
+});
+
+// ---------------------------------------------------------------- round 23 (3.46.0)
+//
+// Written before anything was changed, and scored as it stood (CHANGELOG
+// 3.46.0): an alert that is over answered from that alert, never "No
+// alert is open"; who an alert reached, by name and by day; an owner's
+// own bakery, café or bar, never the pitch for that trade; this morning,
+// this afternoon and this evening on the business's clock; why a text
+// didn't come; and the misses (WhatsApp, the company, the sensors used,
+// the site with the most alerts, a unit "set to" a figure, a food named).
+// The demo's console here has the bakery alert closed by hand five
+// minutes ago and the food thrown away, as the reviewer saw it.
+const PAST = { v: "miss", all: "pastalert|week" };
+const TOLD = { v: "whotold|miss", all: "whotold" };
+const TODAY = { v: "miss", all: "week" };
+const ROUND23 = [
+  // An alert that is over, on a unit named: that alert, never the status.
+  ["how long did it take us to respond to the bakery alert", PAST], ["was the old mill freezer alert our fault", PAST],
+  ["how fast did we answer the walk-in freezer alert", PAST], ["how quickly did someone react to the bakery fridge alarm", PAST],
+  ["how long did it take to answer the old mill alert", PAST], ["who caused the freezer alert at old mill", PAST],
+  ["why did the bakery fridge alert go off", PAST], ["what caused the walk-in freezer to warm up", { v: "miss", all: "pastalert|week|miss" }],
+  ["was it our fault the bakery fridge got warm", PAST], ["did we take too long to respond to the bakery alert", PAST],
+  ["how long did the bakery fridge take to get answered", PAST], ["what happened with the old mill freezer alert", PAST],
+  ["how did the bakery alert get closed", PAST], ["who closed the bakery fridge alert", PAST],
+  ["why did the freezer at old mill go off on wednesday", PAST], ["what went wrong with the bakery fridge earlier", PAST],
+  ["how long did the walk-in freezer stay warm", { v: "miss", all: "pastalert|week|alert" }], ["did someone deal with the old mill freezer quickly", PAST],
+  ["how long before anyone responded to the bakery alert", PAST], ["who was at fault for the bakery fridge", PAST],
+  ["what was the reason for the old mill freezer alert", PAST], ["was the door left open on the old mill freezer", { v: "miss", all: "pastalert|week|miss" }],
+  ["how long did it take us to respond to the last alert", PAST], ["how fast did we react to the last alarm", PAST],
+  ["what was our response time on the last alert", PAST], ["what's our average response time", { v: "miss", all: "pastalert|week|did|miss" }],
+  ["how long did it take to respond to the alert on wednesday", PAST], ["why did the bakery alert happen", PAST],
+  ["what caused the alert", { v: "miss", all: "pastalert|week|alert|miss" }], ["did we do something wrong with the bakery fridge", PAST],
+  ["was the old mill freezer alert handled properly", PAST], ["the bakery alert, how long until someone answered", PAST],
+  ["time to respond on the bakery fridge alert?", PAST], ["whose fault was the freezer alert", PAST],
+  ["how did we respond to the old mill freezer problem", PAST], ["was the bakery fridge alert dealt with", PAST],
+  ["has the old mill freezer alert been closed", { v: "miss", all: "pastalert|week|alarm" }], ["did the bakery fridge come back in range", { v: "miss", all: "pastalert|week|status" }],
+  ["when did the bakery alert start", { v: "miss", all: "pastalert|week|alarm|alert" }], ["when was the last alert", PAST],
+  ["when did the old mill freezer last alarm", PAST], ["how long ago was the last alert", PAST],
+  ["what time did the bakery alert go off", { v: "miss", all: "pastalert|week|alarm|alert" }], ["what note was left on the old mill alert", { v: "miss", all: "pastalert|week|miss" }],
+  ["what did priya write about the freezer alert", { v: "miss", all: "pastalert|week|miss" }], ["was the food kept after the old mill alert", { v: "food|miss", all: "food|pastalert|week" }],
+  ["how long was the old mill freezer out of range", { v: "miss", all: "pastalert|week|alert" }], ["did anyone answer the old mill freezer alert in time", PAST],
+  ["were we slow on the bakery alert", PAST], ["who answered the old mill freezer alert", { v: "miss|alert", all: "pastalert|week" }],
+  ["how long did the bakery fridge alert stay open", PAST], ["why did the walk-in freezer alarm on wednesday", PAST],
+  ["did the old mill freezer alert get sorted", PAST], ["how was the old mill alert closed", PAST],
+  // The same units, now: what they are now.
+  ["is the bakery alert still open", { v: "status|miss|alarm|warm", all: "alarm|alert|status|pastalert" }], ["is the old mill freezer alarming right now", { v: "status|miss|alarm|warm", all: "alarm|status" }],
+  ["is the bakery fridge warm now", { v: "status|miss|alarm|warm", all: "status|alarm|alert" }], ["is there an alert on the bakery fridge right now", { v: "status|miss|alarm|warm", all: "alarm|alert|status" }],
+  ["is the old mill freezer ok now", { v: "status|miss", all: "status" }], ["what's the bakery fridge at right now", { v: "status|miss", all: "status" }],
+  // Who an alert reached.
+  ["which of my staff got notified about the bakery problem", TOLD], ["which of my people were told about the bakery fridge", TOLD],
+  ["what staff got texted about the old mill freezer", TOLD], ["which of my team got the alert", TOLD],
+  ["which staff were alerted", TOLD], ["did Priya get the text", TOLD],
+  ["did priya get the alert", TOLD], ["did Morgan get the text about the bakery fridge", TOLD],
+  ["did Ade get alerted about the freezer", TOLD], ["was anyone notified today", TOLD],
+  ["was anybody texted today", TOLD], ["has anyone been notified today", TOLD],
+  ["who got notified this afternoon", { v: "whotold|miss", all: "whotold|week" }], ["who was told about the alert this morning", { v: "whotold|miss", all: "whotold|week" }],
+  ["did my manager get the text", { v: "whotold|miss", all: "whotold|miss" }], ["did everyone get the alert", TOLD],
+  ["who received the bakery alert", TOLD], ["which people got the text about the freezer at old mill", TOLD],
+  ["did the whole team get the bakery alert", TOLD], ["were my staff told about the bakery fridge", TOLD],
+  ["did the alert go to Priya", TOLD], ["did anyone else get told", TOLD],
+  ["priya says she never got a text about the alert", { v: "delivery|whotold|miss", all: "delivery|whotold" }], ["which numbers got the alert", TOLD],
+  ["how many people were texted about the bakery fridge", TOLD], ["was I notified about the bakery alert", TOLD],
+  ["did I get texted about the freezer", TOLD], ["what members of staff got the bakery alert", TOLD],
+  ["did the bakery alert reach anyone", TOLD], ["who was notified on wednesday", { v: "whotold|miss", all: "whotold|week" }],
+  ["which of my employees got the alarm text", TOLD], ["were any of my team notified", TOLD],
+  ["has priya been told", TOLD], ["was the team alerted about the old mill freezer", TOLD],
+  // An owner's own bakery, café or bar: never the pitch for the trade.
+  ["is the bakery fridge ok", { v: "status|miss", all: "status" }], ["is the bar fridge cold enough", { v: "status|miss", all: "status" }],
+  ["bakery fridge temp", { v: "status|miss", all: "status" }], ["our bakery fridge keeps alarming", { v: "alarm|warm|miss", all: "alarm|week|pastalert" }],
+  ["what's wrong with the bakery fridge", { v: "status|miss", all: "status|alarm" }], ["how is the bakery fridge", { v: "status|miss", all: "status" }],
+  ["check the bakery fridge for me", { v: "status|miss", all: "status|miss" }], ["our bar freezer alarm went off", { v: "alarm|warm|miss", all: "alarm|week|pastalert|miss" }],
+  ["the bar fridge at harbourside, is it ok", { v: "status|miss", all: "status" }], ["is anything wrong at my bakery", { v: "miss|cafe", all: "status|miss" }],
+  ["do my bakery staff get the alerts", { v: "team|miss", all: "team|whotold|miss" }], ["which of my bakery staff got the text", TOLD],
+  ["did the bakery get an alert today", { v: "miss", all: "week|whotold" }], ["bakery problem today?", { v: "miss", all: "week|status|miss" }],
+  ["any alerts for my bakery this week", { v: "miss", all: "week" }], ["who on my team handles the bakery fridge", { v: "team|miss", all: "team|oncall|miss" }],
+  ["my café's fridge was warm earlier", { v: "miss", all: "week|miss" }], ["the café fridge alert, who got it", { v: "whotold|miss", all: "whotold|miss" }],
+  ["is my bar's freezer alright", { v: "status|miss", all: "status|miss" }], ["the bakery fridge had a problem, who knew", { v: "whotold|miss", all: "whotold|pastalert|week" }],
+  ["was my bakery's fridge alert our fault", PAST], ["what happened to the bakery problem", PAST],
+  ["bakery alert", { v: "miss|cafe|alarm|warm", all: "alarm|alert|pastalert|week" }], ["the bakery is too warm", { v: "miss|status|alarm|warm", all: "status|alarm|alert" }],
+  // Visitors asking about a trade still get it.
+  ["do you do anything for bakeries", "cafe"], ["would this suit a café", "cafe|plan"],
+  ["I run a bakery, is it for me", "cafe"], ["do you work with bakeries", "cafe"],
+  // This morning, this afternoon, this evening: the day's alerts on the business's clock.
+  ["did anything happen this morning", TODAY], ["did the alert this morning get sorted out", TODAY],
+  ["anything this morning?", TODAY], ["were there any alerts this morning", TODAY],
+  ["any alarms this afternoon", TODAY], ["what happened this evening", TODAY],
+  ["was there an alert this evening", TODAY], ["did any fridge go off this morning", TODAY],
+  ["anything go wrong this afternoon", TODAY], ["how many alerts this afternoon", TODAY],
+  ["did the walk-in alarm this evening", TODAY], ["did anyone respond to this morning's alert", TODAY],
+  ["this morning's alarms", TODAY], ["what alerts came in this afternoon", TODAY],
+  ["tell me about this afternoon's alert", TODAY], ["did the freezer alert this evening get answered", TODAY],
+  ["anything I missed this morning", { v: "miss", all: "week|miss" }], ["morning alerts?", { v: "miss", all: "week|miss" }],
+  ["any problems this evening", TODAY], ["what went off this morning", TODAY],
+  ["were any fridges warm this afternoon", TODAY], ["alerts from this morning", TODAY],
+  // Why a text didn't come.
+  ["why didn't i get a text when i pressed send a test", { v: "testfail|miss", all: "testfail" }], ["i pressed send a test alert but nothing came", { v: "testfail|miss", all: "testfail" }],
+  ["the test text never arrived", { v: "testfail|miss", all: "testfail" }], ["why did my test alert not come through", { v: "testfail|miss", all: "testfail" }],
+  ["no text after sending a test", { v: "testfail|miss", all: "testfail" }], ["sent a test and got nothing", { v: "testfail|miss", all: "testfail" }],
+  ["my phone didn't get the test", { v: "testfail|miss", all: "testfail" }], ["test alert didn't work", { v: "testfail|miss", all: "testfail" }],
+  ["test message not received", { v: "testfail|miss", all: "testfail" }], ["why no test text", { v: "testfail|miss", all: "testfail" }],
+  ["why didn't I get the alert text", { v: "delivery|miss", all: "delivery" }], ["why did I not get a text about the bakery fridge", { v: "delivery|miss", all: "delivery|whotold" }],
+  ["why didn't Priya get a text", { v: "delivery|whotold|miss", all: "delivery|whotold" }], ["why no text for the bakery alert", { v: "delivery|miss", all: "delivery|whotold" }],
+  ["why didn't anyone get texted", { v: "delivery|miss", all: "delivery" }], ["why didn't it call me", "whycall"],
+  ["why didn't my staff get the alert", { v: "delivery|whotold|miss", all: "delivery|whotold" }], ["why didn't the alert come straight away", "wait|speed|miss"],
+  ["why didn't the freezer alarm go off", { v: "miss|warm", all: "miss|alarm|pastalert|week|wait" }], ["how come I never got a text", { v: "delivery|miss", all: "delivery" }],
+  // The misses, answered from what the code does.
+  ["can i get the alerts on whatsapp", "channels"], ["do you support whatsapp", "channels"],
+  ["can alerts go to telegram", "channels"], ["whatsapp instead of sms?", "channels"],
+  ["can it send to signal or whatsapp", "channels"], ["can you message me on facebook messenger", "channels"],
+  ["is there a whatsapp option", "channels"], ["alerts by whatsapp", "channels"],
+  ["is this a real company, who's behind it", "company"], ["who's behind kryozyn", "company"],
+  ["who makes this", "company"], ["who owns kryozyn", "company"],
+  ["is kryozyn legit", "company"], ["what company is this", "company"],
+  ["are you a real business", "company"], ["who made this app", "company"],
+  ["how many sensors am I using", { v: "miss", all: "usage" }], ["how many sensors am i using out of my plan", { v: "miss", all: "usage" }],
+  ["how many units have I got left on my plan", { v: "miss|trial|plan", all: "usage" }], ["how many more sensors can I add", { v: "miss|trial|addunit", all: "usage|trial" }],
+  ["am I near my sensor limit", { v: "miss", all: "usage" }], ["how many sensors have I used", { v: "miss", all: "usage" }],
+  ["how many sensors do I have", { v: "miss", all: "usage|sites" }], ["sensors used so far", { v: "miss", all: "usage" }],
+  ["which site has the most problems", { v: "miss", all: "worstsite" }], ["which location has had the most alerts", { v: "miss", all: "worstsite" }],
+  ["what's our worst site", { v: "miss", all: "worstsite" }], ["which restaurant has the most alarms", { v: "miss", all: "worstsite" }],
+  ["where do most of our alerts happen", { v: "miss", all: "worstsite" }], ["which kitchen has the most issues", { v: "miss", all: "worstsite" }],
+  ["which site alarms the most", { v: "miss", all: "worstsite" }], ["most alerts by location", { v: "miss", all: "worstsite" }],
+  ["set the walk-in to 38", "limit"], ["set the bakery fridge to 39", "limit"],
+  ["change the walk-in to 36 degrees", "limit"], ["put the dessert display at 40", "limit"],
+  ["set the freezer to 5", "limit"], ["can you set the walk-in cooler to 38", "limit"],
+  ["is the custard safe", "food"], ["is it safe to use the custard from the bakery fridge", "food"],
+  ["can we still serve the cream cakes from the bakery fridge", "food"], ["is the milk in the walk-in ok", "food"],
+  ["are the sandwiches safe after the alert", "food"], ["is the chicken in the walk-in still good", "food"],
+  ["should I bin the custard", "food"], ["can I use the dairy from the bakery fridge", "food"],
+  ["is the ice cream ok after the freezer alert", "food"], ["is the cheesecake still ok to sell", "food"],
+];
+
+["pastalert", "usage", "worstsite"].forEach((id) => SIGNED_IN_ONLY.add(id));
+const ROUND23_AT = {
+  v: () => chatAt("/pricing", { signedIn: false }),
+  o: () => chatAt("/today", { overview: realDemo() }),
+  t: () => chatAt("/console", { overview: bigOverview({ trial: true }) }),
+  d: () => chatAt("/console", { overview: realDemo({ closedByHand: true }), rotations: realRota() }),
+};
+
+test("3.46.0: round 23's table: an alert that is over, who was told, an owner's own bakery, the time of day and why no text, never a confident wrong answer", async () => {
+  assert.ok(ROUND23.length >= 200, String(ROUND23.length));
+  const { wrong, asked, missed, right, confident } = await scoreScoped(ROUND23, ROUND23_AT);
+  if (process.env.PILOT_SCORE) console.log(`ROUND23 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+// Round 23's unseen batch: written after the table above passed, scored
+// once as it stood (CHANGELOG 3.46.0), then put right where it missed.
+const ROUND23_UNSEEN = [
+  // An alert that is over.
+  ["how quick were we on the old mill freezer alert", PAST], ["who dealt with the walk-in freezer alert at old mill", PAST],
+  ["was the bakery alert closed by the right person", { v: "miss|closedhand", all: "pastalert|week|closedhand" }], ["how long did we leave the bakery fridge alert", PAST],
+  ["what was the cause of the bakery fridge warming", PAST], ["is it our fault the freezer warmed up", { v: "miss", all: "pastalert|week|miss" }],
+  ["how did the old mill freezer alert end", PAST], ["did Priya sort out the freezer alert", PAST],
+  ["what time was the old mill freezer alert closed", PAST], ["how long was the bakery alert open for", PAST],
+  ["who should we blame for the bakery fridge", { v: "miss", all: "pastalert|week|miss" }], ["the last alert, what happened", PAST],
+  // Now, not the past.
+  ["is the bakery fridge back to normal", { v: "status|miss", all: "status|alarm|pastalert" }], ["is the old mill freezer fine at the moment", { v: "status|miss", all: "status" }],
+  ["bakery fridge status", { v: "status|miss", all: "status" }], ["is anything alarming right now", { v: "status|miss", all: "status|alarm|alert" }],
+  // Who an alert reached.
+  ["which members of my team got texted", TOLD], ["did ade get a text", TOLD],
+  ["did morgan receive the alert", TOLD], ["were any staff told about the old mill freezer", TOLD],
+  ["has the team been notified about the bakery fridge", TOLD], ["who did the bakery fridge alert text", TOLD],
+  ["did anybody get notified this morning", { v: "whotold|miss", all: "whotold|week" }], ["was anyone alerted today", TOLD],
+  ["which of my chefs got the alert", TOLD], ["how many staff got the freezer text", TOLD],
+  ["did the text reach Priya", TOLD], ["who got the alert about the bakery", TOLD],
+  // An owner's own bakery, café or bar.
+  ["any issues with the bakery fridge", { v: "status|miss", all: "status|alarm|miss" }], ["is the bakery fridge too warm", { v: "status|miss|alarm|warm", all: "status|alarm|alert" }],
+  ["my bakery fridge alert", { v: "miss|alarm|warm", all: "alarm|alert|pastalert|week" }], ["is my bar fridge cold", { v: "status|miss", all: "status" }],
+  ["did my bakery fridge alert today", { v: "miss", all: "week|pastalert" }], ["what's up with my bakery fridge", { v: "status|miss", all: "status|alarm" }],
+  ["do you cover bars", "cafe|sector|miss"], ["is it good for a pub", "cafe|miss"],
+  // The time of day.
+  ["did anything go off this afternoon", TODAY], ["anything happen this evening?", TODAY],
+  ["were there problems this morning", TODAY], ["was the bakery fridge alarm this afternoon dealt with", TODAY],
+  ["any texts this morning", { v: "miss", all: "week|whotold" }], ["what alerts this evening", TODAY],
+  ["did we have an alert this morning", TODAY], ["was anything out of range this evening", TODAY],
+  // Why a text didn't come.
+  ["I sent a test but my phone got nothing", { v: "testfail|miss", all: "testfail" }], ["the test alert hasn't arrived", { v: "testfail|miss", all: "testfail" }],
+  ["why isn't the test text coming", { v: "testfail|miss", all: "testfail" }], ["test sms not arriving", { v: "testfail|miss", all: "testfail" }],
+  ["why didn't my phone get the alert", { v: "delivery|miss", all: "delivery" }], ["why wasn't I texted about the bakery fridge", { v: "delivery|miss", all: "delivery|whotold" }],
+  ["why didn't Morgan get a text", { v: "delivery|whotold|miss", all: "delivery|whotold" }], ["how come nobody got texted", { v: "delivery|miss", all: "delivery" }],
+  // WhatsApp and the like.
+  ["can I have whatsapp notifications", "channels"], ["do alerts work with telegram", "channels"],
+  ["send alerts to whatsapp group", "channels"], ["can the alerts come through messenger", "channels"],
+  // The company.
+  ["is kryozyn a real company", "company"], ["who is the company behind this", "company"],
+  ["is this legit", "company"], ["who built kryozyn", "company"],
+  // The sensors used.
+  ["how many sensors are we using", { v: "miss", all: "usage" }], ["how many units am I using", { v: "miss", all: "usage" }],
+  ["how close am I to my sensor limit", { v: "miss", all: "usage" }], ["how many sensors left on my plan", { v: "miss|trial", all: "usage" }],
+  // The location with the most alerts.
+  ["which location has the most problems", { v: "miss", all: "worstsite" }], ["which of my sites has the most alerts", { v: "miss", all: "worstsite" }],
+  ["where are most of the alarms", { v: "miss", all: "worstsite|miss" }], ["which branch has the worst record", { v: "miss", all: "worstsite" }],
+  // A unit set to a figure.
+  ["set the dairy cooler to 37", "limit"], ["put the walk-in on 36", "limit"],
+  ["change the bar fridge to 39 degrees", "limit"], ["set the ice cream freezer to -5", "limit"],
+  // A food named.
+  ["is the cream still ok", "food"], ["can I still use the yoghurt", "food"],
+  ["should I throw out the chicken from the walk-in", "food"], ["are the cakes in the bakery fridge safe", "food"],
+  ["is the cheese in the dairy cooler ok to serve", "food"], ["is the fish safe after the alert", "food"],
+  // Close to these, and not ours: the honest note or the closer answer.
+  ["what temperature should custard be kept at", "limits|miss"], ["how long does cream last in the fridge", "miss"],
+  ["who is the owner of this account", "miss|addlogin|company"], ["can I get alerts on my smartwatch", "miss|app|mobile|channels"],
+];
+
+test("3.46.0: round 23's unseen batch, scored once before it was put right, gets its answers too", async () => {
+  assert.ok(ROUND23_UNSEEN.length >= 80, String(ROUND23_UNSEEN.length));
+  const { wrong, asked, missed, right, confident } = await scoreScoped(ROUND23_UNSEEN, ROUND23_AT);
+  if (process.env.PILOT_SCORE) console.log(`UNSEEN23 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+// A moment today at this hour and minute on a zone's own clock, as an ISO
+// time (the test runs on any day, in any season).
+function todayAt(zone, hour, minute) {
+  const parts = (d) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric",
+    hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, Number(x.value)]));
+  const p = parts(new Date());
+  let t = Date.UTC(p.year, p.month - 1, p.day, hour, minute);
+  for (let k = 0; k < 3; k += 1) {
+    const q = parts(new Date(t));
+    t += ((hour - (q.hour % 24)) * 60 + (minute - q.minute)) * 60000 + (Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(q.year, q.month - 1, q.day));
+  }
+  return new Date(t).toISOString();
+}
+
+test("3.46.0: the reviewer's confident wrong answers and misses are put right, on the real demo account", async () => {
+  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
+  const v = () => chatAt("/pricing", { signedIn: false });
+  const demo = (o, more) => chatAt("/console", { overview: o || realDemo({ closedByHand: true }), rotations: realRota(), ...(more || {}) });
+  // An alert that is over: its own story, never "No alert is open... check the door".
+  const respond = await ask(demo(), "how long did it take us to respond to the bakery alert");
+  assert.ok(["week", "pastalert"].includes(respond.topic), respond.topic);
+  assert.match(respond.text, /^\*\*Commissary \/ Prep fridge, bakery\*\*, [^(]+\(worst 46\.5°F\): closed by hand while still out of range at 46\.5°F, food thrown away\./);
+  assert.match(respond.text, /\*\*Morgan\*\* closed it at [^,]+, 55 minutes after it opened, with the reason “Called for a repair”/);
+  assert.doesNotMatch(respond.text, /No alert is open|Check the door/);
+  const fault = await ask(demo(), "was the old mill freezer alert our fault");
+  assert.match(fault.text, /^\*\*Old Mill \/ Walk-in freezer\*\*, .*: closed by hand once back in range, answered in 7 minutes, food kept\./);
+  assert.match(fault.text, /It was answered by \*\*Priya\*\*\./);
+  assert.match(fault.text, /What was written on it \(\*\*Priya\*\*\): “Door left ajar after the morning delivery/);
+  assert.match(fault.text, /Pilot can't say why it happened or whose fault it was/);
+  assert.doesNotMatch(fault.text, /No alert is open|(?:not |was )(?:your|our) fault|Lund|Hale/);
+  const open = await ask(chatAt("/today", { overview: realDemo() }), "how long did it take us to respond to the bakery alert");
+  assert.match(open.text, /: open, nobody has answered yet\./);
+  assert.match(open.text, /Press \*\*I'm on it\*\*/);
+  // "Is the old mill freezer alarming right now" is now: never the story.
+  assert.match((await ask(demo(), "is the old mill freezer alarming right now")).text, /^No alert is open on \*\*Old Mill \/ Walk-in freezer\*\*/);
+  // A signed-in owner's own bakery: who was told, never the pitch.
+  const staff = await ask(demo(), "which of my staff got notified about the bakery problem");
+  assert.equal(staff.topic, "whotold");
+  assert.match(staff.text, /was texted to \*\*Morgan\*\* \(a pretend text/);
+  assert.doesNotMatch(staff.text, /watched the same way|restaurant plan|See prices/);
+  assert.equal((await ask(demo(), "do you do anything for bakeries")).topic, "cafe");
+  assert.equal((await ask(v(), "do you do anything for bakeries")).topic, "cafe");
+  // A person by first name, from the alerts' own rows.
+  const priya = await ask(demo(), "did priya get the text");
+  assert.equal(priya.topic, "whotold");
+  assert.match(priya.text, /^\*\*No: Priya wasn't texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\* \([^)]+\)\. It went to Morgan \(a pretend text/);
+  assert.match(priya.text, /With your rotation, an alert is texted to whoever is on call then/);
+  assert.match(priya.text, /Priya was texted for \*\*Old Mill \/ Walk-in freezer\*\*/);
+  assert.doesNotMatch(priya.text, /Lund|\+1 555/);
+  assert.match((await ask(demo(), "did morgan get the text")).text, /^\*\*Yes: Morgan was texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\*/);
+  // Who was told today, and with nothing today, said so.
+  const today = await ask(demo(), "was anyone notified today");
+  assert.equal(today.topic, "whotold");
+  assert.match(today.text, /^The alert today, on \*\*Commissary \/ Prep fridge, bakery\*\*/);
+  const calm = realDemo({ closedByHand: true });
+  calm.incidents = calm.incidents.filter((i) => i.sensor_id !== "COM-PREP-2");
+  assert.match((await ask(demo(calm), "was anyone notified today")).text, /^No alert today, so nobody has been told about one\./);
+  // This morning, on the business's clock: a 1:11 PM alert is the afternoon's.
+  Words.setZone("America/Chicago");
+  try {
+    const noon = realDemo({ closedByHand: true });
+    noon.incidents.find((i) => i.sensor_id === "COM-PREP-2").opened_at = todayAt("America/Chicago", 13, 11);
+    const morning = await ask(demo(noon), "did anything happen this morning");
+    assert.equal(morning.topic, "week");
+    assert.match(morning.text, /^Nothing this morning; one this afternoon at 1:11 PM C[SD]T:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
+    assert.match((await ask(demo(noon), "any alarms this afternoon")).text, /^\*\*1 alert\*\* this afternoon:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
+    assert.match((await ask(demo(noon), "was there an alert this evening")).text, /^Nothing this evening(?: yet)?; one this afternoon at 1:11 PM C[SD]T/);
+    assert.match((await ask(demo(noon), "who was told about the alert this morning")).text, /^No alert this morning, so nobody has been told about one\./);
+  } finally {
+    Words.setZone(null);
+  }
+  // Why no text after Send a test: texts off is why; with them on, what to check.
+  const off = await ask(demo(undefined, { textsOff: true }), "why didn't i get a text when i pressed send a test");
+  assert.equal(off.topic, "testfail");
+  assert.match(off.text, /^\*\*Because texts are off on this server\*\*: a test is recorded, but nobody's phone gets it/);
+  const on = await ask(demo(undefined, { textsOff: false }), "why didn't i get a text when i pressed send a test");
+  assert.match(on.text, /^Texts are on for this server, so the test went to the phone network\. What to check:\n- \*\*The result under the button\.\*\*/);
+  assert.match(on.text, /\*\*That you are on the list\.\*\*/);
+  assert.doesNotMatch(on.text, /^Press \*\*Send a test alert\*\*/);
+  assert.match((await ask(demo(undefined, { textsOff: true }), "why didn't I get the alert text")).text, /^\*\*Because texts are off on this server\*\*/);
+  // The misses, answered from what the code does.
+  const whatsapp = await ask(v(), "can i get the alerts on whatsapp");
+  assert.equal(whatsapp.topic, "channels");
+  assert.match(whatsapp.text, /^\*\*No WhatsApp, Telegram, Signal or Messenger\.\*\* Alerts go out as ordinary text messages/);
+  assert.match(whatsapp.text, /\*\*Slack\*\*, \*\*Microsoft Teams\*\*, \*\*PagerDuty\*\*/);
+  const company = await ask(v(), "is this a real company, who's behind it");
+  assert.equal(company.topic, "company");
+  assert.match(company.text, /^\*\*Kryozyn is a product of MTRX Horizyn\*\*, which also makes OmniArmor, a food-safety checklist app\./);
+  assert.match(company.text, /\(\/legal\)[\s\S]*\(\/verify\)/);
+  const used = await ask(demo(), "how many sensors am i using out of my plan");
+  assert.equal(used.topic, "usage");
+  assert.match(used.text, /^\*\*20 sensors in use, of 50 your account allows\.\*\*/);
+  assert.match(used.text, /Juniper Commissary 7, Juniper Harbourside 7, Juniper Old Mill 6, all within the 10\./);
+  assert.match((await ask(chatAt("/console", { overview: bigOverview({ trial: true }) }), "how many sensors am i using")).text, /The free trial takes up to 5/);
+  const worst = await ask(demo(), "which site has the most problems");
+  assert.equal(worst.topic, "worstsite");
+  assert.match(worst.text, /^\*\*A tie\*\*: Juniper Commissary and Juniper Old Mill, with 1 alert each in the last 30 days\.\n- Juniper Commissary: 1\n- Juniper Old Mill: 1\n- Juniper Harbourside: 0/);
+  const set = await ask(demo(), "set the walk-in to 38");
+  assert.equal(set.topic, "limit");
+  assert.match(set.text, /^Kryozyn can't change a unit's own temperature: it only reads, and the thermostat is set on the unit itself\. To be alerted above 38° instead, change its limit\./);
+  assert.match(set.text, /type 38 under \*\*Text us if it goes over\*\*/);
+  const custard = await ask(chatAt("/today", { overview: realDemo() }), "is it safe to use the custard from the bakery fridge");
+  assert.equal(custard.topic, "food");
+  assert.match(custard.text, /^Kryozyn can't tell you whether the custard is safe: it reads the air in the fridge, not the food\. Your own food safety rules decide/);
+  assert.match(custard.text, /\*\*Commissary \/ Prep fridge, bakery\*\* went out of range at .* for 1 hour/);
+  assert.match(custard.text, /not a ruling/);
+  assert.match((await ask(demo(), "is the custard safe")).text, /^Kryozyn can't tell you whether the custard is safe/);
+  assert.equal((await ask(demo(), "is the pastry fridge ok")).topic, "status");
+  // The food kept: an estimate, with what it is made of.
+  const kept = realDemo({ closedByHand: true });
+  kept.roi.detail.forEach((r) => { if (r.caught_failure) r.stock_kind = "walk-in freezer"; });
+  const saved = await ask(demo(kept), "how much food have we saved");
+  assert.match(saved.text, /^\*\*An estimate: about \$4,000 of food kept in the last 30 days\.\*\* It is 1 alert × \$4,000, what a typical walk-in freezer holds, counted for each alert closed with the food recorded as kept\. It is not a count of your own stock/);
+  assert.doesNotMatch(saved.text, /× the subscription|8\.9/);
 });

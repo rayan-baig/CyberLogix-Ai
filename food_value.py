@@ -179,6 +179,10 @@ def protected(incident, sensor) -> Optional[Dict[str, Any]]:
         "usd": guess["usd"],
         "words": f"{guess['label']}: about ${guess['usd']:,}",
         "note": f"An estimate: what a typical {guess['kind']} holds, not a count of this one.",
+        # Which kind's figure it is (3.46.0), so a total can say what it
+        # is made of: "1 alert × $4,000, what a typical walk-in freezer
+        # holds".
+        "kind": guess["kind"],
     }
 
 

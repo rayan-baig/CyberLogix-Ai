@@ -252,7 +252,7 @@
     </div>
     <p class="finder-none" id="find-none" hidden></p>
     <!-- On a small account the estate and operator tools wait here. -->
-    <p class="adv-note" id="adv-note" hidden>Sending the daily record to %%CHECKLIST_APP%%, things to do from a meeting, the full
+    <p class="adv-note" id="adv-note" hidden>Sending the daily record to %%CHECKLIST_APP%% (our food-safety checklist app), things to do from a meeting, the full
       activity log and tools for bigger estates are under <b>Advanced</b>.</p>
     <!-- The Advanced tab in four folded sections (3.32.0), not one long
          column of fourteen cards: open one, and only its cards show. A
@@ -386,7 +386,7 @@
             <label class="addr-label" for="claims-address">Site address on your packs <span class="sub">(optional)</span></label>
             <div class="row">
               <input id="claims-address" class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink" maxlength="300"
-                     autocomplete="street-address" placeholder="e.g. 12 High Street, Springfield">
+                     autocomplete="street-address" placeholder="e.g. 12 High St">
               <button class="btn btn-sm" type="submit">Save</button>
             </div>
           </form>
@@ -434,7 +434,7 @@
           <div id="site-body"></div>
           <form id="site-form" class="u-mt-12">
             <div class="row">
-              <input id="site-name" class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink" placeholder="e.g. Main Street"
+              <input id="site-name" class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink" placeholder="e.g. Main St"
                      required>
               <button class="btn btn-sm" type="submit">Add site</button>
             </div>
@@ -502,7 +502,8 @@
             <span class="card-note" id="omni-note">Owners only</span>
           </div>
           <p class="card-plain">The Kitchen Safety Bundle. Each day&rsquo;s
-             fridge and freezer record goes to %%CHECKLIST_APP%% after the day ends,
+             fridge and freezer record goes to %%CHECKLIST_APP%%, our food-safety
+             checklist app, after the day ends,
              and %%CHECKLIST_APP%% fills in its temperature-log check for you. No
              names are sent, only roles.</p>
           <div id="omni-owner" hidden>
@@ -957,7 +958,7 @@
               </select>
               <label class="sr" for="ua-pw">First password</label>
               <input id="ua-pw" type="text" required minlength="10" maxlength="200"
-                     autocomplete="off" placeholder="First password (10 or more)">
+                     autocomplete="off" placeholder="First password, 10+">
               <button class="btn btn-sm" type="submit">Add someone</button>
             </div>
             <p class="card-note u-mt-8">Give them the password yourself: they choose
@@ -978,9 +979,9 @@
                      autocomplete="current-password"
                      placeholder="Current password">
               <label class="sr" for="pw-new">New password</label>
-              <input id="pw-new" type="password" required minlength="12"
+              <input id="pw-new" type="password" required minlength="10"
                      autocomplete="new-password"
-                     placeholder="New password (12 or more)">
+                     placeholder="New password, 10+">
               <button class="btn btn-sm" type="submit">Change password</button>
             </div>
           </form>

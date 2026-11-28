@@ -6,6 +6,88 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.46.0 — 2026-11-28
+
+Pilot tells an alert that is over as it happened, who it reached and
+when in the day it came, and answers more of what owners ask; the alert
+card behind "Closed. What about the food?" says it is closed, and "Said
+it's fixed" goes in Who did what once per alert; a 320px console with
+nothing squeezed; one password rule; plainer words in the insurance pack
+and around OmniArmor; the food kept said as the estimate it is. No price,
+plan, brand or sector offered has changed.
+
+- **Pilot: an alert that is over.** "How long did it take us to respond
+  to the bakery alert" and "was the old mill freezer alert our fault" got
+  "No alert is open… check the door". How long, how fast, whose fault,
+  why, what caused it and how it closed are about an alert that is over:
+  that alert's own story, from its record (when it opened, the worst
+  reading, who answered and how quickly, how and by whom it closed, what
+  happened to the food, and what was written on it). Asked whose fault it
+  was, Pilot says it can't say: the record shows what happened, not the
+  cause. A question about a unit with no word for now ("now", "still",
+  "is") answers from its alert of the last 7 days.
+- **Pilot: who an alert reached.** "Which of my staff got notified about
+  the bakery problem" got the pitch for bakeries. Which staff, people or
+  team were told, "did Priya get the text", "who received the bakery
+  alert", "how many people were texted" and "was anyone notified today"
+  are answered from the alerts' own texts, by first name. A person asked
+  about is said yes or no, with who it went to, the rotation, and the
+  alert that did reach them.
+- **Pilot: an owner's own bakery, café or bar** is never the pitch for the
+  trade: signed in, a question about your units, alerts or people gets
+  their answer. A visitor asking about the trade still gets it.
+- **Pilot: this morning, this afternoon, this evening** are on the
+  business's clock: "this morning" listed a 1:11 PM alert. Now "Nothing
+  this morning; one this afternoon at 1:11 PM CST", with that alert.
+- **Pilot: why no text.** "Why didn't I get a text when I pressed Send a
+  test" got how to press it. With texts off on this server, that is why
+  (for an alert's text too); with them on, what to check: the result under
+  the button, being on the list, the number, the phone, how often.
+- **Pilot answers more:** WhatsApp, Telegram, Signal or Messenger (no:
+  texts and calls, and Slack, Teams, PagerDuty or a web address under How
+  we reach you); whether the company is real (a product of MTRX Horizyn,
+  the agreements, /verify); the sensors in use out of what the account and
+  plan allow; the location with the most alerts in 30 days (a count, not a
+  verdict); "set the walk-in to 38" (the thermostat is the unit's own;
+  Change limit to be alerted above 38°); a food named ("is the custard
+  safe": Kryozyn can't judge food, your food safety rules decide, and how
+  long the unit was over its limit).
+- **Checked against 294 new questions** (212 written and scored first,
+  then 82 unseen), as a visitor, an owner on /today, a business on the
+  trial and the demo's console with the bakery alert closed by hand. Before:
+  378 of 848 right, 238 of them confident wrong answers; the unseen 82,
+  scored once before any fix, 285 of 328 right, 24 confident wrong. After:
+  all of them, and every earlier table still.
+- **/today after Close anyway.** Behind "Closed. What about the food?" the
+  alert card still said "Being dealt with… press It's fixed again: Close
+  anyway is there". The card is drawn closed from the server's answer
+  before the sheet opens, and the page looks again.
+- **"Said it's fixed" once per alert.** Pressing It's fixed on a unit still
+  out of range, then "OK, keep watching it", wrote a new line in Who did
+  what each time. The alert keeps the first time somebody said so, and
+  Who did what says it once; the close is recorded as before.
+- **A 320px console.** The Slack or Teams address box takes the full width
+  under 360px (it was 69px); the insurance-pack rows on Proof and the
+  location rows on Setup put their buttons under the name. Shorter
+  placeholders: "e.g. 12 High St", "e.g. Main St", "First password, 10+",
+  "New password, 10+". The robot keeps off the pricing page's headline.
+- **One password rule.** The server takes 10 characters or more everywhere
+  (sign-up, a new person, a change, a reset); the change-password box said
+  12 and asked for 12. It now says and asks for 10, as everywhere else.
+- **Plain words.** The insurance pack's "Prior incidents on this asset" is
+  "Earlier alerts on this unit". OmniArmor, on the Advanced tab and its
+  card, is "our food-safety checklist app"; the connection is unchanged.
+- **The food kept, as an estimate.** "About $4,000, 8.9× the subscription"
+  beside one kept alert read as inflated. The Money tab, /today and Pilot
+  label it an estimate and say what it is made of ("1 alert × $4,000, what
+  a typical walk-in freezer holds"), and that it is not a count of your
+  own stock; the multiple of the bill is no longer shown. The figures per
+  kind of unit are the server's own (food_value.py); the ROI rows now say
+  which kind each is.
+- Display only where it touches records: stored times stay UTC, and sealed
+  reports old and new still check as genuine.
+
+
 ## 3.45.0 — 2026-11-28
 
 Pilot knows earlier today from now, a weekday's readings from its

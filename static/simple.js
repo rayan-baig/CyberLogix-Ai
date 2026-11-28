@@ -217,6 +217,16 @@ CLXAnswer.setup({
   // After "Thrown away" (3.32.0): the note starts with which unit and how
   // long it was out, and the insurance pack opens in the full console.
   discardNote: (id) => discardNote(id),
+  // Closed (3.46.0): the alert card is drawn closed at once, from the
+  // server's own answer, before "Closed. What about the food?" opens over
+  // it; it said "Being dealt with... press It's fixed again" behind the
+  // sheet. The fresh look that follows replaces it.
+  closed: (id, incident) => {
+    const i = lastData && (lastData.incidents || []).find((x) => x.incident_id === id);
+    if (!i) return;
+    Object.assign(i, incident, { state: "resolved" });
+    render(lastData);
+  },
 });
 
 /* "From the Walk-in fridge after 2 hours out (worst 52°F): ",
@@ -598,8 +608,10 @@ function monthLine(data, units) {
     </div>`;
   });
   if (m.food_usd) {
-    rows.push(`<p class="answer-what">${esc(`About $${Number(m.food_usd).toLocaleString("en-US")} of food kept: `
-      + "an estimate of what a typical fridge or freezer of each kind holds.")}</p>`);
+    // Labelled an estimate, and what it is made of (3.46.0).
+    rows.push(`<p class="answer-what">${esc(`An estimate: about $${Number(m.food_usd).toLocaleString("en-US")} of food kept, `
+      + "at what a typical fridge or freezer of each kind holds, for each alert closed with the food "
+      + "recorded as kept. Not a count of your own stock.")}</p>`);
   }
   const sub = $("month-sub");
   sub.hidden = !rows.length;
@@ -875,4 +887,7 @@ tick();
 window.KryozynToday = Object.freeze({ overview: () => lastData,
   // What Kryozyn did for you, as last loaded (3.33.0): Pilot quotes its
   // summary line when asked, with nothing fetched.
-  did: () => lastDid });
+  did: () => lastDid,
+  // Whether texts are off on this server (3.46.0), for Pilot's "why
+  // didn't my test text come?".
+  textsOff: () => (meAsked ? textsOff : null) });

@@ -200,5 +200,5 @@ def test_recent_activity_says_what_it_is_for_when_empty():
 
 
 def test_the_changelog_and_version_say_3_45_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.45.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.45.0")
+    # 3.46.0 followed; its entry stays in the changelog.
+    assert "## 3.45.0" in (ROOT / "CHANGELOG.md").read_text()
