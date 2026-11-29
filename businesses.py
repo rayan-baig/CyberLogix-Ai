@@ -272,10 +272,21 @@ def add_business(
 
     person = STORE.person_of(user)
     here = STORE.get_tenant(user.tenant_id)
+    phone = payload.contact_phone or (here.contact_phone if here else "")
+    if payload.contact_phone:
+        # Written as it will be texted (3.49.0): read in the business the
+        # person is in now, as a number typed there would be.
+        import phones
+
+        try:
+            phone = phones.normalize(phone, phones.default_country(here))
+        except phones.PhoneError as err:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
     tenant = STORE.create_tenant(
         company_name=payload.company_name,
         contact_name=person.full_name,
-        contact_phone=payload.contact_phone or (here.contact_phone if here else ""),
+        contact_phone=phone,
+        country=(here.country if here else ""),
         contact_email=person.email,
         plan=signup.PUBLIC_PLAN,
         industry_vertical=vertical or None,

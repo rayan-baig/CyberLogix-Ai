@@ -657,6 +657,7 @@ class HubStore:
         plan: str,
         industry_vertical: Optional[str] = None,
         business_kind: Optional[str] = None,
+        country: str = "",
     ) -> Tenant:
         with self._lock:
             now = utc_now()
@@ -673,6 +674,7 @@ class HubStore:
                 expires_at=now + timedelta(days=PLAN_TIERS[plan]["term_days"]),
                 industry_vertical=industry_vertical,
                 business_kind=business_kind,
+                country=country,
             )
             self._tenants[tenant.tenant_id] = tenant
             self._keys[tenant.key_hash] = tenant.tenant_id
@@ -1368,9 +1370,22 @@ class HubStore:
                 if row.get("tenant_id") == tenant_id]
 
     def update_sensor_location(self, sensor: Sensor, location_name: str) -> Sensor:
-        """Adopt a better site tag reported by third-party hardware."""
+        """Adopt a better site tag reported by third-party hardware, unless
+        a person has named the unit (3.49.0): their name stays."""
+        with self._lock:
+            if sensor.named_by_person:
+                return sensor
+            sensor.location_name = location_name
+            self._db.put("sensor", sensor.sensor_id, sensor.to_row())
+            return sensor
+
+    def rename_sensor(self, sensor: Sensor, location_name: str) -> Sensor:
+        """A person's new name for a unit (3.49.0). Only the name changes:
+        the sensor id, its key, its readings, its alerts and its limits
+        are the same unit's, so its history reads on under the new name."""
         with self._lock:
             sensor.location_name = location_name
+            sensor.named_by_person = True
             self._db.put("sensor", sensor.sensor_id, sensor.to_row())
             return sensor
 
@@ -2737,6 +2752,13 @@ class HubStore:
     def set_temperature_unit(self, tenant: Tenant, unit: str) -> Tenant:
         with self._lock:
             tenant.temperature_unit = unit
+            self._db.put("tenant", tenant.tenant_id, tenant.to_row())
+            return tenant
+
+    def set_contact_phone(self, tenant: Tenant, phone: str) -> Tenant:
+        """The sign-up mobile, written with its country code (3.49.0)."""
+        with self._lock:
+            tenant.contact_phone = phone
             self._db.put("tenant", tenant.tenant_id, tenant.to_row())
             return tenant
 

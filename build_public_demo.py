@@ -92,6 +92,10 @@ NOT_FETCHED = {
     "/api/doorstep/adopt", "/api/legal/accept",
     "/api/licenses/me/plan", "/api/licenses/me/plan/terms", "/api/licenses/me/sensors",
     "/api/licenses/me/temperature-unit",
+    # 3.49.0: asking to move down at renewal (written only), and the
+    # number as it will be texted while one is typed (nothing to show
+    # until somebody types).
+    "/api/licenses/me/plan/move-down", "/api/signup/phone-check",
     "/api/licenses/tenants", "/api/sensor-pulse", "/api/signup",
     "/api/contacts/test-alert", "/api/simulator/units",
     "/api/tasks/from-meeting",

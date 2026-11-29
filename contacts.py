@@ -21,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 import oncall
 from accounts import require_role
 from auth import require_tenant, write_audit
+from brand import APP_SHORT
 from store import STORE, Contact, Tenant, User, iso, utc_now
 
 router = APIRouter(prefix="/api/contacts", tags=["On-Call Roster"])
@@ -51,6 +52,11 @@ class QuietHours(BaseModel):
 class ContactCreate(BaseModel):
     full_name: str = Field(..., min_length=1, max_length=120)
     phone: str = Field(..., min_length=5, max_length=40)
+    phone_country: Optional[str] = Field(
+        None, max_length=2,
+        description=("The country a number with no + is read in (an ISO code "
+                     "such as GB), as the picker beside the box says. Left "
+                     "out: the business's own country (phones.default_country)."))
     receives_sms: bool = True
     receives_voice: bool = True
     escalation_order: int = Field(
@@ -70,12 +76,32 @@ class ContactCreate(BaseModel):
 class ContactUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=1, max_length=120)
     phone: Optional[str] = Field(None, min_length=5, max_length=40)
+    phone_country: Optional[str] = Field(None, max_length=2)
     receives_sms: Optional[bool] = None
     receives_voice: Optional[bool] = None
     escalation_order: Optional[int] = Field(None, ge=1, le=99)
     active: Optional[bool] = None
     site_id: Optional[str] = None
     quiet_hours: Optional[QuietHours] = None
+
+
+def texted_as(raw: str, tenant: Tenant, country: Optional[str] = None) -> str:
+    """The number as it will be texted (phones.normalize), or a 400 with a
+    sentence saying why it can't be (3.49.0): "07700 900123" was saved as
+    typed and the alerting code handed it on unchanged."""
+    import phones
+
+    try:
+        return phones.normalize(raw, phones.default_country(tenant, country))
+    except phones.PhoneError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
+
+
+def _texted_words(contact: Contact) -> str:
+    import phones
+
+    return (f"We'll text {phones.display(contact.phone)}. Press Send a test "
+            "alert to check it arrives.")
 
 
 def _own_site(site_id: Optional[str], tenant: Tenant) -> Optional[str]:
@@ -108,7 +134,7 @@ def roster_gaps(tenant: Tenant) -> List[str]:
     """
     roster = STORE.contacts_for(tenant.tenant_id)
     if not roster:
-        return _rotation_gaps(tenant, roster)
+        return _rotation_gaps(tenant, roster) + _numbers_without_country(tenant, roster)
     fallback = f"{tenant.contact_name} on {tenant.contact_phone}"
     channels = [("sms", "alert text")]
     from costs import calls_allowed
@@ -135,7 +161,71 @@ def roster_gaps(tenant: Tenant) -> List[str]:
                 "nobody of its own and nobody covering the whole estate is "
                 f"on. It would go only to the sign-up contact, {fallback}."
             )
-    return gaps + _rotation_gaps(tenant, roster) + _quiet_hour_notes(tenant)
+    return gaps + _rotation_gaps(tenant, roster) + _quiet_hour_notes(tenant) + _numbers_without_country(tenant, roster)
+
+
+def _numbers_without_country(tenant: Tenant, roster: List[Contact]) -> List[str]:
+    """A number saved before 3.49.0 with no country code (3.49.0).
+
+    The alerting code hands a number on as it is saved, so "07700 900123"
+    may reach nobody. migrate_numbers() writes the ones it can read in the
+    business's own country with their code; the rest are named here, with
+    what to do, until somebody fixes them."""
+    import phones
+
+    notes = []
+    if tenant.contact_phone and not phones.has_country_code(tenant.contact_phone):
+        notes.append(
+            f"The sign-up number {tenant.contact_phone}, which alerts fall back "
+            "to, has no country code, so a text may not reach it. Add yourself "
+            "under Who gets alerts with + and the country code.")
+    for contact in roster:
+        if contact.phone and not phones.has_country_code(contact.phone):
+            notes.append(
+                f"{contact.full_name}'s number {contact.phone} has no country "
+                "code, so the alert text may not reach it. Press Change number "
+                "beside the name and type it with + and the country code "
+                "(for example +44 7700 900123).")
+    return notes
+
+
+def migrate_numbers(tenant: Tenant) -> List[str]:
+    """Write numbers saved without a country code with one, where they read
+    as a whole number in the business's own country (phones.default_country).
+
+    A number that doesn't is left as it is and named under roster_gaps.
+    Returns who was changed; each change is in Who did what."""
+    import phones
+
+    country = phones.default_country(tenant)
+    changed = []
+    if tenant.contact_phone and not phones.has_country_code(tenant.contact_phone):
+        try:
+            number = phones.normalize(tenant.contact_phone, country)
+        except phones.PhoneError:
+            number = ""
+        if number:
+            was = tenant.contact_phone
+            STORE.set_contact_phone(tenant, number)
+            write_audit(tenant, None, "contact.number_fixed",
+                        f"The sign-up number {was} written as {phones.display(number)} "
+                        "so the alert text reaches it.", fallback_actor=APP_SHORT)
+            changed.append(tenant.contact_name)
+    for contact in STORE.contacts_for(tenant.tenant_id):
+        if not contact.phone or phones.has_country_code(contact.phone):
+            continue
+        try:
+            number = phones.normalize(contact.phone, country)
+        except phones.PhoneError:
+            continue
+        was = contact.phone
+        contact.phone = number
+        STORE.save_contact(contact)
+        write_audit(tenant, None, "contact.number_fixed",
+                    f"{contact.full_name}: {was} written as {phones.display(number)} "
+                    "so the alert text reaches it.", fallback_actor=APP_SHORT)
+        changed.append(contact.full_name)
+    return changed
 
 
 def _place(site_id: Optional[str]) -> str:
@@ -250,6 +340,8 @@ def _load(contact_id: str, tenant: Tenant) -> Contact:
 @router.get("")
 def list_contacts(tenant: Tenant = Depends(require_tenant)):
     """The roster, in the order the voice ladder will try it."""
+    import phones
+
     roster = STORE.contacts_for(tenant.tenant_id)
     return {
         "count": len(roster),
@@ -263,6 +355,10 @@ def list_contacts(tenant: Tenant = Depends(require_tenant)):
             ),
         },
         "contacts": [c.public() for c in roster],
+        # The picker beside a new number (3.49.0): a number with no + is
+        # read in this country unless another is picked.
+        "phone_country": phones.default_country(tenant),
+        "phone_countries": phones.countries(),
     }
 
 
@@ -273,10 +369,11 @@ def add_contact(
     operator: User = Depends(require_role("operator")),
 ):
     """Add someone to the roster."""
+    phone = texted_as(payload.phone, tenant, payload.phone_country)
     contact = STORE.add_contact(
         tenant_id=tenant.tenant_id,
         full_name=payload.full_name,
-        phone=payload.phone,
+        phone=phone,
         receives_sms=payload.receives_sms,
         receives_voice=payload.receives_voice,
         escalation_order=payload.escalation_order,
@@ -294,7 +391,7 @@ def add_contact(
         f"{contact.full_name} ({contact.phone}), number "
         f"{contact.escalation_order} to be called, for {scope}.",
     )
-    return contact.public()
+    return dict(contact.public(), words=_texted_words(contact))
 
 
 @router.patch("/{contact_id}")
@@ -312,6 +409,13 @@ def update_contact(
             status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update."
         )
 
+    asked_country = changes.pop("phone_country", None)
+    if not changes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="No fields to update."
+        )
+    if "phone" in changes:
+        changes["phone"] = texted_as(changes["phone"] or "", tenant, asked_country)
     if "site_id" in changes:
         changes["site_id"] = _own_site(changes["site_id"], tenant)
     if "quiet_hours" in changes and payload.quiet_hours is not None:
@@ -326,8 +430,11 @@ def update_contact(
         tenant, operator, "contact.updated",
         f"{contact.full_name}: {', '.join(sorted(changes))}.",
     )
-    return dict(contact.public(),
-                warnings=_warn_owner_of_new_gaps(tenant, before, operator))
+    out = dict(contact.public(),
+               warnings=_warn_owner_of_new_gaps(tenant, before, operator))
+    if "phone" in changes:
+        out["words"] = _texted_words(contact)
+    return out
 
 
 @router.delete("/{contact_id}")

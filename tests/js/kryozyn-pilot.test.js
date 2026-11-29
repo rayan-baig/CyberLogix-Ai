@@ -1009,7 +1009,9 @@ test("3.33.0: sensors, the team, the power, a pharmacy's price, cancelling and t
   // Signed out on the console too.
   for (const [words, want] of ROUND11) assert.match(typedAnswer("/console", words, { signedIn: false }) || "", want, words);
   // A visitor adding the chef: the way in. Signed in: the console's Team card, opened by its link.
-  assert.match(typedAnswer("/", "how do I add my chef to get texts"), /\[Start a free trial\]\(\/signup\)$/);
+  // A visitor (3.49.0: signed in on a public page, nobody is pitched the trial).
+  assert.match(typedAnswer("/", "how do I add my chef to get texts", { signedIn: false }), /\[Start a free trial\]\(\/signup\)$/);
+  assert.doesNotMatch(typedAnswer("/", "how do I add my chef to get texts"), /Start a free trial/);
   assert.match(typedAnswer("/today", "how do I add my chef to get texts"), /\[Add someone\]\(\/console\?view=full#team\)$/);
   assert.match(typedAnswer("/console", "how do I add my chef to get texts"), /\[Add someone\]\(\/console#team\)$/);
   // Cancelling quotes the rule checkout shows (main.pilot_facts "cancel-rule"); its fallback is the same words.
@@ -1095,9 +1097,10 @@ function lossOverview({ note = "Two trays of chicken" } = {}) {
 
 test("3.35.0: 'How do I make the insurance pack?' and 'How do I sign up?' are answered with no key", () => {
   for (const pathname of ["/", "/pricing", "/help", "/help/sensors", "/demo"]) {
-    const pack = typedAnswer(pathname, "How do I make the insurance pack?");
+    // A visitor: signed out (3.49.0: a public page now knows the session).
+    const pack = typedAnswer(pathname, "How do I make the insurance pack?", { signedIn: false });
     assert.match(pack || "(none)", /\[See a sample pack\]\(\/sample-insurance-pack\)/, pathname);
-    const signup = typedAnswer(pathname, "How do I sign up?");
+    const signup = typedAnswer(pathname, "How do I sign up?", { signedIn: false });
     assert.match(signup || "(none)", /^Press \[Start a free trial\]\(\/signup\): your business name/, pathname);
     assert.match(signup, /14 days for up to 5 sensors/);
   }
@@ -1331,6 +1334,9 @@ function chatAt(pathname, opts = {}) {
     people: () => (signedIn && opts.people !== undefined ? opts.people : null),
     // Fetched once when a role is asked about first (3.48.0).
     ...(opts.loadPeople ? { loadPeople: opts.loadPeople } : {}),
+    // Who an alert reaches now and who is on the list, first names (3.49.0).
+    escalation: () => (signedIn && opts.escalation !== undefined ? opts.escalation : null),
+    alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null),
     // Texts off on this server (3.46.0), as the page's health check says.
     textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
   if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null, textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
@@ -1338,7 +1344,9 @@ function chatAt(pathname, opts = {}) {
     unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, ...(opts.data || {}) } }), title: "Restaurants",
     addEventListener: (type, fn, capture) => { if (type === "submit" && capture) listener = fn; },
     querySelector: (q) => (q === ".pilot-input" ? box : null) };
-  vmx.runInNewContext(CONFIG, { window: win, fetch: fetchTrap, XMLHttpRequest: fetchTrap, URL, setTimeout, document: doc });
+  vmx.runInNewContext(CONFIG, { window: win, fetch: fetchTrap, XMLHttpRequest: fetchTrap, URL, setTimeout, document: doc,
+    // The test's clock (3.49.0: pinned where the time of day matters).
+    ...(globalThis.Date !== RealDate ? { Date: globalThis.Date } : {}) });
   // Send a question as the core does: the form's submit (this app hears
   // it first), then matchTyped over the welcome and the suggestions, then
   // the answer, or on a miss the note (noKeyReply) and, once drawn, the
@@ -2139,6 +2147,19 @@ test("3.41.0: the calls answer has no owner jargon", () => {
 // get, "a|b" when either is right, and "miss" where no built-in answer
 // fits and the honest note is right: a confident wrong answer is worse
 // than a miss. A string is for all three; {v, o, t} for each.
+// An earlier table's row that now also accepts an answer a later round
+// added (3.49.0: last night's warmest from the overview, the cheapest
+// plan, the roles and a person on the account): every place but a
+// visitor's, unless `everywhere`.
+function plus(want, id, everywhere) {
+  const base = typeof want === "string" ? { all: want } : want;
+  const out = {};
+  for (const k of ["v", "o", "t", "d", "s", "all"]) {
+    const w = base[k] !== undefined ? base[k] : base.all;
+    out[k] = k === "v" && !everywhere ? w : `${w}|${id}`;
+  }
+  return out;
+}
 const ADVERSARIAL = [
   // Prices, fees, the year.
   ["how much is it", "price"], ["Whats the price per month?", "price"], ["is it expensive", "price"],
@@ -2150,7 +2171,7 @@ const ADVERSARIAL = [
   ["is there a discount if I pay yearly", "yearly"], ["Can I pay annually?", "yearly"], ["yearly plan price?", "yearly"],
   ["do you do an annual discount", "yearly"], ["Is it cheaper if I pay for the whole year?", "yearly"],
   ["what does it cost per year", "yearly|price"], ["is there a monthly contract or yearly", "cancel|yearly"],
-  ["is there a cheaper plan for small cafes", "plan|price"], ["which plan should i pick for my coffee shop", "plan"],
+  ["is there a cheaper plan for small cafes", "plan|price|cheapest"], ["which plan should i pick for my coffee shop", "plan"],
   ["Whats the difference between starter and growth", "plan"], ["do i need growth for phone calls", "plan|calls"],
   ["Do you have a chain discount?", "miss|price"], ["do sensors come included in the price", "sensors|price"],
   ["hi how much is it for a small cafe with 2 fridges and a freezer", "quote|plan|price"],
@@ -2165,7 +2186,7 @@ const ADVERSARIAL = [
   ["how far back can i see readings", "retention"], ["do you keep records for 2 years?", "retention"],
   ["how long do you store data after I cancel", "retention"], ["do you delete readings", "retention"],
   ["how many months of history do you keep", "retention"], ["will I lose my records if I stop paying", "retention|trialafter"],
-  ["Can I export my data before I leave?", "retention|privacy"], ["please delete my account", "retention|cancel|privacy"],
+  ["Can I export my data before I leave?", "retention|privacy|export"], ["please delete my account", "retention|cancel|privacy"],
   ["is my data safe", "privacy"], ["who can see our readings", "privacy"], ["do you sell my data", "privacy"],
   // The trial, signing up, the demo.
   ["how long is the free trial", "trialend|trial"], ["do I need a credit card for the trial", "trial"],
@@ -2217,7 +2238,7 @@ const ADVERSARIAL = [
   ["how long does it wait before alerting", "door|wait"], ["Can I change how long it waits before alerting?", "wait"],
   ["can i make it wait longer before it texts", "wait"], ["change the alert wait to 30 minutes", "wait"],
   ["can i change the temperature limit", "limit"], ["can i set my own limits", "limit"], ["can I set different limits for each fridge", "limit"],
-  ["how do I change the limit on the walk-in to 38", "limit"], ["can operators change limits", "limit|miss"],
+  ["how do I change the limit on the walk-in to 38", "limit"], ["can operators change limits", "limit|miss|roles"],
   ["what temperature does it alert at", "limits"], ["what temp should a walk in cooler be", "limits"],
   ["what should my freezer be set to", "limits"], ["how cold should the walk in be", "limits"],
   ["Is 38 ok for a fridge", "limits|reading"], ["is 5 degrees too warm for a freezer", "limits|reading"],
@@ -2250,8 +2271,8 @@ const ADVERSARIAL = [
   ["is it ok to keep raw chicken above cooked food", "miss"], ["how long can food stay out of the fridge", "food|miss"],
   ["is it safe to refreeze thawed meat", "miss|food"], ["do I need a thermometer in every fridge by law", "miss|log|haccp|sensors"],
   ["can it post to slack", "miss"], ["do you integrate with toast pos", "miss"], ["is there an api", "miss"],
-  ["how do I log out", "miss"], ["what can a viewer do", "miss|addlogin"], ["is the food truck generator a problem", "power|cafe|miss"],
-  ["how do I change my password", { v: "password", o: "miss", t: "miss" }], ["I forgot my password", { v: "password", o: "miss", t: "miss" }],
+  ["how do I log out", "miss"], ["what can a viewer do", plus("miss|addlogin", "roles", true)], ["is the food truck generator a problem", "power|cafe|miss"],
+  ["how do I change my password", plus({ v: "password", o: "miss", t: "miss" }, "pwchange", true)], ["I forgot my password", { v: "password", o: "miss", t: "miss" }],
   ["how do I sign in", { v: "signin", o: "miss", t: "miss" }],
   // Your own fridges, signed in. Signed out, these say to sign in.
   ["which fridges need me", "status"], ["is the walk-in ok", "status"], ["how's the bar fridge doing", "status"],
@@ -2338,7 +2359,7 @@ const ADVERSARIAL = [
   ["can it measure the temperature of food on the pass", "miss"], ["how do i defrost a freezer", "miss"],
   ["can I use it at home for my wine", "miss|sector"], ["is my info shared with anyone", "privacy"],
   ["can I change the number that gets the texts", "number"], ["how do I add another freezer", "addunit"],
-  ["what's the cheapest plan", "price|plan"], ["can I set the limit to 5C", "limit|canada"],
+  ["what's the cheapest plan", plus("price|plan", "cheapest", true)], ["can I set the limit to 5C", "limit|canada"],
   ["our pastry chef wants to know if the walk-in is cold enough", "status"], ["is the ice cream freezer ok", "status"],
   ["can you text my partner as well when there's a problem", "team"], ["how many phone numbers can I add for alerts", "team"],
   ["what does the text message look like", "miss|alert|team|alerttext"], ["can I customise the alert message", "miss"],
@@ -2478,7 +2499,7 @@ const ROUND20 = [
   ["how quickly did we respond to alerts this week", "week"], ["Was the Harbourside bar fridge alarm handled?", "week"],
   ["what went wrong earlier today", "week|status"], ["did the alert get answered", "alert|week"],
   ["any alarms overnight", "week"], ["how many alerts yesterday", "week"], ["what did the alert say yesterday", "week"],
-  ["any issues this morning", "week|status"], ["was it warm overnight", "week"],
+  ["any issues this morning", "week|status"], ["was it warm overnight", plus("week", "overnight")],
   // Changing a setting: the button that does it, never the status.
   ["Change the walk-in freezer alarm to 5 degrees", "limit"], ["set the bar fridge limit to 38", "limit"],
   ["raise the dessert display alarm to 45", "limit"], ["lower the freezer threshold", "limit"],
@@ -2561,7 +2582,7 @@ const ROUND20_UNSEEN = [
   ["Did the Harbourside dairy cooler have any trouble on Tuesday?", "week"], ["what was the worst alert this week", "week"],
   ["tell me about the alert from friday", "week"], ["who acknowledged yesterday's alarm", "week"],
   ["was anybody texted on saturday", "week|delivery"], ["How did we do on alerts last week?", "week"],
-  ["did the ice-cream freezer warm up overnight", "week"], ["previous alarms for the pastry fridge", "week"],
+  ["did the ice-cream freezer warm up overnight", plus("week", "overnight")], ["previous alarms for the pastry fridge", "week"],
   ["has the Old Mill bar fridge alarmed this week", "week"], ["how fast was the last alert answered", "week"],
   ["bump the dairy cooler alarm up to 42", "limit"], ["can the freezer alarm be set at 0 instead of 10", "limit"],
   ["I'd like the Harbourside walk-in freezer to alert at 5F", "limit"], ["drop the bar fridge threshold to 39", "limit"],
@@ -2731,6 +2752,20 @@ function realDemo({ closedByHand = false, trial = false } = {}) {
   return o;
 }
 const realRota = () => JSON.parse(JSON.stringify(DEMO_FIXTURE.rotations));
+// A clock pinned to one instant that then runs on (3.49.0), for the tests
+// whose answers depend on the time of day: the test's own Date (CLXWords,
+// realDemo) and Pilot's (chatAt hands it to the page) both read it.
+const PINNED_NOW = Date.parse(DEMO_FIXTURE.generated_at) + 40 * 60000;
+const RealDate = Date;
+function pinClock(at) {
+  const started = RealDate.now();
+  class PinnedDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(at + (RealDate.now() - started)); else super(...a); }
+    static now() { return at + (RealDate.now() - started); }
+  }
+  globalThis.Date = PinnedDate;
+  return () => { globalThis.Date = RealDate; };
+}
 const ROUND21_AT = {
   v: () => chatAt("/pricing", { signedIn: false }),
   o: () => chatAt("/today", { overview: realDemo() }),
@@ -2902,7 +2937,7 @@ const ROUND21 = [
   ["do you phone at night", "calls"], ["is my data safe", "privacy"],
   ["does it work for a bakery", "cafe|sector"], ["price for 3 locations", "quote"],
   ["can I pay yearly", "yearly"], ["any setup fees", "fees"],
-  ["how many people can get alerts", "team"], ["what's the cheapest plan", "price"],
+  ["how many people can get alerts", "team"], ["what's the cheapest plan", plus("price", "cheapest", true)],
   ["how do I add a login for my manager", "addlogin"], ["what do the sensors cost", "sensors"],
   ["can I look around first", "demo|try|miss"], ["show me how it works", "demo|what|try"],
   ["can I play with it before buying", "try|demo"], ["what happens after the free trial", "trialafter"],
@@ -2964,7 +2999,7 @@ const ROUND21_UNSEEN = [
   ["who's on call this week and can I change it", "oncall"], ["can my head chef cover Sundays", "oncall|quiet|miss"],
   ["stop the bakery fridge alarm, it's sorted", "fixed|unitpause|miss"], ["can I change the freezer limit and the wait", "limit|wait|miss"],
   // Trial and visitor basics.
-  ["can I poke around before I buy", "demo|try"], ["is there a free version", "trial|price|miss"],
+  ["can I poke around before I buy", "demo|try"], ["is there a free version", plus("trial|price|miss", "cheapest", true)],
   ["how many freezers does the free trial allow", "trial"], ["what do I pay after 14 days", "trialafter"],
   ["will I lose my data when the trial ends", "retention|trialafter|miss"], ["do I get a refund if I cancel mid month", "cancel"],
   ["what thermometer do I buy", "sensors"], ["can I use the probes I already have", "sensors|miss"],
@@ -3308,101 +3343,109 @@ test("3.45.0: round 22's unseen batch, scored once before it was put right, gets
 });
 
 test("3.45.0: the reviewer's confident wrong answers and misses are put right, on the real demo account", async () => {
-  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
-  const v = () => chatAt("/pricing", { signedIn: false });
-  const demo = (o) => chatAt("/console", { overview: o || realDemo(), rotations: realRota() });
-  // Nothing open now: the past is the past, never "No alert is open".
-  const calm = realDemo();
-  calm.incidents = calm.incidents.filter((i) => i.state === "resolved");
-  calm.sensors.forEach((u) => { u.condition = { state: "ok" }; if (u.last_temperature_display > 41) u.last_temperature_display = 38.1; });
-  const afternoon = await ask(demo(calm), "did anyone answer the alert from this afternoon");
-  assert.equal(afternoon.topic, "week");
-  assert.match(afternoon.text, /^No alert today\./);
-  assert.doesNotMatch(afternoon.text, /No alert is open/);
-  const today = await ask(demo(), "did anyone answer the alert from this afternoon");
-  // 3.46.0: on the business's clock, this afternoon's alone, or the one
-  // today said with when it was (the test runs at any hour).
-  assert.match(today.text, /^(?:\*\*1 alert\*\* this afternoon:\n|Nothing this afternoon(?: yet)?; one this (?:morning|evening) at [^:]+:\d\d [AP]M[^:]*:\n)- \*\*Commissary \/ Prep fridge, bakery\*\*.*: open, nobody has answered yet/);
-  // A weekday's readings: the log and that unit's History.
-  const tuesday = await ask(demo(), "can I see last tuesday's temperatures for the salad fridge");
-  assert.equal(tuesday.topic, "history");
-  assert.match(tuesday.text, /^Tuesday's readings, or any day's: open \*\*Log for an inspector\*\*/);
-  assert.match(tuesday.text, /For \*\*Old Mill \/ Prep fridge, salads\*\*, its \*\*History\*\* button on its card/);
-  assert.doesNotMatch(tuesday.text, /No alert on/);
-  // A sensor in Celsius is the sensor's scale; Canada is Canada.
-  const celsius = await ask(demo(), "my sensor reports in celsius, is that a problem");
-  assert.equal(celsius.topic, "celsius");
-  assert.match(celsius.text, /^\*\*Celsius is fine, as long as the reading says so\.\*\*/);
-  assert.match(celsius.text, /doesn't say C or F is held, never guessed/);
-  assert.doesNotMatch(celsius.text, /Canad|US dollars/);
-  assert.equal((await ask(v(), "does it work in canada")).topic, "canada");
-  // The month is the month, with the proof report for a whole one.
-  const month = await ask(demo(), "how many alerts this month");
-  assert.equal(month.topic, "week");
-  assert.match(month.text, /^\*\*\d+ alerts?\*\* this month:/);
-  assert.doesNotMatch(month.text, /last 7 days/);
-  assert.match(month.text, /\*\*proof of monitoring\*\* report/);
-  // A door opened by a cook.
-  const door = await ask(v(), "will the alarm go off every time a cook opens the door");
-  assert.equal(door.topic, "door");
-  assert.match(door.text, /^No\. A door opened for a minute doesn't alert anybody/);
-  // One unit's reading, by its own name; a name nobody has, said so.
-  const dessert = await ask(demo(), "what temp is the dessert display at");
-  assert.equal(dessert.topic, "status");
-  assert.match(dessert.text, /^\*\*Old Mill \/ Dessert display\*\* is at 37\.6°F now, under its 41°F limit\./);
-  const sushi = await ask(demo(), "what's the sushi fridge at");
-  assert.match(sushi.text, /^I can't find a unit or a location called “sushi fridge”/);
-  assert.equal((await ask(v(), "what temp is the dessert display at")).text.startsWith("Sign in to see your fridges"), true);
-  // The key in, nothing showing.
-  const key = await ask(demo(), "I put the key in but nothing is showing");
-  assert.equal(key.topic, "noreadings");
-  assert.match(key.text, /The key on its own doesn't make a reading appear/);
-  assert.match(key.text, /Waiting for its first reading/);
-  // What to set: the limits it starts on, from the server's figures.
-  const set = await ask(v(), "what should the walk-in be set to");
-  assert.equal(set.topic, "limits");
-  assert.match(set.text, /^Kryozyn doesn't set the unit's own thermostat: it watches each reading against a limit, and alerts on that\. \*\*A fridge: under 41°F\. A freezer: under 10°F\.\*\*/);
-  // Security, as the code does it.
-  const hack = await ask(v(), "can someone hack my fridge");
-  assert.equal(hack.topic, "security");
-  assert.match(hack.text, /^\*\*Nobody can change your fridge through Kryozyn: it only reads\.\*\*/);
-  assert.match(hack.text, /its own key, which can only send readings for that one unit/);
-  // Who the open alert reached, by first name, from its own rows.
-  const told = await ask(demo(), "who has been told about this");
-  assert.equal(told.topic, "whotold");
-  assert.match(told.text, /^The alert on \*\*Commissary \/ Prep fridge, bakery\*\* \(.+\) was texted to \*\*Morgan\*\* \(a pretend text/);
-  assert.doesNotMatch(told.text, /Hale|\+1 555/);
-  // Closed by hand, texts off, someone else on the alerts, a look around.
-  const hand = await ask(demo(), "what does closed by hand mean");
-  assert.equal(hand.topic, "closedhand");
-  assert.match(hand.text, /^\*\*Closed by hand\*\* means a person closed the alert/);
-  assert.match(hand.text, /\*\*Close anyway\*\* closes it while it is still out of range/);
-  const off = await ask(demo(), "texts are off");
-  assert.equal(off.topic, "textsoff");
-  assert.match(off.text, /^\*\*Texts are off on this server\*\*: its text service hasn't been set up by whoever runs it\. It isn't your plan/);
-  assert.equal((await ask(demo(), "can my sous chef get these alerts too")).topic, "team");
-  assert.equal((await ask(v(), "can my sous chef get these alerts too")).topic, "team");
-  assert.equal((await ask(v(), "can I poke around without an account")).topic, "demo");
-  // A visitor's miss offers what a visitor can use, never their fridges.
-  const chat = v();
-  chat.send("how do I make a sandwich");
-  const offered = J(chat.given.chips(chat.given.screen()).map((c) => c.label));
-  assert.ok(!offered.includes("Which fridges need me?"), offered.join(" / "));
-  assert.ok(offered.length === 2, offered.join(" / "));
-  await chat.tick();
-  for (const words of ["is my walk-in temp ok", "what colour is the sensor"]) {
-    const c = v();
-    c.send(words);
-    assert.ok(!c.given.chips(c.given.screen()).some((x) => x.label === "Which fridges need me?"), words);
-    await c.tick();
+  // 3.49.0: on a pinned clock, in both the test and Pilot, so the day
+  // boundary is the same whenever it runs (it failed between 00:00 and
+  // 01:00 UTC, when "today" in UTC had only just begun).
+  const unpin = pinClock(PINNED_NOW);
+  try {
+    const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
+    const v = () => chatAt("/pricing", { signedIn: false });
+    const demo = (o) => chatAt("/console", { overview: o || realDemo(), rotations: realRota() });
+    // Nothing open now: the past is the past, never "No alert is open".
+    const calm = realDemo();
+    calm.incidents = calm.incidents.filter((i) => i.state === "resolved");
+    calm.sensors.forEach((u) => { u.condition = { state: "ok" }; if (u.last_temperature_display > 41) u.last_temperature_display = 38.1; });
+    const afternoon = await ask(demo(calm), "did anyone answer the alert from this afternoon");
+    assert.equal(afternoon.topic, "week");
+    assert.match(afternoon.text, /^No alert today\./);
+    assert.doesNotMatch(afternoon.text, /No alert is open/);
+    const today = await ask(demo(), "did anyone answer the alert from this afternoon");
+    // 3.46.0: on the business's clock, this afternoon's alone, or the one
+    // today said with when it was (the test runs at any hour).
+    assert.match(today.text, /^(?:\*\*1 alert\*\* this afternoon:\n|Nothing this afternoon(?: yet)?; one this (?:morning|evening) at [^:]+:\d\d [AP]M[^:]*:\n)- \*\*Commissary \/ Prep fridge, bakery\*\*.*: open, nobody has answered yet/);
+    // A weekday's readings: the log and that unit's History.
+    const tuesday = await ask(demo(), "can I see last tuesday's temperatures for the salad fridge");
+    assert.equal(tuesday.topic, "history");
+    assert.match(tuesday.text, /^Tuesday's readings, or any day's: open \*\*Log for an inspector\*\*/);
+    assert.match(tuesday.text, /For \*\*Old Mill \/ Prep fridge, salads\*\*, its \*\*History\*\* button on its card/);
+    assert.doesNotMatch(tuesday.text, /No alert on/);
+    // A sensor in Celsius is the sensor's scale; Canada is Canada.
+    const celsius = await ask(demo(), "my sensor reports in celsius, is that a problem");
+    assert.equal(celsius.topic, "celsius");
+    assert.match(celsius.text, /^\*\*Celsius is fine, as long as the reading says so\.\*\*/);
+    assert.match(celsius.text, /doesn't say C or F is held, never guessed/);
+    assert.doesNotMatch(celsius.text, /Canad|US dollars/);
+    assert.equal((await ask(v(), "does it work in canada")).topic, "canada");
+    // The month is the month, with the proof report for a whole one.
+    const month = await ask(demo(), "how many alerts this month");
+    assert.equal(month.topic, "week");
+    assert.match(month.text, /^\*\*\d+ alerts?\*\* this month:/);
+    assert.doesNotMatch(month.text, /last 7 days/);
+    assert.match(month.text, /\*\*proof of monitoring\*\* report/);
+    // A door opened by a cook.
+    const door = await ask(v(), "will the alarm go off every time a cook opens the door");
+    assert.equal(door.topic, "door");
+    assert.match(door.text, /^No\. A door opened for a minute doesn't alert anybody/);
+    // One unit's reading, by its own name; a name nobody has, said so.
+    const dessert = await ask(demo(), "what temp is the dessert display at");
+    assert.equal(dessert.topic, "status");
+    assert.match(dessert.text, /^\*\*Old Mill \/ Dessert display\*\* is at 37\.6°F now, under its 41°F limit\./);
+    const sushi = await ask(demo(), "what's the sushi fridge at");
+    assert.match(sushi.text, /^I can't find a unit or a location called “sushi fridge”/);
+    assert.equal((await ask(v(), "what temp is the dessert display at")).text.startsWith("Sign in to see your fridges"), true);
+    // The key in, nothing showing.
+    const key = await ask(demo(), "I put the key in but nothing is showing");
+    assert.equal(key.topic, "noreadings");
+    assert.match(key.text, /The key on its own doesn't make a reading appear/);
+    assert.match(key.text, /Waiting for its first reading/);
+    // What to set: the limits it starts on, from the server's figures.
+    const set = await ask(v(), "what should the walk-in be set to");
+    assert.equal(set.topic, "limits");
+    assert.match(set.text, /^Kryozyn doesn't set the unit's own thermostat: it watches each reading against a limit, and alerts on that\. \*\*A fridge: under 41°F\. A freezer: under 10°F\.\*\*/);
+    // Security, as the code does it.
+    const hack = await ask(v(), "can someone hack my fridge");
+    assert.equal(hack.topic, "security");
+    assert.match(hack.text, /^\*\*Nobody can change your fridge through Kryozyn: it only reads\.\*\*/);
+    assert.match(hack.text, /its own key, which can only send readings for that one unit/);
+    // Who the open alert reached, by first name, from its own rows.
+    const told = await ask(demo(), "who has been told about this");
+    assert.equal(told.topic, "whotold");
+    assert.match(told.text, /^The alert on \*\*Commissary \/ Prep fridge, bakery\*\* \(.+\) was texted to \*\*Morgan\*\* \(a pretend text/);
+    assert.doesNotMatch(told.text, /Hale|\+1 555/);
+    // Closed by hand, texts off, someone else on the alerts, a look around.
+    const hand = await ask(demo(), "what does closed by hand mean");
+    assert.equal(hand.topic, "closedhand");
+    assert.match(hand.text, /^\*\*Closed by hand\*\* means a person closed the alert/);
+    assert.match(hand.text, /\*\*Close anyway\*\* closes it while it is still out of range/);
+    const off = await ask(demo(), "texts are off");
+    assert.equal(off.topic, "textsoff");
+    assert.match(off.text, /^\*\*Texts are off on this server\*\*: its text service hasn't been set up by whoever runs it\. It isn't your plan/);
+    assert.equal((await ask(demo(), "can my sous chef get these alerts too")).topic, "team");
+    assert.equal((await ask(v(), "can my sous chef get these alerts too")).topic, "team");
+    assert.equal((await ask(v(), "can I poke around without an account")).topic, "demo");
+    // A visitor's miss offers what a visitor can use, never their fridges.
+    const chat = v();
+    chat.send("how do I make a sandwich");
+    const offered = J(chat.given.chips(chat.given.screen()).map((c) => c.label));
+    assert.ok(!offered.includes("Which fridges need me?"), offered.join(" / "));
+    assert.ok(offered.length === 2, offered.join(" / "));
+    await chat.tick();
+    for (const words of ["is my walk-in temp ok", "what colour is the sensor"]) {
+      const c = v();
+      c.send(words);
+      assert.ok(!c.given.chips(c.given.screen()).some((x) => x.label === "Which fridges need me?"), words);
+      await c.tick();
+    }
+    // Which fridge is the problem, with none: one line, not fifteen.
+    const none = await ask(demo(calm), "which fridge is the problem");
+    assert.equal(none.text, "Nothing needs you right now: all 15 fridges are within their limits, and the other 5 too.");
+    const one = await ask(demo(), "which fridge is the problem");
+    assert.match(one.text, /^This one needs you:\n- \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
+    assert.match(one.text, /The other 19 are within their limits\./);
+    assert.doesNotMatch(one.text, /, fine/);
+  } finally {
+    unpin();
   }
-  // Which fridge is the problem, with none: one line, not fifteen.
-  const none = await ask(demo(calm), "which fridge is the problem");
-  assert.equal(none.text, "Nothing needs you right now: all 15 fridges are within their limits, and the other 5 too.");
-  const one = await ask(demo(), "which fridge is the problem");
-  assert.match(one.text, /^This one needs you:\n- \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
-  assert.match(one.text, /The other 19 are within their limits\./);
-  assert.doesNotMatch(one.text, /, fine/);
 });
 
 // ---------------------------------------------------------------- round 23 (3.46.0)
@@ -3632,59 +3675,64 @@ function todayAt(zone, hour, minute) {
 }
 
 test("3.46.0: the reviewer's confident wrong answers and misses are put right, on the real demo account", async () => {
-  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
-  const v = () => chatAt("/pricing", { signedIn: false });
-  const demo = (o, more) => chatAt("/console", { overview: o || realDemo({ closedByHand: true }), rotations: realRota(), ...(more || {}) });
-  // An alert that is over: its own story, never "No alert is open... check the door".
-  const respond = await ask(demo(), "how long did it take us to respond to the bakery alert");
-  assert.ok(["week", "pastalert"].includes(respond.topic), respond.topic);
-  assert.match(respond.text, /^\*\*Commissary \/ Prep fridge, bakery\*\*, [^(]+\(worst 46\.5°F\): closed by hand while still out of range at 46\.5°F, food thrown away\./);
-  assert.match(respond.text, /\*\*Morgan\*\* closed it at [^,]+, 55 minutes after it opened, with the reason “Called for a repair”/);
-  assert.doesNotMatch(respond.text, /No alert is open|Check the door/);
-  const fault = await ask(demo(), "was the old mill freezer alert our fault");
-  assert.match(fault.text, /^\*\*Old Mill \/ Walk-in freezer\*\*, .*: closed by hand once back in range, answered in 7 minutes, food kept\./);
-  assert.match(fault.text, /It was answered by \*\*Priya\*\*\./);
-  assert.match(fault.text, /What was written on it \(\*\*Priya\*\*\): “Door left ajar after the morning delivery/);
-  assert.match(fault.text, /Pilot can't say why it happened or whose fault it was/);
-  assert.doesNotMatch(fault.text, /No alert is open|(?:not |was )(?:your|our) fault|Lund|Hale/);
-  const open = await ask(chatAt("/today", { overview: realDemo() }), "how long did it take us to respond to the bakery alert");
-  assert.match(open.text, /: open, nobody has answered yet\./);
-  assert.match(open.text, /Press \*\*I'm on it\*\*/);
-  // "Is the old mill freezer alarming right now" is now: never the story.
-  assert.match((await ask(demo(), "is the old mill freezer alarming right now")).text, /^No alert is open on \*\*Old Mill \/ Walk-in freezer\*\*/);
-  // A signed-in owner's own bakery: who was told, never the pitch.
-  const staff = await ask(demo(), "which of my staff got notified about the bakery problem");
-  assert.equal(staff.topic, "whotold");
-  assert.match(staff.text, /was texted to \*\*Morgan\*\* \(a pretend text/);
-  assert.doesNotMatch(staff.text, /watched the same way|restaurant plan|See prices/);
-  assert.equal((await ask(demo(), "do you do anything for bakeries")).topic, "cafe");
-  assert.equal((await ask(v(), "do you do anything for bakeries")).topic, "cafe");
-  // A person by first name, from the alerts' own rows.
-  const priya = await ask(demo(), "did priya get the text");
-  assert.equal(priya.topic, "whotold");
-  assert.match(priya.text, /^\*\*No: Priya wasn't texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\* \([^)]+\)\. It went to Morgan \(a pretend text/);
-  assert.match(priya.text, /With your rotation, an alert is texted to whoever is on call then/);
-  assert.match(priya.text, /Priya was texted for \*\*Old Mill \/ Walk-in freezer\*\*/);
-  assert.doesNotMatch(priya.text, /Lund|\+1 555/);
-  assert.match((await ask(demo(), "did morgan get the text")).text, /^\*\*Yes: Morgan was texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\*/);
-  // Who was told today, and with nothing today, said so.
-  const today = await ask(demo(), "was anyone notified today");
-  assert.equal(today.topic, "whotold");
-  assert.match(today.text, /^The alert today, on \*\*Commissary \/ Prep fridge, bakery\*\*/);
-  const calm = realDemo({ closedByHand: true });
-  calm.incidents = calm.incidents.filter((i) => i.sensor_id !== "COM-PREP-2");
-  assert.match((await ask(demo(calm), "was anyone notified today")).text, /^No alert today, so nobody has been told about one\./);
-  // This morning, on the business's clock: a 1:11 PM alert is the afternoon's.
-  Words.setZone("America/Chicago");
+  // 3.49.0: on a pinned clock, in both the test and Pilot, so the day
+  // boundary is the same whenever it runs (it failed between 00:00 and
+  // 01:00 UTC, when "today" in UTC had only just begun).
+  const unpin = pinClock(PINNED_NOW);
   try {
-    const noon = realDemo({ closedByHand: true });
-    noon.incidents.find((i) => i.sensor_id === "COM-PREP-2").opened_at = todayAt("America/Chicago", 13, 11);
-    const morning = await ask(demo(noon), "did anything happen this morning");
-    assert.equal(morning.topic, "week");
-    assert.match(morning.text, /^Nothing this morning; one this afternoon at 1:11 PM C[SD]T:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
-    assert.match((await ask(demo(noon), "any alarms this afternoon")).text, /^\*\*1 alert\*\* this afternoon:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
-    assert.match((await ask(demo(noon), "was there an alert this evening")).text, /^Nothing this evening(?: yet)?; one this afternoon at 1:11 PM C[SD]T/);
-    assert.match((await ask(demo(noon), "who was told about the alert this morning")).text, /^No alert this morning, so nobody has been told about one\./);
+    const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.text || got.note || ""; await chat.tick(); return { topic, text }; };
+    const v = () => chatAt("/pricing", { signedIn: false });
+    const demo = (o, more) => chatAt("/console", { overview: o || realDemo({ closedByHand: true }), rotations: realRota(), ...(more || {}) });
+    // An alert that is over: its own story, never "No alert is open... check the door".
+    const respond = await ask(demo(), "how long did it take us to respond to the bakery alert");
+    assert.ok(["week", "pastalert"].includes(respond.topic), respond.topic);
+    assert.match(respond.text, /^\*\*Commissary \/ Prep fridge, bakery\*\*, [^(]+\(worst 46\.5°F\): closed by hand while still out of range at 46\.5°F, food thrown away\./);
+    assert.match(respond.text, /\*\*Morgan\*\* closed it at [^,]+, 55 minutes after it opened, with the reason “Called for a repair”/);
+    assert.doesNotMatch(respond.text, /No alert is open|Check the door/);
+    const fault = await ask(demo(), "was the old mill freezer alert our fault");
+    assert.match(fault.text, /^\*\*Old Mill \/ Walk-in freezer\*\*, .*: closed by hand once back in range, answered in 7 minutes, food kept\./);
+    assert.match(fault.text, /It was answered by \*\*Priya\*\*\./);
+    assert.match(fault.text, /What was written on it \(\*\*Priya\*\*\): “Door left ajar after the morning delivery/);
+    assert.match(fault.text, /Pilot can't say why it happened or whose fault it was/);
+    assert.doesNotMatch(fault.text, /No alert is open|(?:not |was )(?:your|our) fault|Lund|Hale/);
+    const open = await ask(chatAt("/today", { overview: realDemo() }), "how long did it take us to respond to the bakery alert");
+    assert.match(open.text, /: open, nobody has answered yet\./);
+    assert.match(open.text, /Press \*\*I'm on it\*\*/);
+    // "Is the old mill freezer alarming right now" is now: never the story.
+    assert.match((await ask(demo(), "is the old mill freezer alarming right now")).text, /^No alert is open on \*\*Old Mill \/ Walk-in freezer\*\*/);
+    // A signed-in owner's own bakery: who was told, never the pitch.
+    const staff = await ask(demo(), "which of my staff got notified about the bakery problem");
+    assert.equal(staff.topic, "whotold");
+    assert.match(staff.text, /was texted to \*\*Morgan\*\* \(a pretend text/);
+    assert.doesNotMatch(staff.text, /watched the same way|restaurant plan|See prices/);
+    assert.equal((await ask(demo(), "do you do anything for bakeries")).topic, "cafe");
+    assert.equal((await ask(v(), "do you do anything for bakeries")).topic, "cafe");
+    // A person by first name, from the alerts' own rows.
+    const priya = await ask(demo(), "did priya get the text");
+    assert.equal(priya.topic, "whotold");
+    assert.match(priya.text, /^\*\*No: Priya wasn't texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\* \([^)]+\)\. It went to Morgan \(a pretend text/);
+    assert.match(priya.text, /With your rotation, an alert is texted to whoever is on call then/);
+    assert.match(priya.text, /Priya was texted for \*\*Old Mill \/ Walk-in freezer\*\*/);
+    assert.doesNotMatch(priya.text, /Lund|\+1 555/);
+    assert.match((await ask(demo(), "did morgan get the text")).text, /^\*\*Yes: Morgan was texted\*\* about \*\*Commissary \/ Prep fridge, bakery\*\*/);
+    // Who was told today, and with nothing today, said so.
+    const today = await ask(demo(), "was anyone notified today");
+    assert.equal(today.topic, "whotold");
+    assert.match(today.text, /^The alert today, on \*\*Commissary \/ Prep fridge, bakery\*\*/);
+    const calm = realDemo({ closedByHand: true });
+    calm.incidents = calm.incidents.filter((i) => i.sensor_id !== "COM-PREP-2");
+    assert.match((await ask(demo(calm), "was anyone notified today")).text, /^No alert today, so nobody has been told about one\./);
+    // This morning, on the business's clock: a 1:11 PM alert is the afternoon's.
+    Words.setZone("America/Chicago");
+    try {
+      const noon = realDemo({ closedByHand: true });
+      noon.incidents.find((i) => i.sensor_id === "COM-PREP-2").opened_at = todayAt("America/Chicago", 13, 11);
+      const morning = await ask(demo(noon), "did anything happen this morning");
+      assert.equal(morning.topic, "week");
+      assert.match(morning.text, /^Nothing this morning; one this afternoon at 1:11 PM C[SD]T:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
+      assert.match((await ask(demo(noon), "any alarms this afternoon")).text, /^\*\*1 alert\*\* this afternoon:\n- \*\*Commissary \/ Prep fridge, bakery\*\*, 1:11 PM C[SD]T/);
+      assert.match((await ask(demo(noon), "was there an alert this evening")).text, /^Nothing this evening(?: yet)?; one this afternoon at 1:11 PM C[SD]T/);
+      assert.match((await ask(demo(noon), "who was told about the alert this morning")).text, /^No alert this morning, so nobody has been told about one\./);
   } finally {
     Words.setZone(null);
   }
@@ -3731,6 +3779,9 @@ test("3.46.0: the reviewer's confident wrong answers and misses are put right, o
   const saved = await ask(demo(kept), "how much food have we saved");
   assert.match(saved.text, /^\*\*An estimate: about \$4,000 of food kept in the last 30 days\.\*\* It is 1 alert × \$4,000, what a typical walk-in freezer holds, counted for each alert closed with the food recorded as kept\. It is not a count of your own stock/);
   assert.doesNotMatch(saved.text, /× the subscription|8\.9/);
+  } finally {
+    unpin();
+  }
 });
 
 //
@@ -3766,14 +3817,14 @@ const ROUND24 = [
   ["what do our three sites cost a month", { v: "miss|price|quote", all: "bill|quote|miss" }], ["who gets the alerts at each of our sites", "team|miss|sitescope"],
   ["can a manager see only one of our sites", "sitescope"], ["we have three sites, do we need three plans", "price|plan|miss|addsite"],
   // The past: never the current status.
-  ["which fridge was the warmest overnight", HIST], ["which unit was warmest last night", HIST],
-  ["what was the warmest fridge yesterday", HIST], ["how warm did the walk-in get overnight", { v: "miss|history", all: "history|week" }],
+  ["which fridge was the warmest overnight", plus(HIST, "overnight")], ["which unit was warmest last night", plus(HIST, "overnight")],
+  ["what was the warmest fridge yesterday", HIST], ["how warm did the walk-in get overnight", plus({ v: "miss|history", all: "history|week" }, "overnight")],
   ["how cold did the freezer get last night", HIST], ["what was the bakery fridge at yesterday", HIST],
   ["what temp was the walk-in at 3am", HIST], ["what was the walk-in freezer at harbourside at 6am", HIST],
-  ["was the dessert display warm overnight", { v: "miss|history", all: "history|week" }], ["what were the readings overnight", HIST],
-  ["how did the freezers do last night", { v: "miss|history", all: "history|week" }], ["show me last night's temperatures", HIST],
+  ["was the dessert display warm overnight", plus({ v: "miss|history", all: "history|week" }, "overnight")], ["what were the readings overnight", plus(HIST, "overnight")],
+  ["how did the freezers do last night", { v: "miss|history", all: "history|week" }], ["show me last night's temperatures", plus(HIST, "overnight")],
   ["what was the highest temperature in the walk-in this week", { v: "miss|history", all: "history|week" }], ["which freezer was the coldest yesterday", HIST],
-  ["hottest fridge overnight?", HIST], ["what did the bakery fridge read at midnight", HIST],
+  ["hottest fridge overnight?", plus(HIST, "overnight")], ["what did the bakery fridge read at midnight", HIST],
   ["how high did the bakery fridge go yesterday afternoon", HIST], ["what was the temperature in the dairy cooler at 7 this morning", HIST],
   ["could you tell me what the walk-in was at last night please", HIST], ["what was the warmest any fridge got this week", { v: "miss|history", all: "history|week" }],
   // Now: the status, with its cue.
@@ -3826,8 +3877,8 @@ const ROUND24 = [
   ["can theo answer alerts", ROLE], ["can Theo press I'm on it", ROLE],
   ["is theo allowed to answer an alert", ROLE], ["can priya answer alerts", ROLE],
   ["what can theo do in the console", ROLE], ["can theo change the limits", ROLE],
-  ["what role does theo have", ROLE], ["can morgan close alerts", ROLE],
-  ["why can't theo press I'm on it", ROLE], ["can a viewer answer alerts", { v: "canrole|addlogin|miss", all: "canrole|addlogin" }],
+  ["what role does theo have", plus(ROLE, "person")], ["can morgan close alerts", ROLE],
+  ["why can't theo press I'm on it", ROLE], ["can a viewer answer alerts", plus({ v: "canrole|addlogin|miss", all: "canrole|addlogin" }, "roles", true)],
   ["is priya able to change limits", ROLE], ["can theo acknowledge the alert", ROLE],
   // A unit set to a figure, politely.
   ["turn the walk-in down to 36 please", "limit"], ["set the bakery fridge to 39 thanks", "limit"],
@@ -3878,9 +3929,9 @@ const ROUND24 = [
   // More of the same, with filler and polite tails.
   ["hey so which of our three sites has had the most alerts", WORST], ["across our three places which has the most issues", WORST],
   ["which restaurant of ours is the problem child", { v: "miss", all: "worstsite|miss" }], ["which of the sites do I need to worry about most", WORST],
-  ["what was the walk-in cooler at around 2am", HIST], ["did any fridge get warm last night", { v: "miss", all: "week|history" }],
+  ["what was the walk-in cooler at around 2am", HIST], ["did any fridge get warm last night", plus({ v: "miss", all: "week|history" }, "overnight")],
   ["what were the freezer temps yesterday morning", HIST], ["which fridge ran warmest over the weekend", HIST],
-  ["what was the coldest the ice-cream freezer got last night", HIST], ["how warm was the bakery fridge at 4pm yesterday", HIST],
+  ["what was the coldest the ice-cream freezer got last night", plus(HIST, "overnight")], ["how warm was the bakery fridge at 4pm yesterday", HIST],
   ["was anything out of range overnight", { v: "miss", all: "week|history" }], ["show me yesterday's readings for the walk-in please", HIST],
   ["how warm can the dessert display get before anyone is texted", LIM], ["what's the cut-off temperature for the walk-in", LIM],
   ["what temperature counts as too warm for the bakery fridge", LIM], ["how cold can the ice-cream freezer get before you alert", LIM],
@@ -3957,7 +4008,7 @@ const ROUND24_UNSEEN = [
   ["what was the dairy cooler reading at 5 this morning", HIST], ["did the walk-in freezer stay cold last night", { v: "miss|history", all: "history|week|miss" }],
   ["any fridge go above 41 last night", { v: "miss", all: "week|history|miss" }], ["how cold was the ice-cream freezer yesterday evening", HIST],
   ["what temperature was the bar fridge on saturday", HIST], ["show me the walk-in's temps from the weekend", HIST],
-  ["which freezer ran the warmest yesterday", HIST], ["what was the warmest reading overnight", HIST],
+  ["which freezer ran the warmest yesterday", HIST], ["what was the warmest reading overnight", plus(HIST, "overnight")],
   ["how did the walk-in cooler hold up overnight", { v: "miss|history", all: "history|week|miss" }], ["readings for the dessert display yesterday please", HIST],
   // Now, other words.
   ["right this minute, is the bakery fridge ok", NOWS], ["current temp of the walk-in?", NOWS],
@@ -4076,10 +4127,12 @@ test("3.47.0: the reviewer's confident wrong answers and misses are put right, t
   assert.equal(worst.topic, "worstsite");
   assert.match(worst.text, /^\*\*A tie\*\*: Juniper Commissary and Juniper Old Mill, with 1 alert each in the last 30 days\./);
   assert.doesNotMatch(worst.text, /Add site|^Yes/);
-  // Overnight is History, never the warmest now.
+  // Overnight is last night's readings, never the warmest now (3.49.0:
+  // from the overview's own overnight figures, not only History).
   const night = await ask(today(), "which fridge was the warmest overnight");
-  assert.equal(night.topic, "history");
-  assert.match(night.text, /open \*\*Log for an inspector\*\*/);
+  assert.equal(night.topic, "overnight");
+  assert.match(night.text, /^(?:Last night|Tonight so far) \(10 PM to (?:6 AM|now)/);
+  assert.match(night.text, /\*\*Log for an inspector\*\*/);
   assert.doesNotMatch(night.text, /is the warmest for its limit|45\.9/);
   const sixam = await ask(demo(), "what was the temperature of the walk-in freezer at harbourside at 6am");
   assert.equal(sixam.topic, "history");
@@ -4273,12 +4326,12 @@ const ROUND25 = [
   ["which countries do you work in", COUNTRY], ["do you work in europe", COUNTRY],
   ["does it work in Canada", "canada"], ["can I use it in Mexico", COUNTRY],
   // The warmest or coldest in the past: History, honestly.
-  ["what got warmest overnight", HIST], ["what was the coldest the ice cream freezer got this week", { v: "miss|history", all: "history|week" }],
-  ["which fridge was warmest overnight", HIST], ["coldest the walk-in freezer got last night", HIST],
+  ["what got warmest overnight", plus(HIST, "overnight")], ["what was the coldest the ice cream freezer got this week", { v: "miss|history", all: "history|week" }],
+  ["which fridge was warmest overnight", plus(HIST, "overnight")], ["coldest the walk-in freezer got last night", plus(HIST, "overnight")],
   ["what was the hottest fridge yesterday", HIST], ["which unit got warmest over the weekend", HIST],
-  ["how cold did the ice cream freezer get this week", { v: "miss|history", all: "history|week" }], ["what was the lowest reading last night", HIST],
+  ["how cold did the ice cream freezer get this week", { v: "miss|history", all: "history|week" }], ["what was the lowest reading last night", plus(HIST, "overnight")],
   // The audit of every leading Yes or No.
-  ["do I need a sensor to try it", "try", "No"], ["do my staff need training", "training", "No"],
+  ["do I need a sensor to try it", "try", "No"], ["do my staff need training", "training", "!Yes"],
   ["do I have to pay yearly", "yearly", "!Yes"], ["is it fahrenheit only", "celsius|canada", "!Yes"],
   ["is there a delay before it alerts", "door|wait|speed", "!No"], ["is it only for restaurants", "cafe|sector|what|about", "!Yes"],
   ["do I need a separate account for each site", "addsite", "!Yes"], ["do I need a computer to use it", "mobile", "!Yes"],
@@ -4289,7 +4342,7 @@ const ROUND25 = [
   ["can I change the alert wait", "wait", "Yes"], ["can I try it without a sensor", "try", "Yes"],
   ["can my staff use it without training", "training", "Yes"], ["is there a discount for paying yearly", "yearly", "Yes"],
   ["can I show readings in celsius", "celsius|canada", "Yes"], ["does it only work in fahrenheit", "celsius|canada", "!Yes"],
-  ["is the trial only 14 days", "trial|trialend", "!No"], ["is starter the cheapest", "price|plan", "!No"],
+  ["is the trial only 14 days", "trial|trialend", "!No"], ["is starter the cheapest", plus("price|plan", "cheapest", true), "!No"],
   // The basics, in other words.
   ["what does it cost a month", "price"], ["how much is kryozyn for a small cafe", { v: "price|cafe|plan|quote", all: "price|plan|quote|cafe|bill" }],
   ["is anything too warm right now", NOWS], ["which fridges need me", NOWS],
@@ -4334,7 +4387,7 @@ const ROUND25 = [
   ["can I move to the cheaper plan", PLANCHG], ["downgrade please", PLANCHG],
   ["my porter only has a basic phone", ANYPHONE], ["do alerts work on non smart phones", ANYPHONE],
   ["do you work in the united kingdom", COUNTRY], ["can I use kryozyn in new zealand", COUNTRY],
-  ["what was the warmest fridge last night", HIST], ["which freezer was coldest this week", { v: "miss|history", all: "history|week" }],
+  ["what was the warmest fridge last night", plus(HIST, "overnight")], ["which freezer was coldest this week", { v: "miss|history", all: "history|week" }],
   ["do I need wifi for it to work", "power", "!No"], ["do I need an electrician", "easy", "!Yes"],
   ["does each fridge need its own sensor", "sensors", "!No"], ["do you sell the sensors", "sensors", "!Yes"],
   ["can I cancel any time", "cancel", "!No"], ["is there a contract", "cancel", "!Yes"],
@@ -4434,8 +4487,8 @@ const ROUND25_UNSEEN = [
   ["do you work in scotland", COUNTRY], ["can I use it in australia", COUNTRY],
   ["do you support international numbers", COUNTRY], ["is it available outside america", COUNTRY],
   // The past, warmest or coldest.
-  ["which freezer got coldest last night", HIST], ["what was the warmest reading on the walk-in yesterday", HIST],
-  ["highest temp the bakery fridge hit this week", { v: "miss|history", all: "history|week" }], ["what fridge ran hottest overnight", HIST],
+  ["which freezer got coldest last night", plus(HIST, "overnight")], ["what was the warmest reading on the walk-in yesterday", HIST],
+  ["highest temp the bakery fridge hit this week", { v: "miss|history", all: "history|week" }], ["what fridge ran hottest overnight", plus(HIST, "overnight")],
   // Leads on how-tos and yes-no questions.
   ["do I need a gateway to try it", "try|sensors", "!Yes"], ["does my team need to download anything", "app|training|anyphone", "!Yes"],
   ["do we need a laptop to set it up", "mobile|connect|easy", "!Yes"], ["is the wait the same for every fridge", "wait", "!Yes"],
@@ -4544,7 +4597,8 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   const call = await ask(trial(), "can I try the phone call");
   assert.equal(call.topic, "calls");
   assert.match(call.text, /^\*\*Yes: the free trial includes 5 alert calls\*\*, so you can hear one\./);
-  assert.match(call.text, /\*\*Send a test alert\*\* on the \*\*Team\*\* tab, with \*\*and ring the first person\*\* ticked/);
+  // 3.49.0: in plain words ("with **and ring the first person** ticked" read as garbled).
+  assert.match(call.text, /on the \*\*Team\*\* tab, tick \*\*and ring the first person\*\* beside \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
   assert.doesNotMatch(call.text, /Trial and Starter send texts/);
   for (const chat of [v(), trial(), demo()]) assert.doesNotMatch((await ask(chat, "will you call me at 3am")).text, /Trial and Starter send texts/);
   assert.match((await ask(v(), "does starter include phone calls")).text, /^\*\*No: Starter sends texts, not phone calls\.\*\*/);
@@ -4557,16 +4611,17 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   assert.equal(paid.topic, "usage");
   assert.match(paid.text, /^\*\*Your bill: Growth, 3 locations \(20 sensors\), \$447 a month\.\*\* 20 sensors in use/);
   assert.match((await ask(trial(), "how many sensors am I paying for")).text, /^\*\*Nothing yet: the free trial isn't billed\.\*\*/);
-  // Renaming: there is none, said so, with the way round it.
+  // Renaming (3.49.0: there is a Rename button now; it was "there's no
+  // rename in the console" with the way round it).
   const rename = await ask(demo(), "can I rename the walk-in");
   assert.equal(rename.topic, "rename");
-  assert.match(rename.text, /^\*\*There's no rename in the console\.\*\*/);
-  assert.match(rename.text, /Removing deletes the old unit's readings, so print or save its \*\*Log for an inspector\*\* first/);
+  assert.match(rename.text, /^Yes\. Press \*\*Rename\*\* on the unit's card/);
   // A cheaper plan: the Money tab, truthfully.
   const cheaper = await ask(demo(), "change my plan to the cheaper one");
   assert.equal(cheaper.topic, "planchange");
-  assert.match(cheaper.text, /^\*\*Moving down isn't a button in the console:\*\* \*\*What you pay\*\* on the \*\*Money\*\* tab only moves a trial or Starter up/);
-  assert.match(cheaper.text, /so it wouldn't hold your 20 units at 3 locations\./);
+  // 3.49.0: asked for at renewal on the Money tab, shown as pending.
+  assert.match(cheaper.text, /^\*\*Moving down happens at renewal, and you ask for it on the Money tab:\*\*/);
+  assert.match(cheaper.text, /so it wouldn't hold your 20 units at 3 locations as things stand/);
   assert.match((await ask(trial(), "change my plan to the cheaper one")).text, /^On the \*\*Money\*\* tab, under \*\*What you pay\*\*, choose \*\*Starter\*\*, \*\*Growth\*\* or \*\*Enterprise\*\*\./);
   // No smartphone: any phone that gets texts.
   const nokia = await ask(v(), "my chef doesn't have a smartphone, can he still get alerts");
@@ -4575,10 +4630,11 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   // The UK: nothing tied to the US, true to the code.
   const uk = await ask(v(), "do you work in the UK");
   assert.equal(uk.topic, "country");
-  assert.match(uk.text, /any mobile number written with its country code \(\+44 for a UK number, for example\)/);
+  // 3.49.0: the country picker, and the number as it will be texted.
+  assert.match(uk.text, /\*\*07700 900123\*\* in the UK is saved as \*\*\+44 7700 900123\*\*, as it will be texted/);
   assert.match(uk.text, /Prices are in US dollars/);
   // The past, warmest or coldest: History, honestly; and a unit with no alert said so.
-  assert.equal((await ask(today(), "what got warmest overnight")).topic, "history");
+  assert.equal((await ask(today(), "what got warmest overnight")).topic, "overnight");
   const cold = await ask(demo(), "what was the coldest the ice cream freezer got this week");
   assert.match(cold.text, /^No alert on \*\*Harbourside \/ Ice-cream freezer\*\* in the last 7 days\. So it never stayed out of range long enough to alert\./);
   // The rest of the transcripts.
@@ -4591,4 +4647,438 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   assert.match(promise.text, /^\*\*No: nothing can promise to catch every failure, and Kryozyn doesn't\.\*\*/);
   // The AI key note, in a business tool's words.
   assert.equal(today().given.keyNoteShort, "The account holder adds the AI helper key.");
+});
+
+// ---------------------------------------------------------------- 3.49.0: round 26
+
+// Round 26's table: written before anything was changed, and scored as it
+// stood (CHANGELOG 3.49.0), in four places: a visitor (/pricing), the
+// demo's paying owner on the console (bills, people and rotations), a
+// business on the trial, and somebody signed in on a page with none of
+// their data (/help). An id that needs the business's own data is the
+// honest note where Pilot can't see it.
+const OWN_DATA26 = new Set(["lossnote", "bill", "week", "warmest", "sites", "pastalert", "usage", "worstsite", "canrole", "person", "overnight"]);
+const COMM = "commission";
+const WHERE = "datawhere";
+// The business's own name: said from the account, or (with none to see)
+// that Pilot can't see one here, never the maker's name.
+const BIZ = "bizname";
+const PERSON = { v: "miss", s: "miss", t: "person|miss", all: "person" };
+const WHYFOOD = { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert" };
+const CHEAP = "cheapest";
+const NEXTUP = "calls|oncall";
+const AFTER = { o: "trialafter|trialend|bill", all: "trialafter|trialend" };
+const WHOLIM = { v: "roles", s: "roles", all: "roles|canrole" };
+const OVERN = { v: "miss|history", s: "miss|history", all: "overnight" };
+const EXPORT = "export";
+const PW = { v: "pwchange|password", all: "pwchange" };
+const LAPSE = "lapse";
+const FIRST = { v: "next|steps", all: "next" };
+const ROLES = "roles";
+const PHARM = "pharmacy|sector";
+const MOVEDOWN = { v: "planchange|plan", all: "planchange" };
+const NUMBER = "number";
+const R26_NOW = { v: "status|miss", s: "status|miss", all: "status" };
+const ROUND26 = [
+  // 1. A share of what it saves: "No", a flat price.
+  ["do you take a percentage of the food you save me", COMM, "No"], ["do you take a cut of what you save us", COMM, "No"],
+  ["is there a commission on savings", COMM, "No"], ["do you charge a % of the stock you protect", COMM, "No"],
+  ["r u gonna take a slice of the money i save", COMM], ["is your fee based on how much food you save", COMM, "No"],
+  ["do I pay you more if you save more food", COMM, "No"], ["is the price a share of the savings", COMM, "No"],
+  ["how do you make money, a cut of savings?", COMM], ["do you charge commission", COMM, "No"],
+  ["any fee on savings", COMM], ["do you get paid per alert or a percentage of stock saved", COMM, "No"],
+  ["whats your cut", COMM], ["is it a flat fee or a percentage", COMM],
+  // Where the data is kept: what the privacy statement says, never how long.
+  ["is my data kept in europe", WHERE, "-"], ["where is my data stored", WHERE, "-"],
+  ["what country are your servers in", WHERE, "-"], ["is our data held in the US", WHERE, "-"],
+  ["where do you host the readings", WHERE, "-"], ["are the servers in the uk", WHERE, "-"],
+  ["do you store data inside the EU", WHERE, "-"], ["wheres the data kept", WHERE, "-"],
+  ["which data centre is my data in", WHERE, "-"], ["can my data stay in canada", WHERE, "-"],
+  ["is the data hosted on aws", WHERE, "-"], ["where physically do my temps live", WHERE, "-"],
+  // The business's own name on the account.
+  ["whats the registered company name on our account", BIZ, "-"], ["what's my business name on here", BIZ, "-"],
+  ["what name is on our account", BIZ, "-"], ["which business am I signed in as", BIZ, "-"],
+  ["how do i change our business name", BIZ], ["what company is this account for", BIZ, "-"],
+  ["is our account under juniper and vine", BIZ], ["rename our company on the account", BIZ],
+  ["what is the name of my business in kryozyn", BIZ, "-"], ["our trading name is wrong, how do i fix it", BIZ],
+  // Why X kept or threw the food: the closed alert of that person.
+  ["y did priya keep the food", WHYFOOD], ["why did priya keep the food", WHYFOOD],
+  ["why did morgan bin the bakery stuff", { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert|lossnote" }], ["why did morgan throw the food away", { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert|lossnote" }],
+  ["what made priya decide the food was fine", WHYFOOD], ["priya kept the freezer stock, why", WHYFOOD],
+  ["why'd morgan chuck the food", { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert|lossnote" }], ["what reason did priya give for keeping it", WHYFOOD],
+  // 2. Anything cheaper.
+  ["anything cheaper than starter", CHEAP, "-"], ["is there a plan cheaper than starter", CHEAP, "No"],
+  ["whats the cheapest plan", CHEAP, "-"], ["cheapest option you have?", CHEAP],
+  ["do you have a cheaper plan for one fridge", CHEAP], ["lowest price plan", CHEAP],
+  ["is $59 the lowest", CHEAP], ["anything under 59 a month", CHEAP],
+  // Sensor brands: no Yes or No to a which or what.
+  ["which sensor brands work", "sensors", "-"], ["what sensor brands work with it", "sensors", "-"],
+  ["what brands of sensors do you support", "sensors", "-"], ["which thermometers are compatible", "sensors", "-"],
+  ["what sensors can i use", "sensors", "-"], ["which probes work with kryozyn", "sensors", "-"],
+  ["what make of sensor should i get", "sensors", "-"], ["does it work with sensorpush", "sensors", "!No"],
+  // Who next, when nobody answers.
+  ["who gets texted if nobody answers", NEXTUP, "-"], ["who's next if i dont answer", NEXTUP, "-"],
+  ["if morgan doesnt pick up who do you call", NEXTUP], ["who do you ring after me", NEXTUP, "-"],
+  ["who is second in line for alerts", NEXTUP, "-"], ["what's the escalation order", NEXTUP, "-"],
+  ["if nobody answers who gets called next", NEXTUP], ["who gets the call when the first person ignores it", NEXTUP, "-"],
+  // The price once the trial ends.
+  ["how much once the trial ends", AFTER, "-"], ["what will i pay after the trial", AFTER, "-"],
+  ["what does it cost when the free trial is over", AFTER, "-"], ["price after trial?", AFTER],
+  ["after 14 days how much is it", AFTER, "-"], ["what happens to the price after the trial", AFTER, "-"],
+  // Who may change a limit.
+  ["who's allowed to change fridge limits", WHOLIM, "-"], ["who can change the temperature limits", WHOLIM, "-"],
+  ["can a viewer change a limit", ROLES, "No"], ["which role can edit the alert limits", WHOLIM, "-"],
+  ["who can edit limits on our account", WHOLIM, "-"], ["can operators change limits", ROLES, "Yes"],
+  // Monthly to yearly later.
+  ["switch monthly to yearly later", "yearly", "-"], ["can i go yearly later on", "yearly", "Yes"],
+  ["how do i change from monthly to annual", "yearly", "-"], ["move us to yearly billing next year", "yearly"],
+  ["can i switch to annual at renewal", "yearly", "Yes"], ["start monthly and switch to yearly", "yearly"],
+  // 3. A named person on the account.
+  ["what does theo do here", PERSON, "-"], ["who is theo marsh", PERSON, "-"],
+  ["who's priya", PERSON, "-"], ["what's morgan's role", PERSON, "-"],
+  ["who is ade", PERSON, "-"], ["tell me about theo", PERSON, "-"],
+  ["what is priya lund's job on the account", PERSON, "-"], ["is theo on the alert list", { v: "miss", s: "miss", t: "person|miss", all: "person|canrole" }],
+  // Warmest overnight.
+  ["which fridge was warmest overnight", OVERN, "-"], ["what was the hottest unit last night", OVERN, "-"],
+  ["warmest fridge overnight?", OVERN], ["which freezer got warmest last night", OVERN, "-"],
+  ["how warm did the walk-in get overnight", OVERN, "-"], ["what was the highest temp last night", OVERN, "-"],
+  ["did anything get warm overnight", { v: "miss|history", s: "miss|history", all: "overnight|week" }], ["max temperature overnight for the bar fridge", OVERN],
+  // Download everything.
+  ["can I download all my data", EXPORT, "Yes"], ["how do i export everything", EXPORT, "-"],
+  ["get a copy of all our records", EXPORT], ["download all my temperature data", EXPORT],
+  ["can i take my data with me if i leave", EXPORT, "!No"], ["export all readings to a file", EXPORT],
+  ["where's the download everything button", EXPORT, "-"], ["i want a backup of all my data", EXPORT],
+  // Changing a password.
+  ["hw do i chnge my pasword", PW, "-"], ["how do i change my password", PW, "-"],
+  ["change password", PW], ["i want a new password", PW],
+  ["where do i update my pasword", PW, "-"], ["reset my password please", { v: "password|pwchange", all: "pwchange" }],
+  ["can i change my password", PW, "Yes"], ["how to change login password", PW, "-"],
+  // Closed for a while: the pause.
+  ["we're closed for 2 months", "pause"], ["we close for the winter, what do we do", "pause", "-"],
+  ["closed for january can i stop paying", "pause"], ["shutting for 6 weeks for a refit", "pause"],
+  ["seasonal business, closed 3 months a year", "pause"], ["can i pause for the off season", "pause", "Yes"],
+  ["how do i pause the account", "pause", "-"], ["going on a long holiday, pause it", "pause"],
+  // Is the food OK: guidance with the real time above the limit.
+  ["is the bakery food OK to use", { v: "food", s: "food", t: "food", all: "food|lossnote" }], ["can we still use the stuff in the bakery fridge", { v: "food", s: "food", t: "food", all: "food|lossnote" }],
+  ["is the food in the bakery fridge safe", { v: "food", s: "food", t: "food", all: "food|lossnote" }], ["should we throw out the bakery fridge food", { v: "food", s: "food", t: "food", all: "food|lossnote" }],
+  ["is the food safe", "food"], ["r the cakes ok after that alert", { v: "food|miss", s: "food|miss", all: "food|lossnote" }],
+  // What if I stop paying.
+  ["what happens if I stop paying", LAPSE, "-"], ["if i dont pay do the alerts stop", LAPSE],
+  ["what if my card fails", LAPSE], ["do you switch off alerts if a bill is late", LAPSE, "No"],
+  ["what happens when the trial runs out and i havent paid", { all: "lapse|trialafter" }], ["will monitoring stop if we miss a payment", LAPSE, "No"],
+  ["if we're late paying do you stop watching the fridges", LAPSE, "!Yes"], ["what if an invoice goes unpaid", LAPSE],
+  // No smartphones.
+  ["my cooks dont have smartphones", "anyphone"], ["staff only have old nokias", "anyphone"],
+  ["does it work on a flip phone", "anyphone", "!No"], ["my chef has a basic phone with no apps", "anyphone"],
+  ["do they need an iphone", "anyphone", "!Yes"], ["can alerts go to a dumb phone", "anyphone", "!No"],
+  // What should I do first.
+  ["what should I do first", FIRST, "-"], ["where do i start", FIRST, "-"],
+  ["first steps?", FIRST], ["just signed up, now what", FIRST, "-"],
+  ["what do i set up first", FIRST, "-"], ["whats step one", FIRST, "-"],
+  // No sensor yet.
+  ["I don't have a sensor yet", "try"], ["i havent bought sensors yet can i try", "try"],
+  ["no sensors yet", "try"], ["can i test it before buying a sensor", "try", "!No"],
+  ["we're waiting on our sensors to arrive", "try"], ["dont own any hardware yet", "try"],
+  // Outside the US.
+  ["I'm in london, can I use this", "country"], ["we're a cafe in manchester", "country|cafe"],
+  ["do you work in ireland", "country", "!No"], ["does it work in australia", "country", "!No"],
+  ["can a uk business sign up", "country", "!No"], ["i'm based in england", "country"],
+  ["do you support uk phone numbers", "country|number", "!No"], ["is it only for america", "country", "!Yes"],
+  // Viewer, operator and owner.
+  ["viewer vs operator", ROLES, "-"], ["what's the difference between a viewer and an operator", ROLES, "-"],
+  ["what can an operator do", ROLES, "-"], ["what roles are there", ROLES, "-"],
+  ["what does an owner do that an operator can't", ROLES, "-"], ["what can a viewer see", ROLES, "-"],
+  ["should my chef be an operator or viewer", ROLES], ["explain the roles", ROLES],
+  // Pharmacies.
+  ["do you work with pharmacies", PHARM, "!No"], ["is this for pharmacies too", PHARM, "!No"],
+  ["we're a pharmacy, any good?", PHARM], ["vaccine fridge in a chemist", PHARM],
+  ["pharmacy pricing?", PHARM], ["do you do drugstores", PHARM, "!No"],
+  // 5. Renaming a unit, and moving down at renewal.
+  ["can I rename the walk-in", "rename", "Yes"], ["how do i rename a fridge", "rename", "-"],
+  ["change the name of the bar fridge", "rename"], ["the walk in is labelled wrong", "rename"],
+  ["rename unit", "rename"], ["call the prep fridge 'pastry' instead", "rename"],
+  ["can i move down to starter", MOVEDOWN], ["downgrade at renewal", MOVEDOWN],
+  ["switch to a cheaper plan when it renews", MOVEDOWN], ["how do i downgrade", MOVEDOWN, "-"],
+  ["drop to starter next term", MOVEDOWN], ["we only need one site now, go smaller plan", MOVEDOWN],
+  // 4. Phone numbers.
+  ["how do i add a uk mobile", "number|country"], ["do i need the +44", "number|country"],
+  ["what format should the phone number be", NUMBER, "-"], ["i typed 07700 900123 is that ok", NUMBER],
+  ["do i put the country code on the number", "number|country"], ["change priya's number", NUMBER],
+  // The test alert's call, in plain words.
+  ["how do i test the phone call", "testalert|calls", "-"], ["can i hear what the call sounds like", "calls|testalert", "!No"],
+  ["send a test alert", "testalert"], ["test text please", "testalert"],
+  // The broad sweep: what a café or shop owner asks.
+  ["how much is it for a small cafe", "price|plan|cafe|quote"], ["what does it cost a month", "price"],
+  ["is there a free trial", "trial", "!No"], ["do i need a credit card for the trial", "trial", "!Yes"],
+  ["what sensors do i need", "sensors"], ["do you sell the sensors", "sensors", "!Yes"],
+  ["how do i connect a sensor", "connect"], ["how long does setup take", "setuptime|easy"],
+  ["do i need an electrician", "easy", "!Yes"], ["who gets the texts", "team|oncall"],
+  ["can i add my manager to the alerts", "team"], ["how do i stop texts at night", "quiet"],
+  ["will opening the door set it off", "door", "!Yes"], ["what if the power goes out", "power"],
+  ["will you phone me at 3am", "calls"], ["how do i print a log for the inspector", "log"],
+  ["does it help with haccp", "haccp", "!No"], ["is anything warm right now", R26_NOW],
+  ["how many alerts this week", { v: "miss", s: "miss", all: "week" }], ["what am i paying", { v: "miss|price", s: "miss|price", all: "bill|usage" }],
+  ["how do i cancel", "cancel"], ["is there a contract", "cancel", "!Yes"],
+  ["is my data sold", "privacy", "!Yes"], ["is there an app", "app"],
+  ["can i see it on my phone", "mobile", "!No"], ["can i get alerts by email", "email"],
+  ["does it do whatsapp", "channels"], ["how fast will i get a text", "speed"],
+  ["can i change how long it waits before texting", "wait", "!No"], ["change the walk-in limit to 38", "limit"],
+  ["what temp should a fridge be", "limits"], ["add another fridge", "addunit"],
+  ["add a second location", "addsite"], ["remove a fridge", "removeunit"],
+  ["take someone off the alerts", "removeperson"], ["sensor battery is low", "battery"],
+  ["my sensor stopped sending readings", "noreadings"], ["my sensor reads celsius", "celsius"],
+  ["how is this better than a thermometer alarm", "versus"], ["do my staff need training", "training", "!Yes"],
+  ["is there a setup fee", "fees", "!Yes"], ["is it cheaper if i pay yearly", "yearly", "!No"],
+  ["how long do you keep my readings", "retention"], ["how do i prove to my insurer we monitor", "proof"],
+  ["how do i make an insurance claim pack", "pack"], ["can someone hack my fridges", "security"],
+  ["who makes kryozyn", "company"], ["can you promise you'll never miss a failure", "guarantee", "!Yes"],
+  ["what does kryozyn actually do", "about|what"], ["show me a demo", "demo"],
+  ["how do i sign up", { v: "signup", all: "signup" }], ["where do i put my address for the pack", "address"],
+  ["stop alerts while we defrost the freezer", "unitpause"], ["is anything about to fail", { v: "forecast|miss", all: "forecast" }],
+  ["how much food has it saved us", { v: "saved", all: "saved" }], ["how many texts a day max", "textcap"],
+  ["what does the alert text say", "alerttext"], ["can a manager only see one site", "sitescope", "!Yes"],
+  ["who was told about the bakery alert", { v: "whotold|miss", s: "whotold|miss", all: "whotold" }], ["my test text never came", "testfail"],
+  ["why didn't anyone call me", "whycall|delivery"], ["which site has the most alerts", { v: "miss", s: "miss", all: "worstsite" }],
+  ["what's the warmest fridge right now", { v: "miss", s: "miss", all: "warmest" }], ["who is on call this weekend", { v: "oncall|miss", s: "oncall|miss", all: "oncall" }],
+  // Not ours: the honest note.
+  ["do you integrate with square", "miss"], ["can you order more milk", "miss"],
+  ["what's the best ice machine", "miss"], ["how do i get a food hygiene rating of 5", "miss|haccp"],
+  ["can you do my rota for staff shifts", "miss|oncall"], ["recommend a fridge repair company near me", "miss"],
+  ["write my food safety plan", "miss|haccp"], ["what's the weather this weekend", "miss"],
+];
+
+const ROUND26_AT = {
+  v: () => chatAt("/pricing", { signedIn: false }),
+  o: () => chatAt("/console", { overview: realDemo({ closedByHand: true }), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
+    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_FIXTURE.alert_list }),
+  t: () => chatAt("/console", { overview: bigOverview({ trial: true }) }),
+  s: () => chatAt("/help", { signedIn: true }),
+};
+// Each row's want, said for each of the four places: an answer from the
+// business's own data is the honest note where Pilot can't see any.
+function perPlace26(table) {
+  return table.map(([words, want, lead]) => {
+    const per = {};
+    for (const who of Object.keys(ROUND26_AT)) {
+      const raw = String(typeof want === "string" ? want : (want[who] || want.all));
+      per[who] = raw.split("|").map((x) => ((who === "v" || who === "s") && OWN_DATA26.has(x) ? "miss" : x)).join("|");
+    }
+    return lead ? [words, per, lead] : [words, per];
+  });
+}
+
+test("3.49.0: round 26's table: a share of savings, where data lives, the business's name, people, overnight, roles, numbers, renaming and moving down, never a confident wrong answer", async () => {
+  assert.ok(ROUND26.length >= 250, String(ROUND26.length));
+  const { wrong, asked, missed, right, confident } = await scoreLeads(perPlace26(ROUND26), ROUND26_AT);
+  if (process.env.PILOT_SCORE) console.log(`ROUND26 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+// Round 26's unseen batch: written after the table above passed, scored
+// once as it stood (CHANGELOG 3.49.0), then put right where it missed.
+const ROUND26_UNSEEN = [
+  // A share of savings.
+  ["will you bill me based on what you save", COMM, "No"], ["is your price tied to the stock you rescue", COMM, "No"],
+  ["do you earn a commission on the food", COMM, "No"], ["percentage of savings or fixed price?", COMM],
+  ["you dont take a cut of my savings do you", COMM],
+  // Where the data lives.
+  ["are you hosted in europe", WHERE, "-"], ["where are your servers", WHERE, "-"],
+  ["does my data leave the uk", WHERE, "-"], ["which cloud do you use for storage", { all: "datawhere|miss" }],
+  ["is the data stored in america", WHERE, "-"],
+  // The business's name.
+  ["what's our business called on the account", BIZ, "-"], ["can I change the restaurant name on the account", BIZ],
+  ["the company name on our bills is spelt wrong", BIZ], ["whose account is this", { all: "bizname|miss" }],
+  // Why someone kept or threw food.
+  ["why did priya decide to keep the freezer stock", WHYFOOD], ["what made morgan throw the bakery stuff out", { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert|lossnote" }],
+  ["why'd priya keep it", { v: "miss|food", s: "miss|food", t: "pastalert|week|miss", all: "pastalert|week" }],
+  // Cheaper.
+  ["got anything less than 59 dollars", CHEAP], ["what's your lowest price plan", CHEAP],
+  ["is there a free plan", { all: "cheapest|trial|price" }], ["cheapest way to use kryozyn", CHEAP],
+  // Brands.
+  ["which brands of probe do you support", "sensors", "-"], ["what sensor makers work", "sensors", "-"],
+  ["what thermometers can we use", "sensors", "-"],
+  // Who next.
+  ["who's called after the first person", NEXTUP, "-"], ["what order do you call people in", NEXTUP, "-"],
+  ["if i miss the text who gets it next", NEXTUP],
+  // After the trial.
+  ["what's the cost after my free trial", AFTER, "-"], ["how much will i be charged when the trial finishes", AFTER, "-"],
+  // Who may change limits.
+  ["who has permission to change the alarm temperature", WHOLIM, "-"], ["can a viewer edit the limits", ROLES, "No"],
+  ["which users can change fridge limits", WHOLIM, "-"],
+  // Yearly later.
+  ["can i change to annual billing later", "yearly", "Yes"], ["going from monthly to yearly, how", "yearly"],
+  // A named person.
+  ["who is morgan", PERSON, "-"], ["what's theo's job", PERSON, "-"], ["tell me about priya", PERSON, "-"],
+  // Overnight.
+  ["which walk-in was warmest overnight", OVERN, "-"], ["what was the hottest fridge during the night", OVERN, "-"],
+  ["highest temperature last night?", OVERN], ["was anything warm last night", { v: "miss|history", s: "miss|history", all: "overnight|week" }],
+  ["coldest freezer overnight", OVERN],
+  // Downloads.
+  ["how do i download all our records", EXPORT, "-"], ["export everything to a file please", EXPORT],
+  ["can i get all my data out", { all: "export|miss" }], ["backup all readings", EXPORT],
+  // Passwords.
+  ["how can i change my pasword", PW, "-"], ["update my password", PW], ["new pasword please", PW],
+  ["where's the change password button", PW, "-"],
+  // Closed a while.
+  ["we're shutting for the winter", "pause"], ["closed for three weeks over summer", "pause"],
+  ["can we pause while we renovate", "pause", "Yes"], ["the cafe closes for 2 months each year", "pause"],
+  // Food.
+  ["is the stuff in the bakery fridge safe to sell", { v: "food", s: "food", t: "food", all: "food|lossnote" }], ["can we serve the food from the bakery fridge", { v: "food", s: "food", t: "food", all: "food|lossnote" }],
+  // Not paying.
+  ["what if we can't pay a bill", LAPSE], ["do alerts stop when an invoice is overdue", LAPSE, "No"],
+  ["if my card bounces what happens", LAPSE],
+  // No smartphones.
+  ["half my staff have no smartphone", "anyphone"], ["will it text a basic mobile", "anyphone", "!No"],
+  // First steps.
+  ["what do i do first after signing up", FIRST, "-"], ["where should we begin", FIRST, "-"],
+  // No sensor.
+  ["we haven't got any sensors yet", "try"], ["dont have hardware, can i still try it", "try", "!No"],
+  // Abroad.
+  ["we're in dublin", "country"], ["do you serve customers in the uk", "country", "!No"],
+  ["can I use it in scotland", "country", "!No"],
+  // Roles.
+  ["operator or owner, which should my manager be", ROLES], ["what's a viewer allowed to do", ROLES, "-"],
+  ["can owners change the plan", ROLES, "Yes"], ["difference between owner and operator", ROLES, "-"],
+  // Pharmacies.
+  ["do you support pharmacies", PHARM, "!No"], ["pharmacy here, does it suit us", PHARM],
+  // Renaming and moving down.
+  ["rename the bar fridge", "rename"], ["how can i change a fridge's name", "rename", "-"],
+  ["can i move to starter when we renew", MOVEDOWN], ["downgrade please", MOVEDOWN],
+  ["switch us to a smaller plan at renewal", MOVEDOWN],
+  // Numbers.
+  ["can i put a uk number on the alerts", "number|country"], ["what country code do i use", "number|country"],
+  ["is 07911 123456 ok as a number", NUMBER],
+  // The sweep.
+  ["how much for one fridge", "price|quote|plan"], ["is there a contract to sign", "cancel", "!Yes"],
+  ["how do i add my sous chef to the alerts", "team"], ["will a door left open set off an alert", "door", "!Yes"],
+  ["what happens if the wifi goes down", "power"], ["can i get a log for the health inspector", "log"],
+  ["is my information secure", "privacy", "!No"], ["how do i send a test text", "testalert"],
+  ["can i stop alerts at night", "quiet"], ["is there an iphone app", "app"],
+  ["how long do you keep readings for", "retention"], ["do you phone if no one replies", "calls"],
+  ["is there a setup charge", "fees", "!Yes"], ["can i see temps on my phone", "mobile", "!No"],
+  ["what do the sensors cost", "sensors|price"], ["which plan for a small bakery", "plan|cafe|cheapest"],
+  // Not ours.
+  ["can you book a fridge engineer", "miss"], ["do you sell fridges", "miss|sensors"],
+  ["what's a good temperature for red wine", "miss|limits"], ["can you integrate with xero", "miss"],
+];
+
+test("3.49.0: round 26's unseen batch, scored once before it was put right, gets its answers too", async () => {
+  assert.ok(ROUND26_UNSEEN.length >= 100, String(ROUND26_UNSEEN.length));
+  const { wrong, asked, missed, right, confident } = await scoreLeads(perPlace26(ROUND26_UNSEEN), ROUND26_AT);
+  if (process.env.PILOT_SCORE) console.log(`UNSEEN26 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+  assert.deepEqual(wrong, []);
+});
+
+test("3.49.0: the reviewer's confident wrong answers, partial answers and misses are put right, true to the code", async () => {
+  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.promise ? await got.promise : (got.text || got.note || ""); await chat.tick(); return { topic, text }; };
+  const v = ROUND26_AT.v;
+  const owner = ROUND26_AT.o;
+  const trial = ROUND26_AT.t;
+  const other = ROUND26_AT.s;
+  // A share of what it saves: "No", a flat price, as the home page promises.
+  const cut = await ask(v(), "do you take a percentage of the food you save me");
+  assert.equal(cut.topic, "commission");
+  assert.match(cut.text, /^\*\*No: a flat price, never a share of what the monitoring saved\.\*\* Starter is \$59 a month/);
+  assert.match(cut.text, /nothing is ever charged on it/);
+  // Where the data is kept: what the privacy statement says, and no retention periods.
+  const where = await ask(v(), "is my data kept in europe");
+  assert.equal(where.topic, "datawhere");
+  assert.match(where.text, /^\*\*The privacy statement doesn't name a country\.\*\* It says your data is stored \*\*on our servers and our sub-processors' servers\*\*/);
+  assert.match(where.text, /\[the privacy statement\]\(\/legal#privacy\)/);
+  assert.doesNotMatch(where.text, /13 months|30 days|Readings:/);
+  // The business's own name, never the maker's; and how to change it.
+  const name = await ask(owner(), "whats the registered company name on our account");
+  assert.equal(name.topic, "bizname");
+  assert.match(name.text, /^\*\*Your account is for Juniper & Vine Kitchens\*\*/);
+  assert.doesNotMatch(name.text, /MTRX|product of/);
+  assert.match((await ask(owner(), "how do i change our business name")).text, /There's no box to change it in the console: (?:write to \S+|get in touch through \[the help page\]\(\/help\)) with the new name/);
+  // Nobody signed in, on any page, is pitched the trial.
+  for (const chat of [owner, trial, other]) {
+    for (const words of ["how much is it", "is there a free trial", "how do I add my chef", "do you work with pharmacies", "who is on call"]) {
+      assert.doesNotMatch((await ask(chat(), words)).text, /Start a free trial|Start with the free|try it free/, words);
+    }
+  }
+  // Why Priya kept the food: her closed alert, never the open one.
+  const priya = await ask(owner(), "y did priya keep the food");
+  assert.equal(priya.topic, "pastalert");
+  assert.match(priya.text, /^\*\*Old Mill \/ Walk-in freezer\*\*/);
+  assert.match(priya.text, /What was written on it \(\*\*Priya\*\*\): “Door left ajar/);
+  assert.match(priya.text, /That is Priya's own account of why the food was kept/);
+  assert.doesNotMatch(priya.text, /Prep fridge, bakery/);
+  assert.match((await ask(owner(), "why did morgan throw the food away")).text, /^\*\*Commissary \/ Prep fridge, bakery\*\*/);
+  // Partials.
+  assert.match((await ask(v(), "anything cheaper than starter")).text, /^\*\*Starter is the cheapest plan, at \$59 a month\*\*/);
+  const brands = await ask(v(), "which sensor brands work");
+  assert.doesNotMatch(brands.text, /^(?:Most likely, )?(?:Yes|No)\b/);
+  assert.match(brands.text, /Elitech, Dickson/);
+  const next = await ask(owner(), "who gets texted if nobody answers");
+  assert.equal(next.topic, "calls");
+  assert.match(next.text, /^Right now an alert text goes to \*\*Morgan\*\* \(on call in your rotation\)/);
+  assert.match(next.text, /we phone, in this order: \*\*Morgan\*\*/);
+  assert.match(next.text, /\*\*Priya\*\* takes over at the hand-over/);
+  const after = await ask(v(), "how much once the trial ends");
+  assert.equal(after.topic, "trialafter");
+  assert.match(after.text, /Starter, \$59 a month, for one café or shop with up to 3 fridges or freezers; or Growth, \$149 a month a location/);
+  const limits = await ask(owner(), "who's allowed to change fridge limits");
+  assert.equal(limits.topic, "roles");
+  assert.match(limits.text, /^\*\*An operator or an owner\*\* can change a unit's limit/);
+  assert.match((await ask(v(), "switch monthly to yearly later")).text, /\*\*Switch to yearly at renewal\*\* under \*\*Your agreement\*\* on the \*\*Money\*\* tab/);
+  const ring = await ask(trial(), "can I try the phone call");
+  assert.match(ring.text, /tick \*\*and ring the first person\*\* beside \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
+  assert.doesNotMatch(ring.text, /with \*\*and ring the first person\*\* ticked|once you've signed up/);
+  // A named person on the account.
+  const theo = await ask(owner(), "what does theo do here");
+  assert.equal(theo.topic, "person");
+  assert.match(theo.text, /^\*\*Theo is a viewer\*\* on your account: Theo sees everything but changes nothing/);
+  assert.match(theo.text, /Theo isn't on \*\*Who gets alerts\*\*/);
+  assert.doesNotMatch(theo.text, /Marsh/);
+  const ade = await ask(owner(), "who is ade");
+  assert.match(ade.text, /^\*\*Ade doesn't sign in\*\* to the console[\s\S]*Ade is on \*\*Who gets alerts\*\*[\s\S]*Ade takes turns in the on-call rotation/);
+  // Last night's warmest, from the overview's own readings.
+  const night = await ask(owner(), "which fridge was warmest overnight");
+  assert.equal(night.topic, "overnight");
+  const warmest = DEMO_FIXTURE.overview.sensors.filter((u) => u.overnight).sort((a, b) => b.overnight.max_display - a.overnight.max_display)[0];
+  assert.match(night.text, new RegExp(`^Last night \\(10 PM to 6 AM Central\\), the warmest units:\\n- \\*\\*${warmest.location_name.replace(/[/.*+?^$()]/g, "\\$&")}\\*\\*: ${warmest.overnight.max_display.toFixed(1)}°F`));
+  assert.match((await ask(owner(), "how warm did the walk-in freezer at harbourside get overnight")).text, /^Last night \(10 PM to 6 AM Central\), \*\*Harbourside \/ Walk-in freezer\*\* read between \*\*/);
+  // The basics, from the code.
+  assert.match((await ask(v(), "can I download all my data")).text, /^Yes\. An owner presses \*\*Download everything\*\* on the console's \*\*Setup\*\* tab/);
+  const pw = await ask(owner(), "hw do i chnge my pasword");
+  assert.equal(pw.topic, "pwchange");
+  assert.match(pw.text, /^On the \*\*Team\*\* tab, under \*\*People who can sign in\*\*, type your current password and a new one \(at least 10 characters\), and press \*\*Change password\*\*/);
+  assert.match((await ask(owner(), "we're closed for 2 months")).text, /^\*\*The account pause, for 1, 2 or 3 months\.\*\*[\s\S]*Pick \*\*2 months\*\*/);
+  assert.match((await ask(v(), "can i pause for the off season")).text, /^\*\*Yes: the account pause, for 1, 2 or 3 months\.\*\*/);
+  const food = await ask(owner(), "is the bakery food OK to use");
+  assert.match(food.text, /^\*\*Commissary \/ Prep fridge, bakery\*\* went out of range at [^,]+ for 55 minutes, at worst 46\.5°F \(limit 41°F\)/);
+  const stop = await ask(v(), "what happens if I stop paying");
+  assert.equal(stop.topic, "lapse");
+  assert.match(stop.text, /^\*\*A late bill never switches alerts off while your agreement runs\.\*\* We send reminders, and once a bill is more than 45 days late the reports, certificates and downloads pause/);
+  assert.match(stop.text, /\*\*A free trial is different: it isn't a bill\.\*\* One that ends without a plan is still watched, alerts and all, for 14 more days, then alerts stop/);
+  assert.match((await ask(trial(), "what happens if I stop paying")).text, /^\*\*You're on the free trial\.\*\*/);
+  assert.match((await ask(v(), "do you switch off alerts if a bill is late")).text, /^\*\*No: a late bill never switches alerts off/);
+  assert.match((await ask(v(), "my cooks dont have smartphones")).text, /\*\*Any mobile that gets texts works\.\*\*/);
+  assert.match((await ask(trial(), "what should I do first")).text, /\*\*Getting started\*\*/);
+  assert.match((await ask(other(), "what should I do first")).text, /^\*\*Getting started\*\* on \[the console\]\(\/console\?view=full\)'s first screen/);
+  assert.match((await ask(v(), "I don't have a sensor yet")).text, /\[See it live\]\(\/demo\)/);
+  assert.equal((await ask(v(), "I'm in london, can I use this")).topic, "country");
+  const roles = await ask(v(), "viewer vs operator");
+  assert.equal(roles.topic, "roles");
+  assert.match(roles.text, /^- A \*\*viewer\*\* sees everything but changes nothing/);
+  assert.match((await ask(v(), "can a viewer change a limit")).text, /^\*\*No: a viewer can't change a unit's limit\.\*\*/);
+  assert.match((await ask(v(), "do you work with pharmacies")).text, /^\*\*Pharmacies: \$199 a month per pharmacy\*\*/);
+  // Renaming and moving down, as the console now does them.
+  assert.match((await ask(owner(), "how do i rename a fridge")).text, /^Press \*\*Rename\*\* on the unit's card on the \*\*Fridges\*\* tab/);
+  assert.match((await ask(owner(), "can i move down to starter")).text, /an owner presses \*\*Ask to move to Starter at renewal\*\*/);
+  const pending = realDemo({ closedByHand: true });
+  pending.account.plan_request = { plan: "starter", words: "Pending: you asked to move to Starter at renewal, on 28 December 2027." };
+  assert.match((await ask(chatAt("/console", { overview: pending }), "downgrade please")).text, /^Pending: you asked to move to Starter at renewal, on 28 December 2027\. An owner can withdraw it/);
+  // Numbers: the picker and the number as it will be texted.
+  const uk = await ask(v(), "how do i add a uk mobile");
+  assert.match(uk.text, /\*\*07700 900123\*\* in the UK is saved as \*\*\+44 7700 900123\*\*/);
+  assert.match(uk.text, /We'll text \+44 7700 900123/);
+  // A miss offers answers near it, never "It's fixed now" on "closed" alone.
+  const miss = owner();
+  miss.send("can we shut the alerts off for a fortnight");
+  const near = miss.given.chips(miss.given.screen()).map((c) => c.label);
+  assert.deepEqual(J(near), ["Can I pause alerts?", "Can I stop one unit alerting while it's cleaned?"]);
+  await miss.tick();
 });

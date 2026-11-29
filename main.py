@@ -124,6 +124,17 @@ async def lifespan(_app: FastAPI):
     phone call. Something has to run the sweep for that to be true at 3am,
     and an in-process loop is the cheapest thing that can.
     """
+    # Numbers saved before 3.49.0 with no country code (contacts.py): the
+    # ones that read as a whole number in the business's own country are
+    # written with it; the rest are named on the roster until fixed.
+    try:
+        import contacts as _contacts
+        from store import STORE
+
+        for _tenant in list(STORE._tenants.values()):
+            _contacts.migrate_numbers(_tenant)
+    except Exception:  # noqa: BLE001 - never stop the service starting
+        logging.getLogger(__name__).exception("Phone number migration failed")
     scheduler.start()
     # A thread of its own, so a sweep that hangs is noticed too: tells the
     # operator when readings, the alert job or a channel stops.
@@ -897,7 +908,17 @@ def pilot_facts() -> Dict[str, str]:
         # And for "can you guarantee you'll catch every failure?": the
         # uptime the Service Level Commitment promises (legal.py).
         "uptime-target": _uptime_target(),
+        # 3.49.0, for Pilot's "what happens if I stop paying?": how many
+        # days late a bill is before reports and downloads pause
+        # (contracts.DELINQUENT_AFTER_DAYS); monitoring never pauses.
+        "delinquent-days": _delinquent_days(),
     }
+
+
+def _delinquent_days() -> str:
+    from contracts import DELINQUENT_AFTER_DAYS
+
+    return str(DELINQUENT_AFTER_DAYS)
 
 
 def _uptime_target() -> str:

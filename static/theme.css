@@ -2062,3 +2062,15 @@ html .pilot-foot > .pilot-compose { min-width: 0; }
    agreement, opened when wanted. */
 details.addons > summary { cursor: pointer; list-style: revert; }
 details.addons[open] > summary { margin-bottom: 4px; }
+
+/* The country beside a new number on Who gets alerts (3.49.0): the code
+   shows first, and the pair wraps under the name on a narrow phone. */
+.ct-phone-row { flex: 1 1 230px; flex-wrap: nowrap; min-width: 0; }
+.ct-phone-row select { flex: 0 1 auto; max-width: 45%; min-width: 0; }
+.ct-phone-row input { flex: 1 1 auto; min-width: 0; }
+
+/* The Money tab's move down at renewal (3.49.0): its button wraps on a
+   320px phone rather than run past the card. */
+.move-down-btn { white-space: normal; text-align: left; max-width: 100%; }
+/* A unit's new name (3.49.0): a name, not a number, so the whole row. */
+.wait-row input.unit-name { width: 100%; max-width: 360px; flex: 1 1 auto; min-width: 0; }

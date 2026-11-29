@@ -1,0 +1,274 @@
+"""Phone numbers as they will be texted (3.49.0).
+
+Sign-up and Who gets alerts used to keep a mobile number exactly as it was
+typed. "07700 900123" was accepted, saved and made the alert contact, and
+the alerting code hands a number to the phone company unchanged: with no
+country code, the text either fails or is read as a number in another
+country. Nobody finds out until the night it matters.
+
+So a number is written down the way it will be texted. One that starts
+with + (or 00) already carries its country and is kept as typed, so every
+number saved before this keeps working. One without is read in the
+country picked beside the box (which starts on the business's time zone or
+the browser's), its leading 0 dropped where that country dials one, and
+saved as +44 7700 900123 would be texted: "+447700900123". A number that
+can't be made into one is refused with a plain sentence saying why.
+
+No library: a small table of the countries a café or shop is likely to be
+in, each with its calling code, whether its numbers start with a trunk 0
+at home, and how many digits a number has after the code. A country not
+in the table can always be typed with + and its code.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Dict, List, Optional, Tuple
+
+# ISO code: (name, calling code, trunk prefix dialled at home, digits after
+# the calling code (shortest, longest)).
+COUNTRIES: Dict[str, Tuple[str, str, str, Tuple[int, int]]] = {
+    "US": ("United States", "1", "1", (10, 10)),
+    "CA": ("Canada", "1", "1", (10, 10)),
+    "GB": ("United Kingdom", "44", "0", (9, 10)),
+    "IE": ("Ireland", "353", "0", (7, 9)),
+    "AU": ("Australia", "61", "0", (9, 9)),
+    "NZ": ("New Zealand", "64", "0", (8, 10)),
+    "DE": ("Germany", "49", "0", (6, 13)),
+    "FR": ("France", "33", "0", (9, 9)),
+    "ES": ("Spain", "34", "", (9, 9)),
+    "IT": ("Italy", "39", "", (6, 11)),
+    "NL": ("Netherlands", "31", "0", (9, 9)),
+    "BE": ("Belgium", "32", "0", (8, 9)),
+    "PT": ("Portugal", "351", "", (9, 9)),
+    "CH": ("Switzerland", "41", "0", (9, 9)),
+    "AT": ("Austria", "43", "0", (4, 13)),
+    "SE": ("Sweden", "46", "0", (7, 9)),
+    "NO": ("Norway", "47", "", (8, 8)),
+    "DK": ("Denmark", "45", "", (8, 8)),
+    "FI": ("Finland", "358", "0", (5, 12)),
+    "PL": ("Poland", "48", "", (9, 9)),
+    "GR": ("Greece", "30", "", (10, 10)),
+    "CZ": ("Czechia", "420", "", (9, 9)),
+    "MX": ("Mexico", "52", "", (10, 10)),
+    "BR": ("Brazil", "55", "0", (10, 11)),
+    "ZA": ("South Africa", "27", "0", (9, 9)),
+    "NG": ("Nigeria", "234", "0", (8, 10)),
+    "KE": ("Kenya", "254", "0", (9, 9)),
+    "AE": ("United Arab Emirates", "971", "0", (8, 9)),
+    "IL": ("Israel", "972", "0", (8, 9)),
+    "IN": ("India", "91", "0", (10, 10)),
+    "SG": ("Singapore", "65", "", (8, 8)),
+    "HK": ("Hong Kong", "852", "", (8, 8)),
+    "JP": ("Japan", "81", "0", (9, 10)),
+    "PH": ("Philippines", "63", "0", (10, 10)),
+}
+
+# The usual country of a time zone, for the picker's first choice. A zone
+# not here starts the picker on the United States, as the product always
+# has; the person can change it.
+_ZONE_COUNTRY = {
+    "Europe/London": "GB", "Europe/Belfast": "GB", "Europe/Dublin": "IE",
+    "Europe/Berlin": "DE", "Europe/Paris": "FR", "Europe/Madrid": "ES",
+    "Atlantic/Canary": "ES", "Europe/Rome": "IT", "Europe/Amsterdam": "NL",
+    "Europe/Brussels": "BE", "Europe/Lisbon": "PT", "Europe/Zurich": "CH",
+    "Europe/Vienna": "AT", "Europe/Stockholm": "SE", "Europe/Oslo": "NO",
+    "Europe/Copenhagen": "DK", "Europe/Helsinki": "FI", "Europe/Warsaw": "PL",
+    "Europe/Athens": "GR", "Europe/Prague": "CZ",
+    "America/Toronto": "CA", "America/Vancouver": "CA", "America/Edmonton": "CA",
+    "America/Winnipeg": "CA", "America/Halifax": "CA", "America/St_Johns": "CA",
+    "America/Regina": "CA", "America/Montreal": "CA", "America/Moncton": "CA",
+    "America/Mexico_City": "MX", "America/Monterrey": "MX", "America/Cancun": "MX",
+    "America/Tijuana": "MX", "America/Sao_Paulo": "BR",
+    "Africa/Johannesburg": "ZA", "Africa/Lagos": "NG", "Africa/Nairobi": "KE",
+    "Asia/Dubai": "AE", "Asia/Jerusalem": "IL", "Asia/Tel_Aviv": "IL",
+    "Asia/Kolkata": "IN", "Asia/Calcutta": "IN", "Asia/Singapore": "SG",
+    "Asia/Hong_Kong": "HK", "Asia/Tokyo": "JP", "Asia/Manila": "PH",
+    "Pacific/Auckland": "NZ",
+}
+
+DEFAULT_COUNTRY = "US"
+
+
+class PhoneError(ValueError):
+    """A number that can't be texted, with a sentence a person can act on."""
+
+
+def country_for_zone(zone: Optional[str]) -> Optional[str]:
+    """The usual country of an IANA time zone, or None."""
+    name = (zone or "").strip()
+    if not name:
+        return None
+    if name in _ZONE_COUNTRY:
+        return _ZONE_COUNTRY[name]
+    if name.startswith("Australia/"):
+        return "AU"
+    if name.startswith("America/") or name.startswith("US/"):
+        return "US"
+    return None
+
+
+def known_country(code: Optional[str]) -> Optional[str]:
+    """An ISO code from the table, upper-cased, or None."""
+    value = (code or "").strip().upper()
+    return value if value in COUNTRIES else None
+
+
+def has_country_code(raw: Optional[str]) -> bool:
+    """Whether a number as saved already says its country (+ or 00)."""
+    text = (raw or "").strip()
+    return text.startswith("+") or re.sub(r"[\s().-]", "", text).startswith("00")
+
+
+def _digits_only(raw: str) -> Tuple[bool, str]:
+    text = (raw or "").strip()
+    if not text:
+        raise PhoneError("Type the mobile number alerts should go to.")
+    plus = text.startswith("+")
+    body = text[1:] if plus else text
+    # Spaces, dashes, dots, brackets and slashes are how people write
+    # numbers; anything else is not a number.
+    if re.search(r"[^\d\s().\-/]", body):
+        raise PhoneError(
+            f"“{text}” has something in it that isn't a digit. Type the "
+            "mobile number with digits only, for example 07700 900123 or "
+            "+44 7700 900123.")
+    digits = re.sub(r"\D", "", body)
+    if not plus and digits.startswith("00"):
+        plus, digits = True, digits[2:]
+    return plus, digits
+
+
+def normalize(raw: str, country: Optional[str] = None) -> str:
+    """The number as it will be texted.
+
+    With + (or 00): kept as typed, once it has a plausible length (7 to 15
+    digits, not starting 0). Without: read in `country` (an ISO code from
+    COUNTRIES, else the United States), its trunk 0 or 1 dropped, and
+    returned as +<code><number>. Raises PhoneError otherwise.
+    """
+    text = (raw or "").strip()
+    plus, digits = _digits_only(text)
+    if plus:
+        if not 7 <= len(digits) <= 15 or digits.startswith("0"):
+            raise PhoneError(
+                f"“{text}” isn't a whole phone number: after the + comes the "
+                "country code and then the number, 7 to 15 digits in all, for "
+                "example +44 7700 900123 or +1 555 010 0100.")
+        # Typed with its country: kept as it was written, so a number
+        # saved before 3.49.0 is the same number after it.
+        return text if text.startswith("+") else "+" + digits
+    code = known_country(country) or DEFAULT_COUNTRY
+    name, dial, trunk, (shortest, longest) = COUNTRIES[code]
+    national = digits
+    if trunk and national.startswith(trunk) and len(national) - len(trunk) >= shortest:
+        national = national[len(trunk):]
+    elif national.startswith(dial) and shortest <= len(national) - len(dial) <= longest:
+        # Typed with the country code but no +: "447700900123".
+        national = national[len(dial):]
+    if not shortest <= len(national) <= longest or national.startswith("0"):
+        raise PhoneError(
+            f"“{text}” isn't a {name} mobile number. Check the digits, pick "
+            "the right country beside the box, or type the number with + and "
+            "its country code (for example +44 7700 900123).")
+    return f"+{dial}{national}"
+
+
+def _dial_of(e164: str) -> Tuple[str, str]:
+    """(calling code, the rest) for +digits, by the longest known code."""
+    digits = re.sub(r"\D", "", e164)
+    for size in (3, 2, 1):
+        head = digits[:size]
+        if any(dial == head for _, dial, _, _ in COUNTRIES.values()):
+            return head, digits[size:]
+    return digits[:2], digits[2:]
+
+
+def display(number: Optional[str]) -> str:
+    """How a saved number reads: "+44 7700 900123", "+1 555 010 0100".
+
+    A number kept as typed with its own spacing is shown as typed; a
+    compact one is spaced. A number saved before 3.49.0 with no country
+    code is shown as it was saved.
+    """
+    text = (number or "").strip()
+    if not text.startswith("+") or re.search(r"[\s().-]", text):
+        return text
+    dial, rest = _dial_of(text)
+    if dial == "1" and len(rest) == 10:
+        return f"+1 {rest[:3]} {rest[3:6]} {rest[6:]}"
+    if dial == "44" and len(rest) == 10:
+        return f"+44 {rest[:4]} {rest[4:]}"
+    sizes = {7: (3, 4), 8: (4, 4), 9: (3, 3, 3), 10: (3, 3, 4), 11: (3, 4, 4), 12: (4, 4, 4)}.get(len(rest))
+    groups = []
+    if sizes:
+        at = 0
+        for size in sizes:
+            groups.append(rest[at:at + size])
+            at += size
+    else:
+        groups = [rest[i:i + 4] for i in range(0, len(rest), 4)]
+    return " ".join([f"+{dial}"] + [g for g in groups if g])
+
+
+def country_of(number: Optional[str]) -> Optional[str]:
+    """The table's country for a + number's calling code, when only one
+    country has it (+1 is the United States, as the picker starts)."""
+    text = (number or "").strip()
+    if not has_country_code(text):
+        return None
+    dial, _ = _dial_of(re.sub(r"\D", "", text).lstrip("0") if not text.startswith("+") else text)
+    if dial == "1":
+        return "US"
+    matches = [code for code, (_, d, _, _) in COUNTRIES.items() if d == dial]
+    return matches[0] if len(matches) == 1 else None
+
+
+def default_country(tenant=None, asked: Optional[str] = None) -> str:
+    """The country a number with no + is read in: the one picked beside
+    the box, else the business's own (saved at sign-up), else the country
+    of its sign-up number, else of its time zone, else the United States."""
+    picked = known_country(asked)
+    if picked:
+        return picked
+    if tenant is not None:
+        saved = known_country(getattr(tenant, "country", ""))
+        if saved:
+            return saved
+        from_number = country_of(getattr(tenant, "contact_phone", ""))
+        if from_number:
+            return from_number
+        try:
+            from console_api import business_time_zone
+
+            zone_country = country_for_zone(business_time_zone(tenant))
+        except Exception:  # pragma: no cover - a picker default, never fatal
+            zone_country = None
+        if zone_country:
+            return zone_country
+    return DEFAULT_COUNTRY
+
+
+def check(raw: str, country: Optional[str] = None) -> Dict[str, object]:
+    """What the forms show while a number is typed: the number as it will
+    be texted ("We'll text +44 7700 900123"), or why it can't be."""
+    code = known_country(country) or DEFAULT_COUNTRY
+    try:
+        number = normalize(raw, code)
+    except PhoneError as err:
+        return {"ok": False, "error": str(err), "country": code}
+    shown = display(number)
+    return {"ok": True, "number": number, "display": shown, "country": code,
+            "words": f"We'll text {shown}."}
+
+
+def countries() -> List[Dict[str, str]]:
+    """The picker's choices, by name, each with its calling code."""
+    rows = [{"code": code, "name": name, "dial": f"+{dial}"}
+            for code, (name, dial, _, _) in COUNTRIES.items()]
+    return sorted(rows, key=lambda r: r["name"])
+
+
+def zone_countries() -> Dict[str, str]:
+    """Time zone to the picker's first choice, for the browser to read."""
+    return dict(_ZONE_COUNTRY)

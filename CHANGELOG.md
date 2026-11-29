@@ -6,6 +6,121 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.49.0 — 2026-11-29
+
+Phone numbers are written down the way they will be texted, a unit can be
+renamed, and a move down at renewal is asked for on the Money tab. Pilot
+says no to a share of the savings, says what the privacy statement says
+about where data is stored, knows the business's own name and the people
+on the account, gives last night's warmest from the readings, and answers
+what stops alerts, the roles, a new password and downloading everything,
+each as the code has it. No price, brand or sector offered has changed.
+
+- **Phone numbers as they will be texted.** "07700 900123" was accepted at
+  sign-up and on Who gets alerts, saved as typed and handed on unchanged.
+  Now sign-up and Add who gets alerts have a country beside the number
+  (starting on the browser's time zone at sign-up and on the business's own
+  country in the console), a number with no + is read in it and saved as
+  +447700900123, and the line under the box says "We'll text +44 7700
+  900123" before anything is saved, with the test text to press after. A
+  number that can't be made whole is refused with a sentence saying why.
+  One typed with + (every number saved before) is kept exactly as typed.
+  Numbers saved before with no country code are written with one at start
+  when they read as a whole number in the business's own country (in Who
+  did what); any other is named on the roster and in its warnings until
+  someone presses Change number. Change number, Add me, the weekly text,
+  another business's sign-up number and a provisioned account's number go
+  through the same check. No new dependency (phones.py).
+- **Rename a unit.** A **Rename** button on each unit's card changes only
+  its name: the same sensor, key, readings, alerts and limits. It is
+  written in Who did what with the old name and the new, an operator or an
+  owner can do it, and a name a device reports no longer replaces one a
+  person chose.
+- **Move down at renewal.** On Growth or Enterprise, **What you pay** has
+  **Ask to move to Starter at renewal** (and Growth from Enterprise). The
+  request is recorded, written in Who did what, sent to the operator's
+  inbox when one is set, and shown as pending with the renewal date and
+  whether the business fits the smaller plan now; it can be withdrawn.
+  Nothing about the plan or the price changes when it is asked.
+- **One name for the plan.** The Money tab said "Restaurants & Cafés"
+  where About and Pilot said Growth: the first is the rate a restaurant's
+  units are priced at, the second the plan. The card now says "Your plan:
+  Growth" first, and each line is "Restaurants & Cafés rate".
+- **The trial beside the promise.** Sign-up's "Alerting never stops for
+  money" now says that a free trial is not a bill: one that ends without a
+  plan is watched for 14 more days, then alerts stop until a plan is
+  chosen. Pilot says the same. The agreement's own promise is about bills
+  while an agreement runs, which the code keeps, so its text is unchanged.
+- **Setup's restaurant shortcut** no longer claims "official local health
+  department audit sheets": it puts the readings and every excursion on
+  one sheet to show an inspector, a record, not a certificate.
+- **The landing page's October attack** is kept with its OCCRP link, which
+  a search confirms (the report, 13 October 2026, on supermarket freezers
+  driven warm through internet-facing controllers at about 300 of one
+  group's stores in France). "Overnight" is taken out: nothing found says
+  when in the day it happened.
+- **The robot's handle** no longer sits on the "Texts are off" notices
+  line at 375 and 320px: the line is on Pilot's avoid list.
+- **Pilot: confident wrong answers put right.** "Do you take a percentage
+  of the food you save me" got the food kept estimate; it now starts "No:
+  a flat price, never a share of what the monitoring saved", with the plan
+  prices and that the estimate is charged on nothing. "Is my data kept in
+  Europe" got how long readings are kept; it now says the privacy
+  statement names no country ("on our servers and our sub-processors'
+  servers", and to say before signing up if it must stay in one), so
+  Pilot can't say it's in Europe, with the link. "What's the registered
+  company name on our account" got the maker; it now says the business's
+  own name from the account, that Pilot has no registration details for
+  it, and that support changes it (there is no box in the console). "Why
+  did Priya keep the food" got the open alert; it now tells Priya's closed
+  alert, with what she wrote on it, and that Pilot has nothing beyond it.
+- **Pilot: partial answers made whole.** "Anything cheaper than Starter":
+  Starter is the cheapest plan, with its price and the free trial. "Which
+  sensor brands work" no longer starts "Most likely, yes". "Who gets
+  texted if nobody answers" names who is texted now, who is rung in order
+  and who takes over next, from the console's live preview. "How much once
+  the trial ends" gives the plans' prices. "Who's allowed to change fridge
+  limits": an operator or an owner. "Switch monthly to yearly later":
+  **Switch to yearly at renewal** under Your agreement. The test call says
+  "tick **and ring the first person** beside **Send a test alert**".
+  Nobody signed in, on any page, is told to start the free trial: a public
+  page now knows the session too.
+- **Pilot answers the misses, from the code:** a person on the account by
+  first name (their role, whether they're on Who gets alerts and their
+  turn in the rotation); last night's warmest or coldest, from each unit's
+  readings between 10 PM and 6 AM on the business's clock (a new overview
+  figure); Download everything; changing a password (typos too); closed
+  for weeks or months (the account pause, "Yes"); "is the bakery food OK"
+  (the real time above its limit and the rule of thumb, never a verdict);
+  what happens if a bill is late or the trial ends; cooks with no
+  smartphones; what to do first; no sensor yet; London and Dublin; the
+  roles; pharmacies; and where a miss's two suggestions come from (what
+  the question is plainly about, never a shared little word such as
+  "off" or "closed").
+- **Two Pilot tests no longer fail between 00:00 and 01:00 UTC.** The
+  3.45.0 and 3.46.0 "put right, on the real demo account" tests run on a
+  pinned clock in both the test and Pilot, so "today" is the same day
+  whenever they run. What they check is unchanged.
+- **The method.** Round 26's table of 274 new phrasings, in four places
+  (a visitor, the demo's paying owner, a business on the trial, and
+  someone signed in on a page with none of their data), first scored 549
+  of 1,096 right (238 confident wrong, every wrong Yes or No lead
+  counted). 30 of its rows had asked for a bare "Yes." or "No." where the
+  existing answer already said it in other words ("No setup fee", "We
+  don't sell sensors", and one where "Not for signing in" was the true
+  answer), and one ("how do I add a UK mobile") left out the country
+  answer; with those 31 rows put right before any fix, the honest before
+  score is 609 of 1,096 (178 confident wrong). It passes now; three
+  rows were changed after the fixes (the business's name is answered to a
+  visitor too, honestly, and two rows' leads follow the house rule that a
+  Yes or No leads only a question that starts as one). An unseen batch of
+  102, written after, scored 348 of 408 (12 confident wrong) once before
+  any further fix (six of its rows were added first, unscored, because
+  the batch was short of 100); it passes now. Every earlier table passes; 30 rows of
+  the earlier tables now also accept this round's answers (last night's
+  readings, the cheapest plan, the roles, a person, downloading
+  everything, a new password).
+
 ## 3.48.0 — 2026-11-29
 
 Every "Yes" or "No" at the start of a Pilot answer now follows what was

@@ -186,7 +186,19 @@ def account_state(tenant, now=None) -> Dict[str, Any]:
         # is the one exception, and says so.
         "alerting_continues": state != "lapsed" and pause is None,
         "paused": public_pause(pause) if pause is not None else None,
+        # A move down asked for at renewal (3.49.0), pending until support
+        # makes it; None when nothing is asked.
+        "plan_request": _plan_request(tenant),
     }
+
+
+def _plan_request(tenant: Tenant):
+    from licenses import plan_request
+
+    try:
+        return plan_request(tenant)
+    except Exception:  # noqa: BLE001 - a pending request must not cost the overview
+        return None
 
 
 @router.get("/overview")
@@ -217,6 +229,7 @@ def console_overview(
         if not incident.site_wide and incident.sensor_id not in latest_by_unit:
             latest_by_unit[incident.sensor_id] = incident
 
+    night = overnight_window(tenant, now)
     sensors: List[Dict[str, Any]] = []
     for sensor in sorted(STORE.sensors_for(tenant.tenant_id), key=lambda s: s.sensor_id):
         history = STORE.readings_for(sensor.sensor_id)[-SPARKLINE_POINTS:]
@@ -231,6 +244,10 @@ def console_overview(
             display_temperature(r.temperature_fahrenheit, unit) for r in history
         ]
         row["spark_breached"] = [r.breached for r in history]
+        # Last night's warmest and coldest (3.49.0), for Pilot's "which
+        # fridge was warmest overnight?": the readings between 10 PM and
+        # 6 AM on the business's clock, or None when there were none.
+        row["overnight"] = overnight_for(sensor, night, unit)
         row["spark_at"] = [iso(r.recorded_at) for r in history]
         site = sites.get(sensor.site_id) if sensor.site_id else None
         row["site_name"] = site.name if site else None
@@ -452,6 +469,60 @@ def console_overview(
         "food_safe_minutes": food_value.SHORT_MINUTES,
         # Where the About card tells people to write, or "" for only /help.
         "support_email": support_address(),
+    }
+
+
+NIGHT_FROM_HOUR = 22
+NIGHT_TO_HOUR = 6
+
+
+def overnight_window(tenant: Tenant, now) -> Dict[str, Any]:
+    """Last night, 10 PM to 6 AM on the business's clock (3.49.0), or
+    tonight so far when it is between those hours now. UTC where the
+    account names no time zone."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    name = business_time_zone(tenant)
+    try:
+        zone = ZoneInfo(name) if name else timezone.utc
+    except Exception:  # noqa: BLE001
+        name, zone = "", timezone.utc
+    local = now.astimezone(zone)
+    day = local.date() if local.hour >= NIGHT_TO_HOUR else (local - timedelta(days=1)).date()
+    # The night that ends on the morning of `day + 1` when it is still
+    # night now; else the one that ended this morning.
+    if local.hour >= NIGHT_FROM_HOUR or local.hour < NIGHT_TO_HOUR:
+        start_day = day
+    else:
+        start_day = day - timedelta(days=1)
+    start = datetime(start_day.year, start_day.month, start_day.day, NIGHT_FROM_HOUR, tzinfo=zone)
+    end_day = start_day + timedelta(days=1)
+    end = datetime(end_day.year, end_day.month, end_day.day, NIGHT_TO_HOUR, tzinfo=zone)
+    end = min(end, now.astimezone(zone))
+    return {"from": start.astimezone(timezone.utc), "to": end.astimezone(timezone.utc),
+            "time_zone": name, "so_far": end < datetime(end_day.year, end_day.month, end_day.day,
+                                                        NIGHT_TO_HOUR, tzinfo=zone)}
+
+
+def overnight_for(sensor, night: Dict[str, Any], unit: str) -> Optional[Dict[str, Any]]:
+    """One unit's warmest and coldest reading in the night window, in the
+    account's scale, with when the warmest came; None with no reading."""
+    readings = [r for r in STORE.readings_for(sensor.sensor_id, since=night["from"])
+                if night["from"] <= r.recorded_at <= night["to"]]
+    if not readings:
+        return None
+    hottest = max(readings, key=lambda r: r.temperature_fahrenheit)
+    coldest = min(readings, key=lambda r: r.temperature_fahrenheit)
+    return {
+        "max_display": display_temperature(hottest.temperature_fahrenheit, unit),
+        "max_at": iso(hottest.recorded_at),
+        "min_display": display_temperature(coldest.temperature_fahrenheit, unit),
+        "readings": len(readings),
+        "from": iso(night["from"]),
+        "to": iso(night["to"]),
+        "time_zone": night["time_zone"],
+        "so_far": night["so_far"],
     }
 
 

@@ -1,5 +1,5 @@
 {
- "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now.",
+ "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now. Added in 3.49.0: each unit's overnight warmest and coldest, and who an alert reaches now (escalation, alert_list), first names only.",
  "generated_at": "2026-11-28T17:49:16Z",
  "overview": {
   "generated_at": "2026-11-28T17:49:16Z",
@@ -270,6 +270,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 36.1,
+     "max_at": "2026-11-28T07:29:16Z",
+     "min_display": 33.7,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -321,6 +331,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 37.7,
+     "max_at": "2026-11-28T04:09:16Z",
+     "min_display": 35.6,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -372,6 +392,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.6,
+     "max_at": "2026-11-28T08:34:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -426,6 +456,16 @@
      "back_in_range": false,
      "temperature_display": 46.5,
      "temperature_unit": "F"
+    },
+    "overnight": {
+     "max_display": 38.1,
+     "max_at": "2026-11-28T05:09:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -477,6 +517,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 37.1,
+     "max_at": "2026-11-28T04:09:16Z",
+     "min_display": 35.6,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -528,6 +578,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 0.8,
+     "max_at": "2026-11-28T05:44:16Z",
+     "min_display": -2.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -579,6 +639,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": -0.1,
+     "max_at": "2026-11-28T04:19:16Z",
+     "min_display": -2.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -630,6 +700,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.2,
+     "max_at": "2026-11-28T04:44:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -681,6 +761,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 35.8,
+     "max_at": "2026-11-28T04:39:16Z",
+     "min_display": 33.7,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -732,6 +822,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 4.4,
+     "max_at": "2026-11-28T04:39:16Z",
+     "min_display": 0.8,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -783,6 +883,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.1,
+     "max_at": "2026-11-28T04:04:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -834,6 +944,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.6,
+     "max_at": "2026-11-28T05:24:16Z",
+     "min_display": 36.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -885,6 +1005,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 37.0,
+     "max_at": "2026-11-28T04:04:16Z",
+     "min_display": 35.6,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -936,6 +1066,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": -0.1,
+     "max_at": "2026-11-28T04:04:16Z",
+     "min_display": -2.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -987,6 +1127,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.1,
+     "max_at": "2026-11-28T04:04:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -1038,6 +1188,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.2,
+     "max_at": "2026-11-28T04:04:16Z",
+     "min_display": 36.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -1089,6 +1249,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 39.1,
+     "max_at": "2026-11-28T07:19:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -1140,6 +1310,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 38.1,
+     "max_at": "2026-11-28T04:24:16Z",
+     "min_display": 36.5,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -1191,6 +1371,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": 37.0,
+     "max_at": "2026-11-28T04:09:16Z",
+     "min_display": 35.7,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    },
    {
@@ -1242,6 +1432,16 @@
      "out_since": null,
      "alert_at": null,
      "incident_id": null
+    },
+    "overnight": {
+     "max_display": -0.2,
+     "max_at": "2026-11-28T04:14:16Z",
+     "min_display": -2.4,
+     "readings": 96,
+     "from": "2026-11-28T04:00:00Z",
+     "to": "2026-11-28T12:00:00Z",
+     "time_zone": "America/Chicago",
+     "so_far": false
     }
    }
   ],
@@ -1640,6 +1840,35 @@
      "full_name": "Ade Okoro"
     }
    ]
+  }
+ ],
+ "escalation": {
+  "texted": [
+   "Morgan"
+  ],
+  "rung": [
+   "Morgan"
+  ],
+  "calls": true
+ },
+ "alert_list": [
+  {
+   "name": "Morgan",
+   "active": true,
+   "texts": true,
+   "calls": true
+  },
+  {
+   "name": "Priya",
+   "active": true,
+   "texts": true,
+   "calls": true
+  },
+  {
+   "name": "Ade",
+   "active": true,
+   "texts": true,
+   "calls": true
   }
  ]
 }

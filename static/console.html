@@ -821,13 +821,22 @@
               <label class="sr" for="ct-name">Name</label>
               <input id="ct-name" class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink"
                      placeholder="Name" autocomplete="name" required>
-              <label class="sr" for="ct-phone">Mobile number</label>
-              <!-- Short enough for a 320px phone (3.43.0): "Mobile, e.g. +1
-                   555 010 0100" was cut off; it wraps under the name there. -->
-              <input id="ct-phone" type="tel" placeholder="Mobile, +1 555…"
-                     autocomplete="tel" required
-                     class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink">
+              <!-- 3.49.0: the country a number with no + is read in, starting
+                   on the business's own, and the number as it will be texted
+                   said under the boxes while it is typed. -->
+              <span class="row u-gap-8 grow ct-phone-row">
+                <select id="ct-country" aria-label="Country of the mobile number"
+                        class="u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink">
+                  <option value="US">+1 United States</option>
+                </select>
+                <label class="sr" for="ct-phone">Mobile number</label>
+                <!-- Short enough for a 320px phone (3.43.0). -->
+                <input id="ct-phone" type="tel" placeholder="Mobile number"
+                       autocomplete="tel-national" required aria-describedby="ct-phone-hint"
+                       class="grow u-p-9-11 u-bg-sunken u-bd u-r-9 u-c-ink">
+              </span>
             </div>
+            <p class="card-note u-mt-8" id="ct-phone-hint" aria-live="polite"></p>
             <button class="btn btn-sm u-mt-8" type="submit">
               Add to the list
             </button>

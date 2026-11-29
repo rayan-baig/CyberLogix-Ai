@@ -1702,7 +1702,21 @@ function openUnitEditor(sensorId, which) {
   state.editing = { id: sensorId, which };
   box.dataset.which = which;
   const name = esc((sensor.location_name || "").trim() || sensor.sensor_id);
-  if (which === "wait") {
+  if (which === "name") {
+    // 3.49.0: a new name, and nothing else. The sensor, its key, readings,
+    // alerts and limits stay the same unit's.
+    box.innerHTML = `<label for="name-in-${esc(sensorId)}">New name for ${name}</label>
+      <div class="wait-row">
+        <input id="name-in-${esc(sensorId)}" class="unit-name" type="text" maxlength="120" autocomplete="off"
+               value="${esc((sensor.location_name || "").trim())}">
+      </div>
+      <p class="wait-help">Only the name changes: its readings, alerts, limits and sensor stay as they are.</p>
+      <p class="wait-help wait-out" role="status"></p>
+      <div class="wait-acts">
+        <button class="btn btn-sm btn-go" type="button" data-edit-save="${esc(sensorId)}">Save</button>
+        <button class="btn btn-sm" type="button" data-edit-cancel="1">Cancel</button>
+      </div>`;
+  } else if (which === "wait") {
     const usual = sensor.alert_after_minutes_default;
     const now = sensor.alert_after_minutes_own == null ? usual : sensor.alert_after_minutes_own;
     const picks = [0, 5, 10, 20, 30, 60].map((m) => `<button class="f-tab" type="button"
@@ -1836,6 +1850,7 @@ function sensorCard(s) {
       </div>
       <div class="sensor-actions">
         <button class="btn btn-sm" data-detail="${esc(s.sensor_id)}">History</button>
+        <button class="btn btn-sm" data-rename="${esc(s.sensor_id)}">Rename</button>
         <button class="btn btn-sm" data-tune="${esc(s.sensor_id)}">Change limit</button>
         <button class="btn btn-sm" data-wait="${esc(s.sensor_id)}">Alert wait</button>
         <button class="btn btn-sm" data-rekey="${esc(s.sensor_id)}">New key</button>
@@ -2651,6 +2666,8 @@ function renderCosts(report) {
    and "Doorstep adopted" were the record's own codes read aloud. A code
    with no name here is still said, its dots and underscores as spaces. */
 const AUDIT_NAMES = { "legal.accepted": "Agreements accepted",
+  "sensor.renamed": "Unit renamed", "contact.number_fixed": "Number written with its country code",
+  "plan.move_down_requested": "Asked to move down at renewal", "plan.move_down_withdrawn": "Move down withdrawn",
   "alert.test_sent": "Test alert", "alert.test_failed": "Test alert did not go out",
   "incident.acknowledged": "Alert answered", "incident.fix_reported": "Said it's fixed",
   "incident.resolved": "Alert closed", "incident.closed": "Alert closed", "incident.escalated": "Alert phoned through",
@@ -2807,6 +2824,7 @@ function upgradeBlock(tenant) {
   }
   const starter = (state.data && state.data.starter) || null;
   if (tenant && tenant.plan === "starter") return starterBlock(tenant, starter);
+  if (tenant && (tenant.plan === "growth" || tenant.plan === "enterprise")) return moveDownBlock(tenant, starter);
   if (!tenant || tenant.plan !== "trial") return "";
 
   if (!(state.user && state.user.role === "owner")) {
@@ -2854,6 +2872,55 @@ function planWords(plan, starter) {
   }
   return "Enterprise · several locations, chain prices";
 }
+
+/* Moving down at renewal (3.49.0): asked here, recorded and shown as
+   pending, and made by support at renewal. Nothing about the plan or the
+   price changes when it is asked; it can be withdrawn. Owners only. */
+function moveDownBlock(tenant, starter) {
+  const pending = state.data && state.data.account && state.data.account.plan_request;
+  const owner = Boolean(state.user && state.user.role === "owner");
+  const plan = tenant.plan_name || tenant.plan;
+  if (pending) {
+    return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
+        <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal · <span class="s-warning">pending</span></div>
+        <div class="u-fs-11-5 u-c-muted u-mb-8">${esc(pending.words)}</div>
+        ${owner ? `<button class="btn btn-sm" type="button" data-move-down-withdraw="1">Withdraw the request</button>` : ""}
+        <div id="move-down-out" class="u-fs-11-5 u-mt-7"></div>
+      </div>`;
+  }
+  const lower = tenant.plan === "enterprise" ? ["growth", "starter"] : ["starter"];
+  const names = { growth: "Growth", starter: "Starter" };
+  return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
+      <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal</div>
+      <div class="u-fs-11-5 u-c-muted u-mb-8">You are on ${esc(plan)}. Ask to move
+        down when the plan renews: it is recorded and shown here as pending,
+        and support makes the move at renewal. Nothing changes before then.</div>
+      ${starter && lower.includes("starter") ? `<div class="u-fs-11-5 u-c-muted u-mb-8">Starter is ${esc(starter.monthly_label || "")} a
+        month: one location and up to ${esc(starter.max_units || 3)} fridges or freezers, texts only.</div>` : ""}
+      ${owner ? `<div class="u-d-flex u-gap-8 u-flex-wrap">${lower.map((p) =>
+        `<button class="btn btn-sm move-down-btn" type="button" data-move-down="${p}">Ask to move to ${esc(names[p])} at renewal</button>`).join("")}</div>`
+        : `<div class="u-fs-11-5 u-c-muted">An owner on the account can ask for it here.</div>`}
+      <div id="move-down-out" class="u-fs-11-5 u-mt-7"></div>
+    </div>`;
+}
+
+document.addEventListener("click", async (event) => {
+  const ask = event.target.closest("[data-move-down]");
+  const back = event.target.closest("[data-move-down-withdraw]");
+  if (!ask && !back) return;
+  const out = $("move-down-out");
+  try {
+    const res = ask
+      ? await api("/api/licenses/me/plan/move-down", { method: "POST",
+          body: JSON.stringify({ plan: ask.getAttribute("data-move-down") }) })
+      : await api("/api/licenses/me/plan/move-down", { method: "DELETE" });
+    toast(res.message, "ok");
+    await refresh();
+  } catch (err) {
+    if (out) out.innerHTML = `<span class="s-warning">${esc(err.message)}</span>`;
+    else toast(err.message, "err");
+  }
+});
 
 /* Starter's way up. The fourth unit and the second location are refused
    with the same words; this is where the owner can act on them. */
@@ -2993,11 +3060,18 @@ function renderBilling(subscription, roi, tenant) {
       <span class="u-tnum s-good">−$${Math.abs(l.line_total_usd).toLocaleString()}</span>
     </div>` : `
     <div class="u-d-flex u-justify-between u-gap-10 u-p-5-0 u-fs-12-5">
-      <span class="u-c-ink-2">${esc(l.industry)}
+      <span class="u-c-ink-2">${esc(l.industry)} rate
         <span class="u-c-muted">· ${esc(l.description)}
           @ $${l.unit_price_usd}</span></span>
       <span class="u-tnum">$${l.line_total_usd.toLocaleString()}</span>
     </div>`).join("");
+  // One name for the plan (3.49.0): the lines named only the trade's rate
+  // ("Restaurants & Cafés") while About and Pilot said Growth. The plan is
+  // said first; each line is the rate its trade is priced at.
+  const planHead = tenant && tenant.plan_name
+    ? `<div class="u-fs-12-5 u-c-ink-2 u-p-5-0">Your plan: <b>${esc(tenant.plan_name)}</b>
+         <span class="u-c-muted">· each line below is the rate its kind of business is priced at</span></div>`
+    : "";
 
   // What the estimate is made of (3.46.0): "about $4,000 · 8.9× the
   // subscription" beside one kept alert read as inflated. Each alert where
@@ -3027,7 +3101,7 @@ function renderBilling(subscription, roi, tenant) {
          No alert closed with the food recorded as kept in the last 30 days.
        </div>`;
 
-  $("bill-body").innerHTML = lines
+  $("bill-body").innerHTML = planHead + lines
     + `<div class="u-bt u-mt-8 u-pt-8 u-d-flex u-justify-between u-items-baseline">
          <span class="u-fs-12-5 u-c-ink-2">Monthly</span>
          <span class="u-fs-20 u-fw-650 u-ls-n01em">
@@ -3063,6 +3137,7 @@ function rosterNote() {
 function renderRoster(roster) {
   state.roster = roster;
   rosterNote();
+  phoneCountries(roster);
 
   if (!roster.contacts.length) {
     $("roster-body").innerHTML =
@@ -3085,8 +3160,10 @@ function renderRoster(roster) {
       <span class="grow">
         <span class="u-fs-13 u-fw-500">${esc(c.full_name)}</span>
         <span class="u-d-block u-fs-11-5 u-c-muted">
-          ${esc(c.phone)} · ${esc(channels)}${c.active ? "" : " · off duty"}
-        </span>
+          ${esc(c.phone_display || c.phone)} · ${esc(channels)}${c.active ? "" : " · off duty"}
+        </span>${c.phone_has_country === false ? `
+        <span class="u-d-block u-fs-11-5 s-warning">No country code, so the
+          text may not reach it: press Change number and add it (+44, +1…).</span>` : ""}
       </span>
       <button class="btn btn-sm" data-contact-toggle="${esc(c.contact_id)}"
               data-active="${c.active ? "1" : "0"}">${c.active ? "Mute" : "Unmute"}</button>
@@ -3096,6 +3173,47 @@ function renderRoster(roster) {
     </div>`;
   }).join("");
 }
+
+/* The country beside a new number (3.49.0), from the roster's own list,
+   starting on the business's country; left alone once somebody picks. */
+function phoneCountries(roster) {
+  const pick = $("ct-country");
+  if (!pick || !roster || !Array.isArray(roster.phone_countries)) return;
+  if (!pick.dataset.filled) {
+    pick.innerHTML = roster.phone_countries.map((c) =>
+      `<option value="${esc(c.code)}">${esc(c.dial)} ${esc(c.name)}</option>`).join("");
+    pick.dataset.filled = "1";
+    pick.addEventListener("change", () => { pick.dataset.picked = "1"; checkPhone(); });
+  }
+  if (!pick.dataset.picked && roster.phone_country) pick.value = roster.phone_country;
+}
+
+function phoneCountryName() {
+  const pick = $("ct-country");
+  const opt = pick && pick.selectedOptions && pick.selectedOptions[0];
+  return opt ? opt.textContent.replace(/^\+\d+\s*/, "") : "the United States";
+}
+
+/* The number as it will be texted, said under the boxes as it is typed
+   ("We'll text +44 7700 900123"), or why it can't be. The server reads it
+   again when it is saved; this only shows it. */
+let phoneAsked = 0;
+let phoneTimer = null;
+function checkPhone() {
+  const hint = $("ct-phone-hint");
+  const number = $("ct-phone").value.trim();
+  if (!hint) return;
+  if (!number) { hint.textContent = ""; hint.classList.remove("s-warning"); return; }
+  const mine = ++phoneAsked;
+  fetch(`/api/signup/phone-check?phone=${encodeURIComponent(number)}&country=${encodeURIComponent($("ct-country").value)}`)
+    .then((r) => r.json()).then((out) => {
+      if (mine !== phoneAsked) return;
+      hint.textContent = out.ok ? out.words : out.error;
+      hint.classList.toggle("s-warning", !out.ok);
+    }).catch(() => {});
+}
+$("ct-phone").addEventListener("input", () => { clearTimeout(phoneTimer); phoneTimer = setTimeout(checkPhone, 350); });
+$("ct-phone").addEventListener("blur", checkPhone);
 
 /* A hand-over time in the console's clock words (3.41.0): "8:00 AM
    Central", not "08:00 America/Chicago". */
@@ -6589,12 +6707,15 @@ async function addMe() {
   const t = (state.data && state.data.tenant) || {};
   if (!t.contact_phone) { goTo("oncall"); return; }
   await act(async () => {
-    await api("/api/contacts", {
+    const out = await api("/api/contacts", {
       method: "POST",
       body: JSON.stringify({ full_name: t.contact_name || "Owner",
                              phone: t.contact_phone }),
     });
-  }, "Added you. Alerts will reach the mobile you signed up with.");
+    // 3.49.0: the number as it will be texted ("We'll text +44 7700
+    // 900123"), and the test text that proves it arrives.
+    toast(`Added you. ${out.words || "Alerts will reach the mobile you signed up with."}`, "ok");
+  });
 }
 
 function renderFirstDay(fd) {
@@ -7377,11 +7498,16 @@ document.addEventListener("click", (event) => {
   // A new mobile number for someone on the list (3.41.0), in the same
   // place in the call order: the roster's own PATCH.
   if (btn.dataset.contactPhone) {
-    const phone = prompt(`New mobile number for ${btn.dataset.name}, with its country code:`, btn.dataset.phone || "");
+    // 3.49.0: a number with no + is read in the country picked under Add
+    // who gets alerts, and the toast says it as it will be texted.
+    const phone = prompt(`New mobile number for ${btn.dataset.name} (with + and its country code, or a ${phoneCountryName()} number):`, btn.dataset.phone || "");
     if (phone === null || !phone.trim() || phone.trim() === btn.dataset.phone) return;
-    act(() => api(`/api/contacts/${encodeURIComponent(btn.dataset.contactPhone)}`, {
-      method: "PATCH", body: JSON.stringify({ phone: phone.trim() }),
-    }), "Number changed. Send a test alert to check it arrives.");
+    act(async () => {
+      const out = await api(`/api/contacts/${encodeURIComponent(btn.dataset.contactPhone)}`, {
+        method: "PATCH", body: JSON.stringify({ phone: phone.trim(), phone_country: $("ct-country").value }),
+      });
+      toast(`Number changed. ${out.words || "Send a test alert to check it arrives."}`, "ok");
+    });
   }
 
   // Taking somebody's sign-in away (3.41.0): owners only, never their own.
@@ -7445,6 +7571,11 @@ document.addEventListener("click", (event) => {
 
   // The limit and the alert wait are changed on the card itself, not in
   // a browser pop-up (openUnitEditor).
+  if (btn.dataset.rename) {
+    openUnitEditor(btn.dataset.rename, "name");
+    return;
+  }
+
   if (btn.dataset.tune) {
     openUnitEditor(btn.dataset.tune, "limit");
     return;
@@ -7474,6 +7605,17 @@ document.addEventListener("click", (event) => {
     const box = btn.closest(".wait-edit");
     if (!sensor || !box) return;
     const which = box.dataset.which;
+    if (which === "name") {
+      const typed = box.querySelector("input").value.replace(/\s+/g, " ").trim();
+      if (!typed) { box.querySelector(".wait-out").textContent = "Type the new name."; return; }
+      act(async () => {
+        const res = await api(`/api/licenses/me/sensors/${encodeURIComponent(sensor.sensor_id)}/name`,
+          { method: "POST", body: JSON.stringify({ location_name: typed }) });
+        toast(res.message, "ok");
+      });
+      closeUnitEditor();
+      return;
+    }
     const raw = btn.dataset.editDefault ? "" : box.querySelector("input").value.trim();
     const value = raw === "" ? null : Number(raw);
     const out = box.querySelector(".wait-out");
@@ -7697,15 +7839,20 @@ $("term-clear").addEventListener("click", () => {
 $("contact-form").addEventListener("submit", (event) => {
   event.preventDefault();
   act(async () => {
-    await api("/api/contacts", {
+    const out = await api("/api/contacts", {
       method: "POST",
       body: JSON.stringify({
         full_name: $("ct-name").value.trim(),
         phone: $("ct-phone").value.trim(),
+        phone_country: $("ct-country").value,
       }),
     });
-    event.target.reset();
-  }, "Added to the roster.");
+    $("ct-name").value = "";
+    $("ct-phone").value = "";
+    $("ct-phone-hint").textContent = "";
+    // 3.49.0: the number as it will be texted, and the test that proves it.
+    toast(`Added to the roster. ${out.words || ""}`.trim(), "ok");
+  });
 });
 
 $("site-form").addEventListener("submit", (event) => {
@@ -8409,6 +8556,26 @@ function discardNote(id) {
    text or a call. */
 /* First names and roles of the people who can sign in, for Pilot: never
    an email or a surname. */
+const firstOnly = (full) => String(full || "").trim().split(/\s+/)[0] || "";
+/* Who a real alert reaches now (the live preview under Who gets alerts),
+   and who is on that list, for Pilot (3.49.0): first names only, never a
+   number. Read from what the Team card loaded; null until then. */
+function whoAlertReaches() {
+  const e = state.escalation;
+  if (!e) return null;
+  return {
+    texted: (e.sms_recipients || []).map((r) => firstOnly(r.name)).filter(Boolean),
+    rung: (e.voice_ladder || []).map((r) => firstOnly(r.name)).filter(Boolean),
+    calls: Boolean((e.voice_ladder || []).length),
+  };
+}
+function alertListNames() {
+  const roster = state.roster;
+  if (!roster) return null;
+  return (roster.contacts || []).map((c) => ({
+    name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
+  })).filter((c) => c.name);
+}
 function teamFirstNames(team) {
   return ((team && team.users) || []).filter((u) => u && !u.disabled)
     .map((u) => ({ name: String(u.full_name || "").trim().split(/\s+/)[0] || "", role: String(u.role || "") }))
@@ -8438,6 +8605,12 @@ window.KryozynConsole = Object.freeze({
   // loaded. loadPeople() fetches it once when Pilot is asked first; a
   // viewer, who may not read it, gets null and the general answer.
   people: () => (state.token && state.team ? teamFirstNames(state.team) : null),
+  // 3.49.0, for Pilot's "who gets texted if nobody answers?" and "who is
+  // Theo?": who a real alert reaches now (the live preview under Who gets
+  // alerts: texted now, then rung in order) and who is on the list, by
+  // first name only, never a number. null until the Team card has loaded.
+  escalation: () => (state.token ? whoAlertReaches() : null),
+  alertList: () => (state.token ? alertListNames() : null),
   loadPeople: () => {
     if (!state.token) return Promise.resolve(null);
     if (state.team) return Promise.resolve(teamFirstNames(state.team));
