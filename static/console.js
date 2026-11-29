@@ -3213,8 +3213,10 @@ function renderRoster(roster) {
   }
 
   $("roster-body").innerHTML = roster.contacts.map((c, index) => {
-    const channels = [c.receives_sms ? "SMS" : null, c.receives_voice ? "call" : null]
-      .filter(Boolean).join(" + ") || "muted";
+    // 3.58.0: a plain landline gets the calls only: a text never arrives.
+    const channels = c.phone_landline
+      ? (c.receives_voice ? "Calls only (landline)" : "landline: texts won't arrive, and calls are off")
+      : [c.receives_sms ? "SMS" : null, c.receives_voice ? "call" : null].filter(Boolean).join(" + ") || "muted";
     // Wraps on a narrow phone (3.41.0): three buttons and a name are
     // wider than 320px.
     return `<div class="u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${c.active ? "" : " u-o-5"}">
@@ -3223,7 +3225,9 @@ function renderRoster(roster) {
         <span class="u-fs-13 u-fw-500">${esc(c.full_name)}</span>
         <span class="u-d-block u-fs-11-5 u-c-muted">
           ${esc(c.phone_display || c.phone)} · ${esc(channels)}${c.active ? "" : " · off duty"}
-        </span>${c.phone_has_country === false ? `
+        </span>${c.phone_landline ? `
+        <span class="u-d-block u-fs-11-5 s-warning">This looks like a landline: texts won't
+          arrive. Calls will still ring it. Press Change number to add a mobile.</span>` : ""}${c.phone_has_country === false ? `
         <span class="u-d-block u-fs-11-5 s-warning">No country code, so the
           text may not reach it: press Change number and add it (+44, +1…).</span>` : ""}
       </span>
@@ -3270,8 +3274,9 @@ function checkPhone() {
   fetch(`/api/signup/phone-check?phone=${encodeURIComponent(number)}&country=${encodeURIComponent($("ct-country").value)}`)
     .then((r) => r.json()).then((out) => {
       if (mine !== phoneAsked) return;
+      // 3.58.0: a landline is saved (calls ring it), with the warning that texts won't arrive.
       hint.textContent = out.ok ? out.words : out.error;
-      hint.classList.toggle("s-warning", !out.ok);
+      hint.classList.toggle("s-warning", !out.ok || Boolean(out.landline));
     }).catch(() => {});
 }
 $("ct-phone").addEventListener("input", () => { clearTimeout(phoneTimer); phoneTimer = setTimeout(checkPhone, 350); });

@@ -241,8 +241,9 @@ function phonePicker(phones) {
     fetch(`/api/signup/phone-check?phone=${encodeURIComponent(number)}&country=${encodeURIComponent(pick.value)}`)
       .then((r) => r.json()).then((out) => {
         if (mine !== asked) return;
-        hint.textContent = out.ok ? `${out.words} After this, Send a test alert in the console checks it arrives.` : out.error;
-        hint.className = `hint ${out.ok ? "is-good" : "is-bad"}`;
+        // 3.58.0: a landline is accepted (calls ring it), but never "We'll text": texts won't arrive.
+        hint.textContent = out.ok ? (out.landline ? `${out.words} A mobile number gets the texts too.` : `${out.words} After this, Send a test alert in the console checks it arrives.`) : out.error;
+        hint.className = `hint ${out.ok && !out.landline ? "is-good" : "is-bad"}`;
       }).catch(() => {});
   };
   const later = () => { clearTimeout(timer); timer = setTimeout(check, 350); };

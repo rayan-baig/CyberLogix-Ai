@@ -451,7 +451,11 @@ def test_a_number_is_kept_compact_and_shown_in_its_countrys_own_groups(raw, coun
     number = phones.normalize(raw, country)
     assert number == compact            # kept and sent as E.164
     assert phones.display(number) == shown
-    assert phones.check(raw, country)["words"] == f"We'll text {shown}."
+    # 3.58.0: a plain landline (Berlin 030, Cologne 0221, Dublin 01, Sydney 02) is
+    # never "We'll text": it is said to be a landline, which texts won't reach.
+    landline = compact in {"+49301234567", "+492211234567", "+35312345678", "+61212345678"}
+    assert phones.is_landline(number) is landline
+    assert phones.check(raw, country)["words"] == (f"{shown}: {phones.LANDLINE_WORDS}" if landline else f"We'll text {shown}.")
 
 
 def test_pilot_spaces_a_number_as_the_server_does():

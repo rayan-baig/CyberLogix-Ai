@@ -6,6 +6,83 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.58.0 — 2026-11-29
+
+A landline is no longer taken as the number texts go to, and every
+follow-up about money is held to five more invariants. No price, brand,
+sector or currency has changed, and the agreement's text is unchanged.
+
+- **Landlines (a real product bug).** "020 7946 0018" at sign-up said
+  "We'll text +44 20 7946 0018", and the German trial's Team tab showed
+  "+49 30 12345678" as "SMS + call": a text to a landline fails
+  (notifications.py), so that owner would never have had a text alert.
+  phones.line_kind reads the first digits after the country code for the
+  countries in the phone table where they tell (UK mobiles 07, landlines
+  01, 02, 03; Germany 015, 016, 017; France 06, 07; Ireland 083-089;
+  Australia 04; India 6-9; and New Zealand, Spain, Italy, the
+  Netherlands, Portugal, Switzerland, Austria, Sweden, Norway, Greece,
+  Czechia, South Africa, the UAE, Israel, Singapore, Hong Kong and
+  Brazil); the United States and Canada can't be told apart and are
+  allowed with no warning. Sign-up and Who gets alerts now say "This
+  looks like a landline: texts won't arrive. Calls will still ring it."
+  instead of "We'll text", saving is never blocked, and the Team tab
+  marks the number "Calls only (landline)".
+- **Five invariants on every follow-up (verify35).** A reviewer found
+  bills round 34's check let through: "what if one branch has 12 fridges
+  instead" after five pharmacies priced one restaurant ($179, not
+  $925.50, and $994.91 with 7.5% tax); "restaurant or pharmacy rate,
+  which is cheaper for one site with 8 fridges" gave Starter (now $149
+  against $199); "1 restaurant with 14 fridges or 2 with 7 each" priced
+  one side (now $209 against $298); German number words were ignored
+  ("zwei Restaurants mit je 5 Kühlschränken" is $298); and "vets, 3
+  practices with 2 vaccine fridges each" after a pharmacy estimate was a
+  miss with a stray $59 (now $597, a vet's practice at the pharmacy
+  rate). Now (1) a follow-up never has fewer locations unless it says so
+  (close, remove, take off, drop, down to, only N, without, or the count
+  said); (2) the trade carries over unless another is named; (3) "one
+  branch / one of them / one site has N" changes exactly one location;
+  (4) an either/or price question prices both options or hands off; (5)
+  no estimate line is added to a miss. A follow-up that breaks one is read
+  again from the estimate before it, or handed off with what Pilot
+  understood and the calculator filled in.
+- **Held to pricing.quote_monthly.** tests/test_round35_invariants.py adds
+  the reviewer's chains to the grid and a mutation fuzz: 53 seed estates
+  and 42 follow-up templates ("one of them has N", "one branch has N
+  instead", "actually the first one has N not M", "take N sites off
+  that", "annualy", "inc vat" and more), 1,500 chains, every figure equal
+  to pricing.quote_monthly or an honest hand-off with no figure. An
+  unseen batch of 123 follow-ups was scored once against 3.57.0, before
+  anything was put right: 62 right, 34 hand-offs, 27 wrong figures. Now
+  119 right, 4 honest hand-offs, none wrong.
+- **Currency honesty.** "How much in £ after the trial for 1 cafe with 3
+  fridges" answered "$59" with no word on the currency; a question in
+  pounds, euros, Australian or Canadian dollars now says "Prices are in
+  US dollars: $59 a month" and converts nothing. "inc vat" with no rate
+  says the estimate's figure is before tax and asks for the rate.
+- **The public demo's last dead link.** "Print the log for these days"
+  in "What Kryozyn did for you" was set by the page's script from the
+  demo's data to /console?view=full#inspector-log?..., which the link
+  checker never saw. relink_pages now maps links inside the demo's data
+  too (it goes to the demo console's Log for an inspector), and
+  tests/test_public_demo_links.py loads every page in a real browser,
+  opens every collapsible section and holds every a[href] in the live
+  page to a file and anchor the demo has.
+- **Smaller misses.** "How much stock did we save this month" and "how
+  much food have we protected" get the food-kept estimate; "fridge limit
+  in the UK, is it 8 or 5 degrees" gets the same answer for a visitor as
+  for an owner; "how do I make the pretend sensor alarm" points to Make
+  it fail; "is the Old Mill bar fridge out of range", "compare the Old
+  Mill walk-in freezer with the Harbourside one" and "when does our
+  contract end" are answered from the account; "annualy", "per anum" and
+  other common misspellings are read as meant; "is it csv or xlsx" says
+  CSV; "actually the first bakery has 9 fridges not 6" changes that one;
+  a fish market stall gets the fishmonger's answer, not the florists' (a
+  stall or a market names no trade by itself); "wann endet meine
+  Testphase" gets the trial's end; a brewery taproom's keg coolers, a
+  bulk milk tank at 4°C and an ice rink's compressor room are answered
+  from the real sectors and the range a unit can be given.
+
+
 ## 3.57.0 — 2026-11-29
 
 Every money answer is checked before it is shown. An independent
