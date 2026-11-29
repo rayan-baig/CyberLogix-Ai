@@ -151,5 +151,5 @@ def test_the_bridges_hand_pilot_the_numbers_the_team_tab_shows():
 
 
 def test_the_version_is_3_52_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.52.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.52.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

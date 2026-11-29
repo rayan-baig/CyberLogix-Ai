@@ -296,6 +296,9 @@ a { color: var(--accent); }
 }
 /* The company chip doubles as the business switcher. */
 .chip-btn { cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+/* 3.53.0: the free trial's days left, on a trial only; kept on a phone. */
+.chip-trial { color: var(--ink); border-color: var(--accent); white-space: nowrap; }
+.chip-trial[hidden] { display: none; }
 .chip-btn:hover { border-color: var(--border-lit); background: var(--accent-dim); }
 #chip-company .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chip-company .chip-caret { flex: none; }

@@ -6,6 +6,116 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.53.0 — 2026-11-29
+
+Pilot is robust to wording: general steps in front of every answer
+instead of one more patch per reviewer. Abbreviations and slang are made
+plain first, every unit is counted before a plan or a price, an
+either/or question is answered by naming which, a misspelt unit or place
+is found on every answer, a short follow-up is read with what came
+before, near wordings share one answer, a number abroad gets one answer
+everywhere, and the sums the reviewer asked for are worked out. A free
+trial shows its days left in the console and on /today, the help page
+no longer calls the trial "text alerts only", and the sign-up form puts
+the country above the number on a phone. No price, brand, sector or
+currency has changed, and the agreement's text is unchanged.
+
+- **Abbreviations and slang made plain (normalise).** Before anything is
+  matched: nr, no., num → number; hrs, mins, secs; pls, plz; u, ur, r u;
+  msg, txt, temp; info; acct; wk, yr, tmrw; rn, b4, w/, w, n, &, +;
+  wat, whats, im, dont; "how much 4 a cafe"; "a whole year"; "walk in",
+  "reach ins"; "ack"; "free trail"; common misspellings of temperature.
+  A greeting in another language ("hola", "bonjour", "hallo", "guten
+  tag") is "hello": a short greeting in English with the help menu.
+  "ades nr pls" and "quiet hrs?" got the honest note; they get Ade's
+  number and the quiet hours on the list. A table test holds the
+  normaliser to 34 rows.
+- **Every unit counted (unitTotal).** Fridges, freezers, coolers,
+  chillers, walk-ins, cellars, reach-ins, display cases, ice-cream
+  freezers and the rest, in digits or number words, "a" and "an" as one,
+  a bare "and freezer" as one, words that describe a unit passed over,
+  two unit words together ("walk-in freezer", "wine fridge") one unit.
+  "Café with 3 fridges and a freezer, starter or growth?" said Starter;
+  it is 4 units, Growth at $149. Used by the plain price, the what-if
+  bill and the cellar's plan alike; a grid test asks 768 wordings.
+- **Either/or named.** "Does it phone me or just text" got "No."; "is
+  the price in dollars or pounds" got "Yes". An "X or Y?" question is
+  never a yes-or-no question (yesNoAsked), so no answer leads with Yes or
+  No, and the calls answer names which: "A text first, then a phone call
+  on plans with calls", "Both on the free trial, while its 5 calls
+  last", "Texts only on your Starter plan", or who it reaches. A test
+  asks 14 either/or questions on all eight pages.
+- **Misspelt and loose names everywhere.** A unit or a place named with
+  nothing else asked ("frezer harbersid", "blast chiller commisary?")
+  is what it reads now; "walk-in freezer 2" is the one with 2 in its
+  name, and a number nobody has ("freezer 3") is said so with the units
+  there are. One unit asked about whose name carries its place leads
+  with its reading, and one alert needing you is said in its first line.
+- **Follow-ups.** The last what-if (its locations and units, the trade,
+  monthly or yearly), the last unit, place and person, and the question
+  are kept. A short follow-up starting with "and", "plus", "what about"
+  or "how about", or a pronoun after an answer about a person or a unit,
+  is read with them: "and 5 more at Old Mill" adds to the last what-if,
+  "what about yearly" and "and for 8 sites" change it, "what did she do"
+  and "whats her number" are Priya's after an answer about Priya, "and
+  ade's?" swaps the person, "and at harbourside?" the place, "what's
+  its limit" the unit. Anything else is a new question.
+- **Synonyms.** "How big is my team", "team size", "size of the alert
+  list" are the team's count; "who gets my alerts", "who's on the alert
+  list" list everyone on Who gets alerts, then who is texted now; "what
+  happened", "what did Priya do", "how did Priya handle it" and "when
+  was the last alert and what happened" are the past alert's story,
+  with what that person did first; "can someone call me back" says
+  plainly there is no call-back service and gives the contact form.
+- **A number abroad, one answer.** By country name, what its people are
+  called or its dial code, for every country phones.COUNTRIES knows:
+  "Yes: pick Spain (+34) beside the number", the same on the home page,
+  the console and a trial, with how many digits a mobile there has. A
+  how-to ("how do I add a UK mobile") keeps the number answer and its
+  example.
+- **The sums.** The chain discount's total ("7 sites": $938.70 a month),
+  a year for one restaurant ($1,490, or Starter's $590 with up to 3
+  units), the owner's own saving by paying yearly ($894 on $447 a
+  month), two trades together at each one's rate with the chain discount
+  over both ("a café and a pharmacy": $348), a pharmacy's year ($1,990),
+  and tax: the pricing page says "before any tax", and Pilot says so.
+- **Answers from the code.** A freezer's own defrost (patterns.py, the
+  help page's "My freezer warmed up during defrost"): no text once its
+  rhythm is learned, unless it runs long, past 45 minutes
+  (DEFROST_MAX_MINUTES, now on Pilot's script tag) or warmer than usual.
+  How many sensors can still be added, from the account's own count.
+  What an alert costs: nothing per alert, texts and calls are in the
+  price, with the daily ceilings. A simulated unit is not a real
+  reading, as its card says. After **I'm on it**: sort it, **It's
+  fixed**, then the food. A sensor offline: the help page's steps, in
+  order. Sensors offline and batteries low, both. The total of fridges
+  and freezers first, then by kind and location. The trial's end
+  reminders come by email (conversion.py). How long an alert has been
+  out, first, when that is asked; a figure asked in °C is said in °C.
+- **A free trial's days left.** "Free trial: 9 days left (ends Dec 7)"
+  in the console's header and at the top of /today, on the business's
+  own clock (CLXWords.trialBadge), only on a trial, and kept on a phone.
+- **The help page and the trial's calls.** "Trial: up to 5 sensors,
+  text alerts only" sat beside "the free trial includes 5 phone calls".
+  The plans answer now says "with 5 phone calls to try", the escalation
+  answer no longer counts the trial among the plans that send texts
+  only, and the same lines are put right in the public demo's help page
+  and Pilot's knowledge pack.
+- **Sign-up on a phone.** At 420px and under the country picker sits
+  above the number, each the full width: at 320px it read "+1 Un" and
+  cut the number short. Checked in a browser at 320, 375 and desktop.
+- **Scores.** A table of 308 new phrasings across eight places (the home
+  page, /pricing, /help, the demo owner's console and /today, and US, UK
+  and German trials), 253 of them hard, was written first and scored as
+  it stood: 674 of 1,665 answers right (40%), the hard ones about 410 of
+  1,371 (30%). After the work, all 1,665. An unseen batch of 158 more
+  (109 hard), written after the fixes and scored once before anything
+  else changed: 604 of 778 right (78%), the hard ones 415 of 544 (76%),
+  with 105 confident wrong and 69 honest notes; then put right, all 778.
+  Older tables' rows that pinned an answer this round improves (a
+  dedicated answer where the honest note was, the chain total in its
+  lead, "Neither" for an either/or) say so where they changed.
+
 ## 3.52.0 — 2026-11-29
 
 Pilot works out a changed bill the way the invoice does, answers the

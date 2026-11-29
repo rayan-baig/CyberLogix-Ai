@@ -268,13 +268,30 @@
     return `${value.toLocaleString("en-US")} ${value === 1 ? one : (many || `${one}s`)}`;
   }
 
+  /* "Free trial: 9 days left (ends Dec 7)" (3.53.0), from the account the
+     server sends (days_to_expiry, expires_at), the day on the page's own
+     clock: the trial console had no count of days left. "" off a trial. */
+  function trialBadge(account) {
+    const a = account || {};
+    if (!a.on_trial) return "";
+    const left = Number(a.days_to_expiry);
+    const d = at(a.expires_at);
+    let day = "";
+    if (d) {
+      try { day = d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(pageZone ? { timeZone: pageZone } : {}) }); } catch (_) { day = ""; }
+    }
+    if (!Number.isFinite(left) || left < 0) return day ? `Free trial: ends ${day}` : "Free trial";
+    if (left === 0) return `Free trial: ends today${day ? ` (${day})` : ""}`;
+    return `Free trial: ${count(left, "day")} left${day ? ` (ends ${day})` : ""}`;
+  }
+
   let clockNow = () => Date.now();
   function now() { return clockNow(); }
   /* For the tests: read the time from here instead of the computer. */
   function setNow(fn) { clockNow = typeof fn === "function" ? fn : () => Date.now(); }
 
   const api = { minutes, between, outFor, clock, dateTime, date, person, condition, pollDelay, setNow, roundHalfEven, nobodyYet,
-    foodBack, changeable, count, setZone, zone };
+    foodBack, changeable, count, trialBadge, setZone, zone };
   if (typeof module === "object" && module.exports) module.exports = api;
   root.CLXWords = Object.freeze(api);
 })(typeof window !== "undefined" ? window : globalThis);

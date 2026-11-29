@@ -19,6 +19,11 @@
 
 .top { display: flex; align-items: center; gap: 12px; padding: 18px 0 26px; }
 .top .brand-name { font-size: 19px; }
+/* 3.53.0: the free trial's days left; on a phone, its own row under the logo. */
+@media (max-width: 520px) {
+  .top { flex-wrap: wrap; row-gap: 10px; }
+  .top .chip-trial { order: 5; flex: 1 1 100%; justify-content: center; }
+}
 
 /* The headline. It is the page: everything under it is detail for the
    person who wants it, and most people will not scroll. */

@@ -2005,7 +2005,8 @@ test("3.41.0: any sector with a page is recognised, with its page and its price"
 test("3.41.0: after the trial, a second location, the alert wait, taking someone off and a new number, true to the console", async () => {
   const trial = chatAt("/console", { overview: demoOverview({ trial: true }) });
   const after = trial.send("What happens after the trial?").text || "(missed)";
-  assert.match(after, /^Your trial ends on \*\*Dec 12, 2026\*\*\. When it ends, nothing is billed and nothing moves you to a paid plan by itself\./);
+  // 3.53.0: the 14 more days in the first sentence.
+  assert.match(after, /^Your trial ends on \*\*Dec 12, 2026\*\*: then nothing is billed, and your fridges are still watched, alerts and all, for 14 more days while you decide\. After that, alerts stop until you choose a plan\./);
   assert.match(after, /still watched, alerts and all, for 14 more days while you decide\. After that, alerts stop until you choose a plan\. Nothing is deleted/);
   await trial.tick();
   assert.match(trial.send("Can I add a second location?").text, /^Yes\. On the console's \*\*Setup\*\* tab, open \*\*Your locations\*\*, type the new one's name and press \*\*Add site\*\*\. The free trial takes as many locations as you like/);
@@ -2833,7 +2834,7 @@ const ROUND21 = [
   // A visitor's and a new business's basics.
   ["can I have a look without signing up", "demo|try"], ["can I see it before I sign up", "try|demo"],
   ["is there a demo", "demo"], ["can I try it for free", "trial|try"],
-  ["how many fridges can I put on the trial", "trial"], ["how many sensors on the free trial", "trial"],
+  ["how many fridges can I put on the trial", "trial"], ["how many sensors on the free trial", "trial|trialunits"],
   ["what happens once the 14 days are up", "trialafter"], ["do I need a card for the trial", "trial"],
   ["can i get my money back", "cancel"], ["refund?", "cancel"],
   ["do you give refunds if it doesn't work", "cancel"], ["do I need special thermometers", "sensors"],
@@ -2965,7 +2966,8 @@ test("3.44.0: the reviewer's confident wrong answers are put right, on the real 
   assert.match(warmest.text, /^\*\*Harbourside \/ Walk-in freezer\*\*'s warmest (?:in the last 7 days|since its first reading on [^*]+) was \*\*/);
   assert.doesNotMatch(warmest.text, /Old Mill \/|Commissary \//);
   const now = await ask(demo(), "Harbourside walk-in cooler right now");
-  assert.match(now.text, /^At \*\*Juniper Harbourside\*\*:\n\n\*\*Harbourside \/ Walk-in cooler\*\* 3\d\.\d°F, fine\./);
+  // 3.53.0: the unit's own name says where it is, so no "At ..." above it.
+  assert.match(now.text, /^\*\*Harbourside \/ Walk-in cooler\*\* 3\d\.\d°F, fine\./);
   assert.doesNotMatch(now.text, /Old Mill|Commissary/);
   const night = await ask(demo(), "Harbourside walk-in cooler last night");
   assert.match(night.text, /^No alert on \*\*Harbourside \/ Walk-in cooler\*\* at Juniper Harbourside last night\./);
@@ -3353,7 +3355,8 @@ test("3.45.0: the reviewer's confident wrong answers and misses are put right, o
     const none = await ask(demo(calm), "which fridge is the problem");
     assert.equal(none.text, "Nothing needs you right now: all 15 fridges are within their limits, and the other 5 too.");
     const one = await ask(demo(), "which fridge is the problem");
-    assert.match(one.text, /^This one needs you:\n- \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
+    // 3.53.0: one that needs you in the line that says so.
+    assert.match(one.text, /^This one needs you: \*\*Commissary \/ Prep fridge, bakery\*\* \(46\.5°F\)/);
     assert.match(one.text, /The other 19 are within their limits\./);
     assert.doesNotMatch(one.text, /, fine/);
   } finally {
@@ -4605,7 +4608,7 @@ const ROUND26 = [
   ["r u gonna take a slice of the money i save", COMM], ["is your fee based on how much food you save", COMM, "No"],
   ["do I pay you more if you save more food", COMM, "No"], ["is the price a share of the savings", COMM, "No"],
   ["how do you make money, a cut of savings?", COMM], ["do you charge commission", COMM, "No"],
-  ["any fee on savings", COMM], ["do you get paid per alert or a percentage of stock saved", COMM, "No"],
+  ["any fee on savings", COMM], ["do you get paid per alert or a percentage of stock saved", COMM, "-"],
   ["whats your cut", COMM], ["is it a flat fee or a percentage", COMM],
   // Where the data is kept: what the privacy statement says, never how long.
   ["is my data kept in europe", WHERE, "-"], ["where is my data stored", WHERE, "-"],
@@ -5319,7 +5322,8 @@ test("3.50.0: the reviewer's confident wrong answers, partial answers and misses
     assert.equal(cellar.topic, "nonfridge");
     assert.match(cellar.text, /\*\*Change limit\*\* on its card/);
     const bakery = await ask(v(), "which plan would you pick for a small bakery with 4 fridges");
-    assert.match(bakery.text, /^\*\*With 4 fridges or freezers: Growth, \$149 a month\.\*\* Starter stops at 3 units/);
+    // 3.53.0: every unit counted, then the price (QUOTE) for a plan asked.
+    assert.match(bakery.text, /^\*\*4 fridges: Growth, \$149 a month\*\* \(Starter covers up to 3\)/);
     const two = await ask(v(), "can two people get the call at the same time");
     assert.match(two.text, /the text goes to everyone on call at once; the calls go one at a time, in order/);
     const missed = await ask(owner(), "if i miss the text who else gets it");
@@ -5826,7 +5830,7 @@ test("3.51.0: the reviewer's misses and wrong answers are put right, true to the
     assert.match((await ask(t(), "we're a pub with a beer cellar and 2 fridges, which plan")).text, /^\*\*Starter: up to 3 units, so 2 fridges plus the cellar fits\.\*\*/);
     assert.match((await ask(v(), "a wine cellar and 3 fridges, what plan")).text, /^\*\*Growth: Starter stops at 3 units, and 3 fridges plus the cellar is 4\.\*\*/);
     assert.match((await ask(v(), "do restaurants with 3 locations get a discount")).text, /^\*\*No, the chain discount starts at 5 locations\.\*\* 3 locations on Growth are \$447 a month/);
-    assert.match((await ask(v(), "do you give a discount for 6 restaurants")).text, /^\*\*Yes: 6 locations get the chain discount, 10% off each location's price\.\*\*/);
+    assert.match((await ask(v(), "do you give a discount for 6 restaurants")).text, /^\*\*Yes: 6 locations get the chain discount, 10% off each location's price: \$804\.60 a month\.\*\*/);
     const spain = await ask(t(), "can it text my head chef in Spain too, his number is +34 612 345 678");
     assert.equal(spain.topic, "number");
     assert.match(spain.text, /^\*\*Yes: pick Spain \(\+34\) beside the number on the Team tab, or keep the \+34 as typed: it is saved as \+34 612 345 678\*\*/);

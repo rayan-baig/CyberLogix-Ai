@@ -750,6 +750,10 @@ function render(data) {
   // One clock everywhere (3.45.0): the business's, labelled, as on the
   // console, the pack and the proof report; the reader's where it has none.
   CLXWords.setZone(data.time_zone || null);
+  // 3.53.0: "Free trial: 9 days left (ends Dec 7)", only on a trial.
+  const trialWords = CLXWords.trialBadge(data.account);
+  const badge = document.getElementById("trial-badge");
+  if (badge) { badge.textContent = trialWords; badge.hidden = !trialWords; }
   const units = data.sensors || [];
   const jobs = [];
   const live = liveAlerts(data);
