@@ -363,13 +363,14 @@
              watched 24/7. A one-page report for a location and a month, with
              a link anyone can use to check it is genuine. Nobody sees it
              until you share the link, and you can switch the link off.</p>
-          <form id="proof-report-form" class="row u-mt-12" hidden>
+          <form id="proof-report-form" class="row u-mt-12" novalidate hidden>
             <label class="sr" for="proof-report-site">Location</label>
             <select id="proof-report-site" class="u-maxw-170"></select>
             <label class="sr" for="proof-report-month">Month</label>
             <input id="proof-report-month" type="month" required class="u-maxw-170">
             <button class="btn btn-sm btn-primary" type="submit" id="proof-report-make">Make the report</button>
           </form>
+          <p class="field-error" id="proof-report-msg" role="alert" hidden></p>
           <div id="proof-report-body"></div>
         </section>
         <section class="card" id="find-claim-packets" data-group="proof" data-find="insurance packs claim packets insurance adjuster evidence spoiled food loss paperwork insurer" data-label="Insurance packs">

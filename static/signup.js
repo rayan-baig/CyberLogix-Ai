@@ -251,6 +251,17 @@ function phonePicker(phones) {
   pick.addEventListener("change", check);
 }
 
+// The server's own check of a field, in plain words (3.51.0): "value is
+// not a valid email address: The part after the @-sign is a special-use
+// or reserved name that cannot be used with email." was shown as it came.
+function plainProblem(detail) {
+  if (!Array.isArray(detail) || !detail[0]) return "";
+  const first = detail[0];
+  const field = Array.isArray(first.loc) ? first.loc[first.loc.length - 1] : "";
+  if (field === "email") return "Please use a real email address you can get mail at.";
+  return first.msg || "";
+}
+
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
   errorEl.hidden = true;
@@ -279,8 +290,7 @@ $("form").addEventListener("submit", async (event) => {
       throw new Error(
         typeof detail === "string"
           ? detail
-          : (Array.isArray(detail) && detail[0] && detail[0].msg)
-            || `Sign-up failed (HTTP ${resp.status}).`
+          : plainProblem(detail) || `Sign-up failed (HTTP ${resp.status}).`
       );
     }
     showDone(body);

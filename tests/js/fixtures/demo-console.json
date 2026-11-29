@@ -1,5 +1,5 @@
 {
- "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now. Added in 3.49.0: each unit's overnight warmest and coldest, and who an alert reaches now (escalation, alert_list), first names only. Added in 3.50.0: each unit's warmest and coldest of the last 7 days (week).",
+ "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now. Added in 3.49.0: each unit's overnight warmest and coldest, and who an alert reaches now (escalation, alert_list), first names only. Added in 3.50.0: each unit's warmest and coldest of the last 7 days (week). Added in 3.51.0: the business's clock (time_zone), when watching began (watched_since) and each person's quiet hours on Who gets alerts (quiet).",
  "generated_at": "2026-11-28T17:49:16Z",
  "overview": {
   "generated_at": "2026-11-28T17:49:16Z",
@@ -1913,6 +1913,8 @@
    }
   ],
   "site_wide_alerts": [],
+  "time_zone": "America/Chicago",
+  "watched_since": "2026-11-21T17:54:13Z",
   "grace_window_minutes": 10,
   "first_day": {
    "steps": [
@@ -2076,19 +2078,22 @@
    "name": "Morgan",
    "active": true,
    "texts": true,
-   "calls": true
+   "calls": true,
+   "quiet": null
   },
   {
    "name": "Priya",
    "active": true,
    "texts": true,
-   "calls": true
+   "calls": true,
+   "quiet": null
   },
   {
    "name": "Ade",
    "active": true,
    "texts": true,
-   "calls": true
+   "calls": true,
+   "quiet": null
   }
  ]
 }

@@ -984,5 +984,7 @@ window.KryozynToday = Object.freeze({ overview: () => lastData,
     if (!roster) return null;
     return (roster.contacts || []).map((c) => ({
       name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
+      // 3.51.0: their quiet hours, as the console's On call now card says them.
+      quiet: c.quiet_hours ? `${c.quiet_hours.start} to ${c.quiet_hours.end} ${String(c.quiet_hours.timezone || "").replace(/_/g, " ")}`.trim() : null,
     })).filter((c) => c.name);
   } });

@@ -919,7 +919,25 @@ def pilot_facts() -> Dict[str, str]:
         # (mail.payment_instructions).
         "phone-countries": _phone_countries(),
         **_pay_ways(),
+        # 3.51.0, for Pilot's "can I get a longer trial?": how long a
+        # referral code makes the trial (pricing.REFERRAL_TRIAL_DAYS); and
+        # for "how many locations can Growth have?", how many sensors
+        # Growth takes in all (domain.PLAN_TIERS).
+        "referral-days": _referral_days(),
+        "growth-units": _growth_units(),
     }
+
+
+def _referral_days() -> str:
+    from pricing import REFERRAL_TRIAL_DAYS
+
+    return str(REFERRAL_TRIAL_DAYS)
+
+
+def _growth_units() -> str:
+    from domain import PLAN_TIERS
+
+    return str(PLAN_TIERS["growth"]["max_sensors"])
 
 
 def _phone_countries() -> str:

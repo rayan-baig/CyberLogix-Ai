@@ -235,6 +235,19 @@ def _at(day: date, zone=None) -> datetime:
 # ---- what a report says ------------------------------------------------------
 
 
+def watching_began(tenant: Tenant, site_id: Optional[str] = None) -> Optional[datetime]:
+    """When this business's watching began (3.51.0): the earliest of its
+    sensors' own starts, each the later of the sensor's first day and when
+    gaps began to be written down. The same rule as a report's "Watched
+    since" (build, below, also clamps it to the month), so the console,
+    Pilot and the report all name one day. None with no sensors."""
+    since = STORE.gap_log_since()
+    starts = [max(since, s.registered_at or since)
+              for s in STORE.sensors_for(tenant.tenant_id)
+              if site_id is None or s.site_id == site_id]
+    return min(starts) if starts else None
+
+
 def _overlap(a: datetime, b: datetime, lo: datetime, hi: datetime) -> float:
     """Seconds of [a, b) inside [lo, hi)."""
     start, end = max(a, lo), min(b, hi)
@@ -561,9 +574,11 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
         "coverage": {
             "gaps_recorded_since": iso(since),
             "covers_the_whole_period": covered,
+            # On the business's clock (3.51.0), as "Watched since" is:
+            # the header said Nov 21 and this line Nov 22, in UTC.
             "note": ("" if covered else
                      f"Gaps in data have been written down since "
-                     f"{since.strftime('%b')} {since.day}, {since.year}. Time before that is not "
+                     f"{_day_on_clock(iso(since), zone_name)}. Time before that is not "
                      "counted in the figures above."),
         },
         "how_measured": (
