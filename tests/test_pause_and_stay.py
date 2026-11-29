@@ -220,7 +220,7 @@ def test_a_reminder_three_days_before_and_a_note_when_it_ends(api, grill, mailbo
     assert retention.run_pauses(resume - timedelta(days=4)) == {"reminded": 0, "resumed": 0}
     assert retention.run_pauses(resume - timedelta(days=2, hours=23)) == {
         "reminded": 1, "resumed": 0}
-    [mail] = mailbox.to("ops@example.com")
+    [mail] = mailbox.to("ops@co.example")
     text = mail.get_body(preferencelist=("plain",)).get_content()
     assert "comes back on" in mail["Subject"]
     assert "text and call your team" in text and "next bill" in text
@@ -292,7 +292,7 @@ def test_a_voided_discounted_month_gets_the_same_discount_and_never_a_third(
 
 
 def test_the_offer_needs_a_contract(api, operator_factory):
-    headers, _, _ = operator_factory(email="nocontract@example.com")
+    headers, _, _ = operator_factory(email="nocontract@co.example")
     body = api.get("/api/leaving", headers=headers).json()
     assert body["offer"]["available"] is False and body["cancel"]["possible"] is False
     assert api.post("/api/leaving/stay", headers=headers).status_code == 409

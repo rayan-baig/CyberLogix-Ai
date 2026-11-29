@@ -159,8 +159,8 @@ def test_provisioning_returns_the_agreed_shape(api, operator_factory):
 
 def test_account_ids_never_collide(api, operator_factory):
     """Two clients sharing four letters in one month must not overwrite."""
-    alice, _, _ = operator_factory(company_name="A", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="B", email="b@example.com")
+    alice, _, _ = operator_factory(company_name="A", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="B", email="b@co.example")
 
     first = provision(api, alice, name="Marriott Hotels").json()["account_id"]
     second = provision(api, bob, name="Marriott Resorts").json()["account_id"]
@@ -280,8 +280,8 @@ def test_quote_compares_both_models(api, operator_factory):
 
 
 def test_contracts_are_scoped_to_the_tenant(api, operator_factory):
-    alice, _, _ = operator_factory(company_name="Alice", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="Bob", email="b@example.com")
+    alice, _, _ = operator_factory(company_name="Alice", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="Bob", email="b@co.example")
     account = provision(api, alice).json()["account_id"]
 
     # Bob cannot read or alter Alice's financials by guessing the id.
@@ -297,7 +297,7 @@ def test_provisioning_requires_authentication(api):
     resp = api.post(
         "/api/v1/enterprise-billing/provision-cluster",
         json={"corporate_client_name": "X", "industry_vertical": "restaurant",
-              "total_branch_locations": 5, "billing_contact_email": "a@example.com"},
+              "total_branch_locations": 5, "billing_contact_email": "a@co.example"},
     )
     assert resp.status_code == 401
 
@@ -305,10 +305,10 @@ def test_provisioning_requires_authentication(api):
 def test_only_owners_provision_or_cancel(api, operator_factory):
     owner, _, _ = operator_factory()
     api.post("/api/accounts/users", headers=owner,
-             json={"email": "op@example.com", "full_name": "Op", "role": "operator",
+             json={"email": "op@co.example", "full_name": "Op", "role": "operator",
                    "password": "a-long-operator-pass"})
     login = api.post("/api/accounts/login",
-                     json={"email": "op@example.com",
+                     json={"email": "op@co.example",
                            "password": "a-long-operator-pass"}).json()
     operator = {"Authorization": f"Bearer {login['token']}"}
 
@@ -325,9 +325,9 @@ def test_contract_survives_a_restart(tmp_path):
 
     path = str(tmp_path / "contract.db")
     first = HubStore(db=Database(path))
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "enterprise")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "enterprise")
     contract = first.provision_contract(
-        tenant.tenant_id, "Harbor Grill", "restaurant", 12, "cfo@example.com"
+        tenant.tenant_id, "Harbor Grill", "restaurant", 12, "cfo@co.example"
     )
 
     second = HubStore(db=Database(path))
@@ -345,7 +345,7 @@ def test_an_owner_alone_cannot_set_their_own_cluster_price(api, operator_factory
     resp = api.post(
         "/api/v1/enterprise-billing/provision-cluster", headers=headers,
         json={"corporate_client_name": "Cheap Co", "industry_vertical": "logistics",
-              "total_branch_locations": 1, "billing_contact_email": "a@example.com"},
+              "total_branch_locations": 1, "billing_contact_email": "a@co.example"},
     )
     assert resp.status_code in (401, 403)
     account = provision(api, headers, branches=6).json()["account_id"]

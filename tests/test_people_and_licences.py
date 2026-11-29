@@ -224,7 +224,7 @@ def test_a_departure_needs_an_owner(api, kitchen, dana, tenant_factory):
 def test_one_tenant_cannot_see_anothers_staff(api, kitchen, dana,
                                               tenant_factory, owner_headers):
     other, _ = tenant_factory(plan="enterprise", company_name="Someone Else")
-    theirs = {**other, **owner_headers(other, email="them@example.com")}
+    theirs = {**other, **owner_headers(other, email="them@co.example")}
 
     listed = api.get("/api/people", headers=theirs).json()
 

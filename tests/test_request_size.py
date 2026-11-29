@@ -42,7 +42,7 @@ def test_a_huge_body_with_no_length_is_cut_off_as_it_arrives(api):
 def test_ordinary_requests_are_untouched(api, operator_factory):
     headers, _, _ = operator_factory()
     assert api.get("/api/accounts/me", headers=headers).status_code == 200
-    bad = api.post("/api/accounts/login", json={"email": "x@example.com", "password": "nope-nope"})
+    bad = api.post("/api/accounts/login", json={"email": "x@co.example", "password": "nope-nope"})
     assert bad.status_code == 401
 
 

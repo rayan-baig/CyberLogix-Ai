@@ -283,7 +283,7 @@ def test_webhooks_survive_a_restart(tmp_path):
 
     path = str(tmp_path / "hooks.db")
     first = HubStore(db=Database(path))
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     hook = first.add_webhook(tenant.tenant_id, "slack", "https://x.example/abc")
 
     second = HubStore(db=Database(path))

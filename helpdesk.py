@@ -253,14 +253,16 @@ def faq() -> List[Dict[str, Any]]:
 
     if contact:
         help_answer = [
-            f'Email <a href="mailto:{e(contact)}">{e(contact)}</a>. Say which '
+            'Use <a href="#contact">the contact form</a> below, or email '
+            f'<a href="mailto:{e(contact)}">{e(contact)}</a>. Say which '
             "business you are, and if it is about a sensor, its name.",
         ]
     else:
         help_answer = [
-            "Write to us at the address on your latest invoice or "
-            "agreement. Say which business you are, and if it is about a "
-            "sensor, its name.",
+            'Use <a href="#contact">the contact form</a> below: a person '
+            "reads every message and replies by email. A customer can also "
+            "write to the address on their latest invoice or agreement. Say "
+            "which business you are, and if it is about a sensor, its name.",
         ]
     help_answer.append(
         "If a page showed an error with a reference code, include the code: "

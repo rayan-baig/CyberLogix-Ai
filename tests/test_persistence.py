@@ -19,7 +19,7 @@ def build(path):
 def test_tenant_and_sensor_survive_a_restart(shared_db):
     first = build(shared_db)
     tenant = first.create_tenant(
-        "Blue Harbor", "Dana", "+15550100", "ops@example.com", "growth"
+        "Blue Harbor", "Dana", "+15550100", "ops@co.example", "growth"
     )
     first.register_sensor(
         "RACK-01", tenant.tenant_id, "cybersecurity", "Hall B", "ELITECH-1"
@@ -38,7 +38,7 @@ def test_tenant_and_sensor_survive_a_restart(shared_db):
 def test_readings_and_incident_survive_with_their_state(shared_db):
     first = build(shared_db)
     tenant = first.create_tenant(
-        "Blue Harbor", "Dana", "+15550100", "ops@example.com", "growth"
+        "Blue Harbor", "Dana", "+15550100", "ops@co.example", "growth"
     )
     sensor = first.register_sensor(
         "RACK-01", tenant.tenant_id, "cybersecurity", "Hall B"
@@ -66,7 +66,7 @@ def test_readings_and_incident_survive_with_their_state(shared_db):
 
 def test_identifiers_do_not_collide_after_a_restart(shared_db):
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "trial")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "trial")
     sensor = first.register_sensor("S1", tenant.tenant_id, "restaurant", "loc")
     one = first.open_incident(tenant.tenant_id, sensor, 40.0, "d", "s", "gemini")
 
@@ -79,14 +79,14 @@ def test_identifiers_do_not_collide_after_a_restart(shared_db):
 
 def test_users_and_audit_survive(shared_db):
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     user = first.create_user(
-        tenant.tenant_id, "dana@example.com", "Dana", "owner", "correct-horse"
+        tenant.tenant_id, "dana@co.example", "Dana", "owner", "correct-horse"
     )
     first.record_audit(tenant.tenant_id, "Dana", "owner", "test.action", "did a thing")
 
     second = build(shared_db)
-    restored = second.user_by_email("dana@example.com")
+    restored = second.user_by_email("dana@co.example")
     assert restored is not None
     assert restored.user_id == user.user_id
     assert restored.role == "owner"
@@ -98,9 +98,9 @@ def test_expired_sessions_are_dropped_on_load(shared_db):
     from datetime import timedelta
 
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     user = first.create_user(
-        tenant.tenant_id, "dana@example.com", "Dana", "owner", "correct-horse"
+        tenant.tenant_id, "dana@co.example", "Dana", "owner", "correct-horse"
     )
     session = first.start_session(user)
     # Age the token past its lifetime and write it back.
@@ -116,7 +116,7 @@ def test_memory_eviction_keeps_the_record_on_disk(shared_db, monkeypatch):
 
     monkeypatch.setattr(store_module, "MAX_READINGS_PER_SENSOR", 5)
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = first.register_sensor("S1", tenant.tenant_id, "cybersecurity", "loc")
 
     for index in range(20):
@@ -131,7 +131,7 @@ def test_memory_eviction_keeps_the_record_on_disk(shared_db, monkeypatch):
 
 def test_decommissioning_removes_persisted_readings(shared_db):
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = first.register_sensor("S1", tenant.tenant_id, "cybersecurity", "loc")
     first.record_reading(sensor, 70.0, 50.0, False)
     assert first._db.count("reading") == 1
@@ -154,7 +154,7 @@ def test_backdated_readings_keep_their_time_across_a_restart(shared_db):
     from store import utc_now
 
     first = build(shared_db)
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = first.register_sensor("S1", tenant.tenant_id, "cybersecurity", "loc")
 
     now = utc_now()

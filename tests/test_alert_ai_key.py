@@ -123,9 +123,9 @@ def test_a_key_can_be_replaced_and_removed(api, operator_factory, secret_set):
 def test_only_an_owner_may_see_or_save_it(api, operator_factory, secret_set):
     owner, _ = _owner(operator_factory)
     api.post("/api/accounts/users", headers=owner, json={
-        "email": "sam@example.com", "full_name": "Sam Cole",
+        "email": "sam@co.example", "full_name": "Sam Cole",
         "password": "another-long-password", "role": "operator"}).raise_for_status()
-    login = api.post("/api/accounts/login", json={"email": "sam@example.com",
+    login = api.post("/api/accounts/login", json={"email": "sam@co.example",
                                                   "password": "another-long-password"}).json()
     operator = {"Authorization": f"Bearer {login['token']}"}
     assert api.get("/api/ai-key", headers=operator).status_code == 403
@@ -186,7 +186,7 @@ def test_another_business_never_uses_it(
         api, operator_factory, sensor_factory, secret_set, own_client, stub_gemini):
     owner, _ = _owner(operator_factory)
     api.put("/api/ai-key", headers=owner, json={"key": KEY}).raise_for_status()
-    other, _ = _owner(operator_factory, company_name="Other Grill", email="other@example.com")
+    other, _ = _owner(operator_factory, company_name="Other Grill", email="other@co.example")
     sensor_factory(other, "OTHER-1", "restaurant", "Other walk-in", kind="fridge")
     api.post("/api/sensor-pulse", headers=other,
              json={"sensor_id": "OTHER-1", "temperature_fahrenheit": 58.0}).raise_for_status()

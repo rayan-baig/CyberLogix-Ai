@@ -136,7 +136,7 @@ c = TestClient(main.app)
 out = {
   "home": c.get("/").text, "pricing": c.get("/pricing").text,
   "legal": legal.terms_of_service() + legal.privacy_statement(),
-  "mail": mail.compose(to_address="a@example.com", subject="Hi", body="B.",
+  "mail": mail.compose(to_address="a@co.example", subject="Hi", body="B.",
                        klass="commercial").as_string(),
   "manifest": c.get("/manifest.webmanifest").text,
   "pilot": main.pilot_tag(),
@@ -229,7 +229,7 @@ def test_the_agreements_and_mail_use_the_names(mailbox):
                  legal.privacy_statement(), legal.acceptable_use()):
         assert not OLD_NAMES.search(text)
     assert "Kryozyn is a product of MTRX Horizyn" in " ".join(legal.terms_of_service().split())
-    message = mail.compose(to_address="ops@example.com", subject="Hello",
+    message = mail.compose(to_address="ops@co.example", subject="Hello",
                            body="Body.", klass="commercial")
     assert not OLD_NAMES.search(message.as_string())
     assert mail.MAIL_FROM_NAME == "Kryozyn"
@@ -252,7 +252,7 @@ def test_old_machine_labels_read_with_the_new_name():
     assert renamed(OLD_PRODUCT + " (automatic)") == "Kryozyn (automatic)"
     assert person_name(OLD_PRODUCT + " (back to normal)") == "Kryozyn"
     assert full_name(OLD_PRODUCT + " (automatic)") == "Kryozyn (automatic)"
-    assert person_name("Rosa Diaz <rosa@example.com>") == "Rosa"
+    assert person_name("Rosa Diaz <rosa@co.example>") == "Rosa"
     entry = AuditEntry(entry_id="a1", tenant_id="t1", actor=OLD_PRODUCT,
                        actor_role="system", action="x", detail="y", at=utc_now())
     assert entry.public()["actor"] == "Kryozyn"
@@ -350,7 +350,7 @@ def test_the_api_at_the_old_address_is_answered_where_it_arrives(api, tenant_fac
     assert api.get("/api/console/overview", headers={**old, **headers},
                    follow_redirects=False).status_code == 200
     posted = api.post("/api/accounts/login", headers=old, follow_redirects=False,
-                      json={"email": "nobody@example.com", "password": "wrong-password-1"})
+                      json={"email": "nobody@co.example", "password": "wrong-password-1"})
     assert posted.status_code not in (301, 302, 307, 308), "a POST is never redirected"
 
 

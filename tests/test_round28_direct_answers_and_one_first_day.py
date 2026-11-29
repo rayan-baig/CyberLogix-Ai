@@ -124,6 +124,6 @@ def test_the_bridges_hand_pilot_each_persons_quiet_hours():
         assert "quiet: c.quiet_hours ? `${c.quiet_hours.start} to ${c.quiet_hours.end}" in page
 
 
-def test_the_version_is_3_51_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.51.0"
+def test_the_changelog_says_3_51_0():
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.51.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

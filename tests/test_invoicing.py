@@ -138,7 +138,7 @@ def test_a_number_survives_a_restart(tmp_path):
               "unit_price_usd": 100.0, "amount_usd": 100.0}]
 
     first = HubStore(db=Database(path))
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     one = first.create_invoice(tenant, lines)
 
     second = HubStore(db=Database(path))
@@ -155,7 +155,7 @@ def test_a_line_cannot_be_mutated_after_issue(tmp_path):
     from store import HubStore
 
     store = HubStore(db=Database(":memory:"))
-    tenant = store.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = store.create_tenant("A", "n", "+1", "a@co.example", "growth")
     lines = [{"kind": "subscription", "description": "x", "quantity": 1,
               "unit_price_usd": 100.0, "amount_usd": 100.0}]
     invoice = store.create_invoice(tenant, lines)

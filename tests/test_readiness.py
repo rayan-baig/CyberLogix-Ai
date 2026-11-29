@@ -27,7 +27,7 @@ def configure_money(monkeypatch):
     import mail
 
     monkeypatch.setattr(mail, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(mail, "MAIL_FROM", "billing@example.com")
+    monkeypatch.setattr(mail, "MAIL_FROM", "billing@co.example")
     monkeypatch.setattr(auth, "PLATFORM_ADMIN_KEY", "test-admin-key")
     # remit_to lives on the issuer, not on the mail module -- patching a
     # mail.REMIT_TO that nothing reads is how a test passes for the

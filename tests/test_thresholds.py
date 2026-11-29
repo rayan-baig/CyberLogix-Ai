@@ -82,7 +82,7 @@ def test_override_survives_a_restart(tmp_path):
 
     path = str(tmp_path / "override.db")
     first = HubStore(db=Database(path))
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = first.register_sensor("FRZ-1", tenant.tenant_id, "restaurant", "loc")
     first.set_sensor_overrides(sensor, above=25.0, below=None)
 

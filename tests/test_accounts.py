@@ -1,7 +1,7 @@
 """Operator accounts, roles and the audit trail."""
 
 
-def bootstrap(api, key_headers, email="dana@example.com", password="correct-horse-battery"):
+def bootstrap(api, key_headers, email="dana@co.example", password="correct-horse-battery"):
     return api.post(
         "/api/accounts/bootstrap",
         headers=key_headers,
@@ -27,7 +27,7 @@ def test_first_operator_is_created_with_the_api_key(api, tenant_factory):
 def test_bootstrap_only_works_once(api, tenant_factory):
     key_headers, _ = tenant_factory()
     bootstrap(api, key_headers)
-    second = bootstrap(api, key_headers, email="other@example.com")
+    second = bootstrap(api, key_headers, email="other@co.example")
     assert second.status_code == 409
     assert "already has operators" in second.json()["detail"]
 
@@ -45,7 +45,7 @@ def test_wrong_password_is_rejected(api, tenant_factory):
     bootstrap(api, key_headers)
     resp = api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "wrong-password"},
+        json={"email": "dana@co.example", "password": "wrong-password"},
     )
     assert resp.status_code == 401
     assert resp.json()["detail"] == "Email or password is incorrect."
@@ -54,7 +54,7 @@ def test_wrong_password_is_rejected(api, tenant_factory):
 def test_unknown_email_gives_the_same_answer(api):
     resp = api.post(
         "/api/accounts/login",
-        json={"email": "nobody@example.com", "password": "whatever-long"},
+        json={"email": "nobody@co.example", "password": "whatever-long"},
     )
     assert resp.status_code == 401
     # Identical wording, so the response cannot be used to enumerate accounts.
@@ -81,7 +81,7 @@ def test_owner_can_invite_and_roles_are_enforced(api, operator_factory):
         "/api/accounts/users",
         headers=owner,
         json={
-            "email": "sam@example.com",
+            "email": "sam@co.example",
             "full_name": "Sam Cole",
             "password": "another-long-password",
             "role": "viewer",
@@ -92,7 +92,7 @@ def test_owner_can_invite_and_roles_are_enforced(api, operator_factory):
 
     viewer_login = api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "another-long-password"},
+        json={"email": "sam@co.example", "password": "another-long-password"},
     ).json()
     viewer = {"Authorization": f"Bearer {viewer_login['token']}"}
 
@@ -101,7 +101,7 @@ def test_owner_can_invite_and_roles_are_enforced(api, operator_factory):
         "/api/accounts/users",
         headers=viewer,
         json={
-            "email": "third@example.com",
+            "email": "third@co.example",
             "full_name": "Third",
             "password": "yet-another-password",
             "role": "viewer",
@@ -148,7 +148,7 @@ def test_disabling_a_user_revokes_their_session_immediately(api, operator_factor
         "/api/accounts/users",
         headers=owner,
         json={
-            "email": "sam@example.com",
+            "email": "sam@co.example",
             "full_name": "Sam Cole",
             "password": "another-long-password",
             "role": "operator",
@@ -156,7 +156,7 @@ def test_disabling_a_user_revokes_their_session_immediately(api, operator_factor
     )
     login = api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "another-long-password"},
+        json={"email": "sam@co.example", "password": "another-long-password"},
     ).json()
     sam = {"Authorization": f"Bearer {login['token']}"}
     assert api.get("/api/accounts/me", headers=sam).status_code == 200
@@ -185,7 +185,7 @@ def test_password_change_requires_the_current_one(api, operator_factory):
     assert right.status_code == 200
     assert api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "brand-new-password"},
+        json={"email": "dana@co.example", "password": "brand-new-password"},
     ).status_code == 200
 
 
@@ -195,7 +195,7 @@ def test_short_password_rejected(api, tenant_factory):
         "/api/accounts/bootstrap",
         headers=key_headers,
         json={
-            "email": "dana@example.com",
+            "email": "dana@co.example",
             "full_name": "Dana",
             "password": "short",
             "role": "owner",
@@ -219,12 +219,12 @@ def test_actions_are_attributed_to_the_signed_in_person(
     body = api.post(
         f"/api/voice/acknowledge/{incident_id}", headers=headers, json={}
     ).json()
-    assert body["incident"]["acknowledged_by"] == "Dana Reyes <dana@example.com>"
+    assert body["incident"]["acknowledged_by"] == "Dana Reyes <dana@co.example>"
 
     trail = api.get("/api/accounts/audit", headers=headers).json()
     actions = [e["action"] for e in trail["entries"]]
     assert "incident.acknowledged" in actions
-    assert all(e["actor"] == "Dana Reyes <dana@example.com>" for e in trail["entries"])
+    assert all(e["actor"] == "Dana Reyes <dana@co.example>" for e in trail["entries"])
 
 
 def test_machine_credentials_are_audited_as_machines(
@@ -247,7 +247,7 @@ def test_machine_credentials_are_audited_as_machines(
 
     login = api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "correct-horse-battery"},
+        json={"email": "dana@co.example", "password": "correct-horse-battery"},
     ).json()
     trail = api.get(
         "/api/accounts/audit", headers={"Authorization": f"Bearer {login['token']}"}
@@ -258,24 +258,24 @@ def test_machine_credentials_are_audited_as_machines(
 
 
 def test_audit_is_scoped_to_the_tenant(api, operator_factory):
-    alice, _, _ = operator_factory(company_name="Alice Foods", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="Bob Labs", email="b@example.com")
+    alice, _, _ = operator_factory(company_name="Alice Foods", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="Bob Labs", email="b@co.example")
 
     alice_trail = api.get("/api/accounts/audit", headers=alice).json()
     bob_trail = api.get("/api/accounts/audit", headers=bob).json()
-    assert all("a@example.com" in e["actor"] for e in alice_trail["entries"])
-    assert all("b@example.com" in e["actor"] for e in bob_trail["entries"])
+    assert all("a@co.example" in e["actor"] for e in alice_trail["entries"])
+    assert all("b@co.example" in e["actor"] for e in bob_trail["entries"])
 
 
 def test_suspended_license_blocks_login(api, tenant_factory, owner_headers):
     key_headers, _ = tenant_factory()
     bootstrap(api, key_headers)
     api.post("/api/licenses/me/suspend",
-             headers=owner_headers(key_headers, email="dana@example.com"))
+             headers=owner_headers(key_headers, email="dana@co.example"))
 
     resp = api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "correct-horse-battery"},
+        json={"email": "dana@co.example", "password": "correct-horse-battery"},
     )
     assert resp.status_code == 402
 

@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="/static/pages.css">
 <script src="/static/circuit.js" defer></script>
 <script src="/static/signedin.js" defer></script>
+<script src="/static/contact.js" defer></script>
 </head>
 <body>
 <canvas id="circuit" class="circuit" aria-hidden="true"></canvas>
@@ -57,7 +58,7 @@
   <div class="help-links">
     <a class="btn btn-sm" href="#sensor-offline">A sensor is offline</a>
     <a class="btn btn-sm" href="#test-alert">Send a test alert</a>
-    <a class="btn btn-sm" href="#help">Get help</a>
+    <a class="btn btn-sm" href="#contact">Contact us</a>
     <a class="btn btn-sm" href="/help/sensors">Set up a sensor</a>
     <a class="btn btn-sm" href="/developers">API reference</a>
   </div>
@@ -69,6 +70,35 @@
   <div class="panel">
     %%OFFLINE_STEPS%%
   </div>
+
+  <!-- The contact form (contactform.py): anyone can reach a person. Kept,
+       and mailed to the operator inbox when one is set. -->
+  <h2 id="contact">Write to a person</h2>
+  <div class="panel contact-panel">
+    <p>Pilot answers from the product itself; for anything else, write here.
+      A person reads every message and replies by email.%%CONTACT_ALSO%%</p>
+    <form id="contact-form" novalidate>
+      <div class="field">
+        <label for="contact-name">Your name</label>
+        <input id="contact-name" name="name" required maxlength="120" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="contact-email">Your email</label>
+        <input id="contact-email" name="email" type="email" required maxlength="254" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="contact-message">Your message</label>
+        <textarea id="contact-message" name="message" required maxlength="4000" rows="5"
+                  placeholder="Which business you are, and if it is about a sensor, its name."></textarea>
+      </div>
+      <div class="contact-trap" aria-hidden="true">
+        <label for="contact-website">Leave this empty</label>
+        <input id="contact-website" name="website" tabindex="-1" autocomplete="off">
+      </div>
+      <button class="btn btn-go" type="submit" id="contact-send">Send</button>
+      <p class="small contact-said" id="contact-said" role="status" aria-live="polite"></p>
+    </form>
+  </div>
 </main>
 
 <footer class="site">
@@ -78,6 +108,7 @@
     <nav aria-label="Footer">
       <a href="/">Home</a>
       <a href="/pricing">Pricing</a>
+      <a href="/help#contact">Contact us</a>
       <a href="/legal">Agreements</a>
       <a href="/console">Console</a>
     </nav>

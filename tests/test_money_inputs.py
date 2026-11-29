@@ -124,7 +124,7 @@ def test_the_models_that_take_free_text_are_left_alone(api, tenant_factory,
 
     parsed = signup.SignupRequest(
         company_name="Blue Harbor", full_name="Dana",
-        email="dana@example.com", password="correct-horse-battery",
+        email="dana@co.example", password="correct-horse-battery",
         contact_phone="+15550100", utm_source="a-newsletter",
     )
     assert not hasattr(parsed, "utm_source")

@@ -280,7 +280,7 @@ def test_unmatched_money_reaches_the_operator_digest(api, invoice, monkeypatch):
     money they have already sent."""
     import digest
 
-    monkeypatch.setattr(digest, "OPERATOR_EMAIL", "founder@example.com")
+    monkeypatch.setattr(digest, "OPERATOR_EMAIL", "founder@co.example")
     post(api, event(None, cents=50000, event_id="evt_orphan"))
 
     warnings = digest.operator_digest()["warnings"]

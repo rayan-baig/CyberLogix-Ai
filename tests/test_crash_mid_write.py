@@ -109,7 +109,7 @@ def test_the_store_comes_back_from_a_killed_process_with_what_it_had_saved(tmp_p
         """
 from store import STORE
 tenant = STORE.create_tenant("Crash Test Kitchen", "Dana", "+15550100",
-                             "ops@example.com", "growth")
+                             "ops@co.example", "growth")
 sensor = STORE.register_sensor("FRZ-1", tenant.tenant_id, "restaurant", "Walk-In")
 incident = STORE.open_incident(
     tenant_id=tenant.tenant_id, sensor=sensor, temperature_fahrenheit=55.0,

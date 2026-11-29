@@ -327,33 +327,13 @@ const BASE = "https://kryozyn.example";
 const DATA = { fromPrice: "59", starterUnits: "3", trialDays: "14", trialUnits: "5", trialCalls: "5", fridgeLimit: "41",
   freezerLimit: "10", offlineMinutes: "30", callAfterMinutes: "10", textWithinSeconds: "60", alertAfterFridge: "20",
   alertAfterFreezer: "30", alertAtOnceDegrees: "15" };
+// The pages Pilot is asked on, the demo account and the clock, shared
+// with the later rounds' own test file (3.52.0: tests/js/pilot-harness.js).
+const { overviewWith, typedItems, SECTORS_DATA, PHONE_DATA, chatAt, DEMO_FIXTURE, ISO_AT, realDemo, realRota, PINNED_NOW, RealDate, pinClock, DEMO_BILLS, DEMO_PEOPLE, ukTrial, UK_PEOPLE, UK_LIST } = require("./pilot-harness.js");
 
 // A console overview as /api/console/overview gives it, with the server's
 // `condition` on each unit. The people in it must never reach an answer.
 const NOW = Date.parse("2026-11-20T10:20:00Z");
-function overviewWith({ ack = false, fixed = false, none = false, quiet = false, waiting = false } = {}) {
-  const sensors = [
-    { sensor_id: "WALKIN-1", location_name: "Kitchen walk-in", last_temperature_display: 47, temperature_unit: "F",
-      danger_above_display: 41, danger_below_display: null, alert_after_minutes: 20,
-      condition: { state: "alert", too: "warm", out_since: "2026-11-20T09:55:00Z" } },
-    { sensor_id: "FREEZER-1", location_name: "Bar freezer", last_temperature_display: 2, temperature_unit: "F",
-      danger_above_display: 10, condition: { state: "ok" } },
-    { sensor_id: "PREP-1", location_name: "Prep **fridge** [x](/evil)", last_temperature_display: 38, temperature_unit: "F",
-      danger_above_display: 41, condition: { state: "offline" } },
-  ];
-  if (waiting) sensors.push({ sensor_id: "NEW-1", location_name: "Dessert fridge", last_temperature_display: null, condition: { state: "waiting_first" } });
-  const live = { incident_id: "INC-000002", sensor_id: "WALKIN-1", state: ack ? "acknowledged" : "open", temperature_display: 47,
-    peak_display: 48.5, temperature_unit: "F", opened_at: "2026-11-20T10:15:00Z", out_since: "2026-11-20T09:55:00Z",
-    acknowledged_by: ack ? "Dana Reyes <dana@cafe.example>" : null, acknowledged_by_name: ack ? "Dana Reyes" : null,
-    fix_reported_at: fixed ? "2026-11-20T10:18:00Z" : null, fix_reported_by_name: fixed ? "Dana Reyes" : null,
-    breach_details: "Too warm: 47°F (limit 41°F).", sms_fanout: [{ contact_name: "Dana Reyes", to: "+15550100" }],
-    dispatched_sms_text: "ALERT Kitchen walk-in: 47F. Dana Reyes" };
-  const closed = { incident_id: "INC-000001", sensor_id: "PREP-1", state: "resolved", opened_at: "2026-11-19T08:00:00Z",
-    out_since: "2026-11-19T07:40:00Z", out_until: "2026-11-19T08:10:00Z", resolved_at: "2026-11-19T08:10:00Z", peak_display: 44,
-    back_to_normal_on_its_own: true, resolved_by_name: "Dana Reyes" };
-  if (none || quiet) sensors[0].condition = { state: "ok" };
-  return { temperature_unit: "F", sensors: quiet ? sensors.slice(0, 2) : sensors, incidents: none || quiet ? [closed] : [live, closed], site_wide_alerts: [] };
-}
 
 // The config on a page, with what that page's own bridge hands over.
 // fetch is a trap: an answer that touched the network fails the test.
@@ -709,8 +689,6 @@ test("1.4.1: the 320px console with an open alert: the robot hides rather than t
 
 // What the window compares a typed question with, with no key (core 1.4.2's
 // typedHere): the welcome's pills and this page's suggestions.
-const typedItems = (given, pathname) => PANEL.ownPills(given.welcomePills, BASE + pathname)
-  .concat(PANEL.cleanChips(given.chips(given.screen()), BASE + pathname));
 const typed = (pathname, words, opts) => {
   const given = mountAt(pathname, { overview: overviewWith(), ...opts });
   const hit = PANEL.matchTyped(words, typedItems(given, pathname));
@@ -1308,79 +1286,6 @@ test("3.36.0: every item's words fit the core's 20 in every situation", () => {
 // The config on a page with a real chat box: the core's submit is the
 // chat box's own form, which this app listens to (capture), then the core
 // matches the question against the items as they are at that moment.
-// Every page under /for, as main.pilot_facts puts them on Pilot's script
-// tag (3.41.0): "slug|name|monthly dollars|per", "" priced by quote.
-const SECTORS_DATA = ["cannabis|Licensed Cannabis Cultivation||", "country_club|High-End Country Clubs||", "cryostorage|IVF Clinics & Cryostorage||",
-  "cybersecurity|Data centers||", "logistics|High-Stakes Cold-Chain Transport||", "medical_lab|Medical Labs & Blood Banks||",
-  "pharmacy|Retail & Hospital Pharmacies|199|pharmacy", "private_aviation|Private Aviation Hangars||", "restaurant|Restaurants & Cafés|149|location",
-  "solar_infrastructure|Solar Infrastructure & Storage||", "superyacht|Luxury Superyacht Engine Bays||", "wine_and_art|Fine Wine & Art Storage||",
-  "breweries|Breweries||", "butchers|Butchers|149|location", "florists|Florists||", "grocery-stores|Grocery stores|149|location",
-  "ice-cream-shops|Ice-cream shops|149|location", "school-cafeterias|School cafeterias|149|location", "vaccine-clinics|Vaccine clinics|199|pharmacy"].join(";");
-
-// phones.COUNTRIES as main.pilot_facts puts it on Pilot's script tag (3.50.0), a few rows of it.
-const PHONE_DATA = ["US|United States|1|1|10|10", "CA|Canada|1|1|10|10", "GB|United Kingdom|44|0|9|10", "IE|Ireland|353|0|7|9",
-  "AU|Australia|61|0|9|9", "FR|France|33|0|9|9", "DE|Germany|49|0|6|13", "ES|Spain|34||9|9"].join(";");
-function chatAt(pathname, opts = {}) {
-  let listener = null;
-  const box = { value: "" };
-  const form = { classList: { contains: (c) => c === "pilot-compose" }, querySelector: (q) => (q === ".pilot-input" ? box : null) };
-  let given = null;
-  const fetchTrap = () => { throw new Error("an answer called the network"); };
-  const signedIn = opts.signedIn !== undefined ? opts.signedIn : true;
-  const overview = opts.overview !== undefined ? opts.overview : overviewWith();
-  const win = { Pilot: { mount: (c) => { given = c; } }, location: { pathname, href: BASE + pathname },
-    localStorage: { getItem: (k) => (signedIn && k === "cyberlogix.session" ? "t" : null) }, CLXWords: Words, fetch: fetchTrap };
-  if (pathname === "/console") win.KryozynConsole = { signedIn: () => signedIn, tab: () => "Fridges", overview: () => (signedIn ? overview : null),
-    rotations: () => (signedIn && opts.rotations !== undefined ? opts.rotations : null),
-    bills: () => (signedIn && opts.bills !== undefined ? opts.bills : null),
-    // Who can sign in, by first name and role (3.47.0).
-    people: () => (signedIn && opts.people !== undefined ? opts.people : null),
-    // Fetched once when a role is asked about first (3.48.0).
-    ...(opts.loadPeople ? { loadPeople: opts.loadPeople } : {}),
-    // Who an alert reaches now and who is on the list, first names (3.49.0).
-    escalation: () => (signedIn && opts.escalation !== undefined ? opts.escalation : null),
-    alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null),
-    // Texts off on this server (3.46.0), as the page's health check says.
-    textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
-  // 3.50.0: /today hands Pilot the same account data as the console (the
-  // people, the rotation, the bills, who an alert reaches and the list).
-  if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null, textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null),
-    signedIn: () => signedIn,
-    rotations: () => (signedIn && opts.rotations !== undefined ? opts.rotations : null),
-    bills: () => (signedIn && opts.bills !== undefined ? opts.bills : null),
-    people: () => (signedIn && opts.people !== undefined ? opts.people : null),
-    ...(opts.loadPeople ? { loadPeople: opts.loadPeople } : {}),
-    escalation: () => (signedIn && opts.escalation !== undefined ? opts.escalation : null),
-    alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null) };
-  const doc = { getElementById: () => ({ dataset: { ...NAMES, ...DATA, restaurantPrice: "149", pharmacyPrice: "199",
-    unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, phoneCountries: PHONE_DATA,
-    referralDays: "30", growthUnits: "50",
-    ...(opts.data || {}) } }), title: "Restaurants",
-    addEventListener: (type, fn, capture) => { if (type === "submit" && capture) listener = fn; },
-    querySelector: (q) => (q === ".pilot-input" ? box : null) };
-  vmx.runInNewContext(CONFIG, { window: win, fetch: fetchTrap, XMLHttpRequest: fetchTrap, URL, setTimeout, document: doc,
-    // The test's clock (3.49.0: pinned where the time of day matters).
-    ...(globalThis.Date !== RealDate ? { Date: globalThis.Date } : {}) });
-  // Send a question as the core does: the form's submit (this app hears
-  // it first), then matchTyped over the welcome and the suggestions, then
-  // the answer, or on a miss the note (noKeyReply) and, once drawn, the
-  // suggestions again.
-  const send = (words) => {
-    box.value = words;
-    listener({ target: form });
-    const hit = PANEL.matchTyped(words, typedItems(given, pathname));
-    if (hit) {
-      box.value = "";
-      const out = hit.link ? `LINK ${hit.link}` : hit.answer({ facts: {}, ready: false, label: words });
-      // An answer that waits for the page (3.48.0: the people who can sign in).
-      if (out && typeof out.then === "function") return { label: hit.label, text: "(waiting)", promise: out };
-      return { label: hit.label, text: String(out) };
-    }
-    return { label: null, note: PANEL.noKeyText(given.noKeyReply, true, true) };
-  };
-  return { given, send, tick: () => new Promise((r) => setTimeout(r, 0)) };
-}
-
 test("3.37.0: a price with a number is worked out from the plan figures, on every page", async () => {
   for (const pathname of EVERY) {
     const chat = chatAt(pathname);
@@ -1396,7 +1301,7 @@ test("3.37.0: a price with a number is worked out from the plan figures, on ever
     assert.match(fourteen.text, /each one past that is \$15 a month: 4 more is \$60/);
     await chat.tick();
     const chain = chat.send("How much for 6 restaurants?");
-    assert.match(chain.text || "", /^\*\*6 locations: Growth, \$894 a month\*\*/, `${pathname}: ${chain.text}`);
+    assert.match(chain.text || "", /^\*\*6 locations: Growth, \$804\.60 a month\.\*\*/, `${pathname}: ${chain.text}`);
     assert.match(chain.text, /From 5 locations, 10% comes off/);
     await chat.tick();
     const pharmacy = chat.send("how much for 2 pharmacies");
@@ -1996,10 +1901,6 @@ function bakeryAlert() {
   o.incidents[0].peak_display = 46.5;
   return o;
 }
-const DEMO_BILLS = { ledger: { invoices: [{ invoice_id: "INV-006732", number: "CLX-2026-0001", state: "paid", total_usd: 447,
-  issued_at: new Date(Date.now() - 3600 * 1000).toISOString(), paid_at: new Date(Date.now() - 3600 * 1000).toISOString(),
-  due_at: "2026-12-28T12:44:25Z", lines: [{ description: "Restaurants & Cafés — 3 locations (20 sensors)" }] }] },
-  contract: { next_billing_at: "2026-12-20T12:44:23Z" } };
 
 test("3.41.0: an alarm on a unit named gets that unit's alert, never the pitch for its trade", async () => {
   for (const where of ["/today", "/console"]) {
@@ -2278,7 +2179,7 @@ const ADVERSARIAL = [
   ["can it help me make an insurance claim after a power cut", "pack"], ["can i get my insurance cheaper with this", "pack|miss"],
   // Not ours to answer: the honest note, never a guess.
   ["thanks", "miss"], ["ok", "miss"], ["lol", "miss"], ["What's the weather tomorrow?", "miss"], ["can you write me a menu", "miss"],
-  ["how do I cook a turkey safely", "miss"], ["what's the best chicken recipe", "miss"], ["do you have a phone number I can call", "miss"],
+  ["how do I cook a turkey safely", "miss"], ["what's the best chicken recipe", "miss"], ["do you have a phone number I can call", "miss|human"],
   ["Can I talk to a human?", "miss"], ["is your company legit", "miss"], ["Where are you based?", "miss"],
   ["can i monitor the temperature of my food deliveries", "miss"], ["can it track food expiry dates", "miss"], ["does it count stock", "miss"],
   ["can it monitor my oven", "miss"], ["can I monitor humidity", "miss"], ["how do I clean the fridge", "miss"],
@@ -2424,7 +2325,7 @@ test("3.42.0: an adversarial table of over 300 questions: each gets its answer o
         .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
       const chat = ADVERSARIAL_AT[who]();
       const got = chat.send(words);
-      const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
+      const topic = got.label ? (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : chat.given.answeredTopic()) : null;
       if (!ok.includes(topic || "miss")) wrong.push(`${who}: ${words} -> ${topic || "miss"} (want ${ok.join("|")})`);
       // A miss is the note naming the question, never a list of fridges.
       if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
@@ -2629,7 +2530,13 @@ const ROUND20_UNSEEN = [
 ];
 const ROUND20_AT = { ...ADVERSARIAL_AT, d: () => chatAt("/console", { overview: demoOverview(), rotations: ROTA_NOW }) };
 
+// One loaded page per place for each scoring of a table (3.52.0):
+// loading Pilot's config into a fresh page for every question made the
+// suite slow. Nothing a page keeps between questions changes which answer
+// one gets (each is routed from its own words), every question is still
+// asked on its own place's data, and none is left out.
 function scoreTable(table, at) {
+  const pages = {};
   const wrong = [];
   let asked = 0;
   return (async () => {
@@ -2638,9 +2545,9 @@ function scoreTable(table, at) {
         const ok = String(typeof want === "string" ? want : want[who]).split("|")
           .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x))
           .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
-        const chat = at[who]();
+        const chat = pages[who] || (pages[who] = at[who]());
         const got = chat.send(words);
-        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
+        const topic = got.label ? (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : chat.given.answeredTopic()) : null;
         asked += 1;
         if (!ok.includes(topic || "miss")) wrong.push(`${who}: ${words} -> ${topic || "miss"} (want ${ok.join("|")})`);
         if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
@@ -2750,40 +2657,6 @@ test("3.43.0: the common questions get their answers: who to add, why no call, n
 // (demo_account.seed: "Juniper Harbourside", "Juniper Old Mill" and
 // "Juniper Commissary", sharing "Juniper"), saved as the server made it,
 // its times moved to now.
-const DEMO_FIXTURE = JSON.parse(fsx.readFileSync(path.join(__dirname, "fixtures", "demo-console.json"), "utf8"));
-const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
-function realDemo({ closedByHand = false, trial = false } = {}) {
-  const shift = Date.now() - Date.parse(DEMO_FIXTURE.generated_at);
-  const o = JSON.parse(JSON.stringify(DEMO_FIXTURE.overview), (k, v) => (typeof v === "string" && ISO_AT.test(v) ? new Date(Date.parse(v) + shift).toISOString() : v));
-  if (closedByHand) {
-    // The bakery alert closed by hand ("Called for a repair") while the
-    // fridge was still at 46.5°F, and the food thrown away.
-    const i = o.incidents.find((x) => x.sensor_id === "COM-PREP-2");
-    Object.assign(i, { state: "resolved", resolved_at: new Date(Date.now() - 5 * 60000).toISOString(), resolved_by: "Morgan Hale",
-      resolved_by_name: "Morgan", closed_how: "person", closed_out_of_range: true, close_display: 46.5, close_note: "Called for a repair",
-      product_disposition: "discarded", food_answered_at: new Date(Date.now() - 4 * 60000).toISOString(), food_answer_words: "Thrown away" });
-  }
-  if (trial) {
-    o.account = { ...o.account, on_trial: true, plan: "trial", days_to_expiry: 9 };
-    o.subscription = { ...(o.subscription || {}), plan: "trial", plan_name: "Trial" };
-  }
-  return o;
-}
-const realRota = () => JSON.parse(JSON.stringify(DEMO_FIXTURE.rotations));
-// A clock pinned to one instant that then runs on (3.49.0), for the tests
-// whose answers depend on the time of day: the test's own Date (CLXWords,
-// realDemo) and Pilot's (chatAt hands it to the page) both read it.
-const PINNED_NOW = Date.parse(DEMO_FIXTURE.generated_at) + 40 * 60000;
-const RealDate = Date;
-function pinClock(at) {
-  const started = RealDate.now();
-  class PinnedDate extends RealDate {
-    constructor(...a) { if (a.length === 0) super(at + (RealDate.now() - started)); else super(...a); }
-    static now() { return at + (RealDate.now() - started); }
-  }
-  globalThis.Date = PinnedDate;
-  return () => { globalThis.Date = RealDate; };
-}
 const ROUND21_AT = {
   v: () => chatAt("/pricing", { signedIn: false }),
   o: () => chatAt("/today", { overview: realDemo() }),
@@ -2816,6 +2689,7 @@ const NOW_BETTER = {
   "Warmest the Harbourside walk-in freezer got this week": "unitweek",
 };
 function scoreScoped(table, at) {
+  const pages = {};
   const wrong = [];
   const pairs = new Set();
   const confident = new Set();
@@ -2829,9 +2703,9 @@ function scoreScoped(table, at) {
         const ok = String(typeof want === "string" ? want : (want[who] || want.all)).split("|")
           .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x))
           .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
-        const chat = at[who]();
+        const chat = pages[who] || (pages[who] = at[who]());
         const got = chat.send(words);
-        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
+        const topic = got.label ? (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : chat.given.answeredTopic()) : null;
         const text = got.text || got.note || "";
         asked += 1;
         if (!topic) missed += 1;
@@ -3030,7 +2904,7 @@ const ROUND21_UNSEEN = [
   ["Harbourside salads fridge", "status|miss"], ["Old Mill's freezer this week", { v: "miss", all: "week|miss" }],
   ["did the Commissary bakery fridge alarm yesterday", { v: "miss", all: "week" }], ["is the freezer at the harbour ok", "status|miss"],
   // How to change versus status.
-  ["I'm away next week, can someone else take my alerts", "oncall|quiet|team"], ["can I make Priya first to be called", "team|oncall|miss"],
+  ["I'm away next week, can someone else take my alerts", "oncall|quiet|team|holiday"], ["can I make Priya first to be called", "team|oncall|miss"],
   ["how do I stop getting texts on my day off", "quiet"], ["how can I make the walk-in alert at 38", "limit"],
   ["how do I give the walk-in more time before it alerts", "wait"], ["can I change the rota so Ade does weekends", "oncall"],
   ["the alert on the bakery fridge, how do I close it", "fixed|miss"], ["how do I tell it the food was kept", "foodrecord"],
@@ -3839,7 +3713,6 @@ const HIST = { v: "miss|history", all: "history" };
 const LIM = { v: "limitnow|limits|miss", all: "limitnow" };
 const ROLE = { v: "miss", all: "canrole" };
 const NOWS = { v: "status|miss", all: "status" };
-const DEMO_PEOPLE = [{ name: "Morgan", role: "owner" }, { name: "Priya", role: "operator" }, { name: "Theo", role: "viewer" }];
 const ROUND24 = [
   // The site with the most alerts, however it's put.
   ["which of our three sites has the most trouble", WORST], ["which of our 3 sites has the most trouble", WORST],
@@ -4012,11 +3885,12 @@ const ROUND24_AT = {
 const AUX_START = /^\s*(?:(?:ok(?:ay)?|so|hi|hey|um|well|and|also|please|sorry|thanks!?|quick question|just wondering)[,!.]?\s+)*(?:can|does|is|will|do|are|should|could|would|has|have|did|was|were|am|may|might|must|isn'?t|doesn'?t|don'?t|won'?t|can'?t|aren'?t)\b/i;
 const YES_NO_INSIDE = /(?:,|\band\b|\bso\b|\bbut\b)\s*(?:can|does|is|will|do|are|should|could|would|has|have|did|was|were)\s+(?:i|we|you|it|they|this|that|there|my|our|the|kryozyn|he|she)\b/i;
 async function scoreFit(table, at) {
+  const pages = {};
   const got = await scoreScoped(table, at);
   for (const [words] of table) {
     if (AUX_START.test(words) || YES_NO_INSIDE.test(words)) continue;
     for (const who of Object.keys(at)) {
-      const chat = at[who]();
+      const chat = pages[who] || (pages[who] = at[who]());
       const r = chat.send(words);
       const already = got.wrong.some((w) => w.startsWith(`${who}: ${words} ->`));
       if (r.label && /^(?:\*\*)?(?:Yes|No)(?:[.,:!]|\*\*)/.test(r.text || "")) {
@@ -4133,10 +4007,11 @@ test("3.47.0: every answer has a fit, and every phrase leads to an answer that h
 
 test("3.47.0: a leading Yes or No only answers a yes-or-no question", async () => {
   const at = { v: () => chatAt("/pricing", { signedIn: false }), d: () => chatAt("/console", { overview: realDemo({ closedByHand: true }), rotations: realRota() }) };
+  const pages = {};
   for (const who of Object.keys(at)) {
     for (const words of ["how do I add a second location", "what if nobody answers the phone at 3am", "where do I add a new location",
       "what happens with yearly billing", "what do I need to do to show celsius", "add a site"]) {
-      const chat = at[who]();
+      const chat = pages[who] || (pages[who] = at[who]());
       const got = chat.send(words);
       assert.ok(got.label, `${who}: ${words}`);
       assert.doesNotMatch(got.text, /^(?:\*\*)?(?:Yes|No)\b[.:,!]/, `${who}: ${words}`);
@@ -4145,7 +4020,7 @@ test("3.47.0: a leading Yes or No only answers a yes-or-no question", async () =
     }
     for (const [words, start] of [["can I add another site", /^Yes\. /], ["is there a discount if I pay yearly", /^\*\*Yes: pay yearly/],
       ["will a door left open wake us", /^No\. A door opened/], ["I have a food truck with one fridge, will it work", /^Yes, while its fridges have internet/]]) {
-      const chat = at[who]();
+      const chat = pages[who] || (pages[who] = at[who]());
       assert.match(chat.send(words).text, start, `${who}: ${words}`);
       await chat.tick();
     }
@@ -4334,7 +4209,7 @@ const ROUND25 = [
   ["can the trial phone me", { v: "calls|trial", all: "calls|callsleft|testalert" }], ["will you call me during the trial", { v: "calls|trial", all: "calls|callsleft" }],
   ["does starter include phone calls", "calls|plan", "!Yes"], ["is it texts only on starter", "calls|plan", "!No"],
   // What it does, for a visitor.
-  ["what does this thing actually do", ABOUT], ["what does it do", { v: "about|miss", all: "about|what|miss" }],
+  ["what does this thing actually do", ABOUT], ["what does it do", { v: "about|what|miss", all: "about|what|miss" }],
   ["what does kryozyn actually do", ABOUT], ["so what exactly do you do", ABOUT],
   ["how does this work", "about|what"], ["explain what this does", ABOUT],
   ["what's the point of this", ABOUT], ["what is this thing for", ABOUT],
@@ -4449,13 +4324,14 @@ function leadOk(lead, text) {
 }
 // scoreFit, and the lead each row asks for (a wrong one is confident wrong).
 async function scoreLeads(table, at) {
+  const pages = {};
   const got = await scoreFit(table, at);
   for (const [words, , lead] of table) {
     if (!lead) continue;
     for (const who of Object.keys(at)) {
       const want = typeof lead === "string" ? lead : lead[who];
       if (!want) continue;
-      const chat = at[who]();
+      const chat = pages[who] || (pages[who] = at[who]());
       const r = chat.send(words);
       if (r.label && !leadOk(want, r.text)) {
         const already = got.wrong.some((w) => w.startsWith(`${who}: ${words} ->`));
@@ -4659,8 +4535,10 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   const cheaper = await ask(demo(), "change my plan to the cheaper one");
   assert.equal(cheaper.topic, "planchange");
   // 3.49.0: asked for at renewal on the Money tab, shown as pending.
-  assert.match(cheaper.text, /^\*\*Moving down happens at renewal, and you ask for it on the Money tab:\*\*/);
-  assert.match(cheaper.text, /so it wouldn't hold your 20 units at 3 locations as things stand/);
+  // 3.52.0: Starter doesn't fit the demo (3 locations, 20 units), and the
+  // Money tab no longer offers it there: Pilot says so instead.
+  assert.match(cheaper.text, /^\*\*Starter doesn't fit this account as it is\*\*/);
+  assert.match(cheaper.text, /you have 20 units at 3 locations, so the \*\*Money\*\* tab doesn't offer it/);
   assert.match((await ask(trial(), "change my plan to the cheaper one")).text, /^On the \*\*Money\*\* tab, under \*\*What you pay\*\*, choose \*\*Starter\*\*, \*\*Growth\*\* or \*\*Enterprise\*\*\./);
   // No smartphone: any phone that gets texts.
   const nokia = await ask(v(), "my chef doesn't have a smartphone, can he still get alerts");
@@ -5108,7 +4986,11 @@ test("3.49.0: the reviewer's confident wrong answers, partial answers and misses
   assert.match((await ask(v(), "do you work with pharmacies")).text, /^\*\*Pharmacies: \$199 a month per pharmacy\*\*/);
   // Renaming and moving down, as the console now does them.
   assert.match((await ask(owner(), "how do i rename a fridge")).text, /^Press \*\*Rename\*\* on the unit's card on the \*\*Fridges\*\* tab/);
-  assert.match((await ask(owner(), "can i move down to starter")).text, /an owner presses \*\*Ask to move to Starter at renewal\*\*/);
+  assert.match((await ask(owner(), "can i move down to starter")).text, /^\*\*Starter doesn't fit this account as it is\*\*/);
+  const small = realDemo();
+  small.sensors = small.sensors.filter((u) => u.site_id === "SITE-000007").slice(0, 2);
+  small.sites = small.sites.filter((x) => x.site_id === "SITE-000007");
+  assert.match((await ask(chatAt("/console", { overview: small }), "can i move down to starter")).text, /an owner presses \*\*Ask to move to Starter at renewal\*\*/);
   const pending = realDemo({ closedByHand: true });
   pending.account.plan_request = { plan: "starter", words: "Pending: you asked to move to Starter at renewal, on 28 December 2027." };
   assert.match((await ask(chatAt("/console", { overview: pending }), "downgrade please")).text, /^Pending: you asked to move to Starter at renewal, on 28 December 2027\. An owner can withdraw it/);
@@ -5580,30 +5462,6 @@ test("3.50.0: round 27's unseen batch, scored once before it was put right, gets
 // Five places a question is asked: a visitor on the home page, the demo
 // owner on the console and on /today, and a new UK trial (°C, London's
 // clock, no sensors yet) on the console and on /today.
-function ukTrial() {
-  const o = realDemo({ trial: true });
-  o.temperature_unit = "C";
-  o.time_zone = "Europe/London";
-  o.watched_since = null;
-  o.tenant = { ...o.tenant, company_name: "The Copper Kettle", contact_name: "Alfie Doe", contact_phone: "+44 7700 900111",
-    temperature_unit: "C", country: "GB", plan: "trial", plan_name: "Trial", seats_used: 0, seats_total: 5, seats_remaining: 5, voice_escalation: false };
-  o.sensors = []; o.incidents = []; o.sites = []; o.site_wide_alerts = [];
-  o.summary = { ...o.summary, sensors_total: 0, sensors_online: 0, sensors_breaching: 0, open_incidents: 0, unanswered_incidents: 0, readings_logged: 0 };
-  o.account = { ...o.account, on_trial: true, plan: "trial", days_to_expiry: 14, under_contract: false, has_contract: false,
-    expires_at: new Date(Date.now() + 14 * 24 * 3600 * 1000).toISOString() };
-  o.subscription = { ...o.subscription, plan: "trial", plan_name: "Trial", units_total: 0, line_items: [], monthly_total_usd: 0,
-    after_trial: { plan_name: "Starter", monthly_total_usd: 59 } };
-  o.entitlements = { voice_escalation: false, predictive_forecasting: false, calls: { mode: "trial", left: 5, total: 5,
-    words: "Your free trial includes 5 phone calls (about a minute each) so you can hear what an alert call sounds like; 5 left. After that, alerts are texts only until you move to a plan with calls (Growth)." } };
-  o.first_day = { done: 0, total: 4, steps: (o.first_day.steps || []).map((s) => ({ ...s, done: false })) };
-  o.this_month = { alerts: 0, answered: 0, food_kept: 0, food_thrown: 0, food_answers: [] };
-  o.texted_first_names = ["Alfie"];
-  o.texted_by_rotation = false;
-  o.recent_loss = null;
-  return o;
-}
-const UK_PEOPLE = [{ name: "Alfie", role: "owner" }];
-const UK_LIST = [{ name: "Alfie", active: true, texts: true, calls: true }];
 const R28_AT = {
   v: () => chatAt("/", { signedIn: false }),
   o: () => chatAt("/console", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
@@ -5632,13 +5490,14 @@ function lead28(want, text) {
   return leadOk(want, text);
 }
 async function scoreLeads28(table, at) {
+  const pages = {};
   const got = await scoreFit(table, at);
   for (const [words, , lead] of table) {
     if (!lead) continue;
     for (const who of Object.keys(at)) {
       const want = typeof lead === "string" || lead instanceof RegExp ? lead : lead[who];
       if (!want) continue;
-      const chat = at[who]();
+      const chat = pages[who] || (pages[who] = at[who]());
       const r = chat.send(words);
       const text = r.promise ? await r.promise : r.text;
       if (r.label && !lead28(want, text)) {
@@ -5878,7 +5737,7 @@ const DIRECT = [
   ["do I need to put a card in", /^No\b/], ["is there a setup fee", /^No setup fee/], ["do you have a free trial", /^Yes\b/],
   ["can I see temperatures in celsius", /^Yes\b/], ["is it fahrenheit only", /^No\b/], ["can i cancel any time", /^Yes\b/],
   ["is any sensor offline", /^(?:All 20 are online|You have no sensors yet)/], ["were there any alerts in october", /^No, there were no readings in October/],
-  ["do bluetooth sensors work", /^Only through a gateway or hub/], ["can i talk to a real person", /^Yes: write to/],
+  ["do bluetooth sensors work", /^Only through a gateway or hub/], ["can i talk to a real person", /^Yes: use the contact form/],
   ["is the account on uk time", /^(?:Yes|No): your account is on/], ["do we have more than one site", /^(?:Yes: 3 locations|No: no locations)/],
 ];
 test("3.51.0: a how-many, which-plan, yes-or-no or is-there question is answered in its first sentence", async () => {
@@ -5937,8 +5796,9 @@ test("3.51.0: the reviewer's misses and wrong answers are put right, true to the
     assert.match(calls.text, /^\*\*5 of your free trial's 5 phone calls are left\*\*/);
     const person = await ask(v(), "can i talk to a real person");
     assert.equal(person.topic, "human");
-    assert.match(person.text, /\[How do I get help\?\]\(\/help#help\)/);
-    assert.match((await ask(chatAt("/", { signedIn: false, data: { supportEmail: "help@kryozyn.example" } }), "can i talk to a real person")).text, /^\*\*Yes: write to help@kryozyn\.example\.\*\*/);
+    // 3.52.0: the contact form on the help page, for anyone.
+    assert.match(person.text, /\[Open the contact form\]\(\/help#contact\)/);
+    assert.match((await ask(chatAt("/", { signedIn: false, data: { supportEmail: "help@kryozyn.example" } }), "can i talk to a real person")).text, /^\*\*Yes: use the contact form on the help page, or write to help@kryozyn\.example\.\*\*/);
     assert.match((await ask(v(), "how much would it cost me for one little coffee shop")).text, /^\*\*One café or shop: Starter, \$59 a month\*\*/);
     const mill = await ask(o(), "what happened with the walk-in freezer at Old Mill");
     const last = await ask(o(), "when did the Old Mill walk-in freezer last go off");
@@ -5960,7 +5820,7 @@ test("3.51.0: the reviewer's misses and wrong answers are put right, true to the
     assert.match((await ask(o(), "when does my plan renew")).text, /^\*\*Your plan renews with your next bill, on Dec 20, 2026\*\*/);
     assert.match((await ask(o(), "do we have quiet hours set")).text, /^\*\*Nobody on Who gets alerts has quiet hours\*\*/);
     const withQuiet = DEMO_FIXTURE.alert_list.map((c) => (c.name === "Priya" ? { ...c, quiet: "22:00 to 07:00 America/Chicago" } : c));
-    assert.match((await ask(chatAt("/console", { overview: realDemo(), alertList: withQuiet }), "does anyone have quiet hours")).text, /^\*\*Priya \(22:00 to 07:00 America\/Chicago\) has quiet hours\.\*\*/);
+    assert.match((await ask(chatAt("/console", { overview: realDemo(), alertList: withQuiet }), "does anyone have quiet hours")).text, /^\*\*Priya \(22:00 to 07:00 America\/Chicago\) has quiet hours[.;]/);
     assert.match((await ask(o(), "what are the limits on our units")).text, /^\*\*Your 20 units are on \d limits\*\*/);
     // 3. Direct answers first.
     assert.match((await ask(t(), "we're a pub with a beer cellar and 2 fridges, which plan")).text, /^\*\*Starter: up to 3 units, so 2 fridges plus the cellar fits\.\*\*/);

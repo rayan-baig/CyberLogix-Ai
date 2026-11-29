@@ -211,7 +211,7 @@ def operator_factory(api, tenant_factory):
     """
 
     def _make(plan="enterprise", company_name="Acme Cold Storage",
-              email="dana@example.com", full_name="Dana Reyes",
+              email="dana@co.example", full_name="Dana Reyes",
               password="correct-horse-battery"):
         key_headers, tenant = tenant_factory(plan=plan, company_name=company_name)
         created = api.post(
@@ -252,7 +252,7 @@ def tenant_factory(api):
                 "company_name": company_name,
                 "contact_name": "Dana Reyes",
                 "contact_phone": "+1-555-0100",
-                "contact_email": "ops@example.com",
+                "contact_email": "ops@co.example",
                 "plan": plan,
             },
         )
@@ -354,7 +354,7 @@ def owner_headers(api):
     need those say so through this.
     """
 
-    def _make(key_headers, email="owner@example.com"):
+    def _make(key_headers, email="owner@co.example"):
         made = api.post(
             "/api/accounts/bootstrap",
             headers=key_headers,

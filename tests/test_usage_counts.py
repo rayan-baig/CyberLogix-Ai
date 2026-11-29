@@ -137,7 +137,7 @@ def test_the_pricing_calculator_is_not_counted():
 def test_a_day_holds_numbers_and_nothing_else(api, tenant_factory, sensor_factory):
     headers, tenant = tenant_factory()
     sensor_factory(headers, "RACK-01")
-    api.get("/help", headers={"Cookie": "who=dana@example.com",
+    api.get("/help", headers={"Cookie": "who=dana@co.example",
                               "User-Agent": "dana-phone"})
     [row] = STORE._db.all(usage.KIND)
     assert set(row) <= {"day"} | set(usage.EVENTS)

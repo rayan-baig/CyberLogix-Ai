@@ -363,7 +363,7 @@ def test_the_move_is_dated_when_it_happens():
     """The plan change row the bill reads is written by the store itself,
     for an operator-led change as much as a self-service one."""
     tenant = STORE.create_tenant(company_name="X", contact_name="Y", contact_phone="+15550100",
-                                 contact_email="x@example.com", plan="starter")
+                                 contact_email="x@co.example", plan="starter")
     before = utc_now()
     STORE.change_plan(tenant, "growth", extend_term=False)
     [change] = STORE.plan_changes(tenant.tenant_id)

@@ -378,7 +378,7 @@ def test_password_reset_with_mail_off_is_queued_single_use_expiring_and_signs_ou
     # Once SMTP is configured the queue delivers it.
     sent = []
     monkeypatch.setattr(no_smtp, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(no_smtp, "MAIL_FROM", "hub@example.com")
+    monkeypatch.setattr(no_smtp, "MAIL_FROM", "hub@co.example")
     monkeypatch.setattr(no_smtp, "_transport", sent.append)
     assert no_smtp.flush_queue()["sent"] >= 1
     assert any(token in m.get_body(preferencelist=("plain",)).get_content() for m in sent)

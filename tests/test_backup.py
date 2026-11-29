@@ -40,7 +40,7 @@ def _populate(store, count=3):
             company_name=f"Company {index}",
             contact_name="Dana",
             contact_phone="+15550100",
-            contact_email=f"d{index}@example.com",
+            contact_email=f"d{index}@co.example",
             plan="growth",
         )
     return store

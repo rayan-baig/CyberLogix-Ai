@@ -258,7 +258,8 @@ def test_no_model_name_is_written_anywhere():
     files = [PILOT / n for n in CORE] + [
         ROOT / "static" / n for n in ("pilot-kryozyn.js", "pilot-kryozyn-pack.js")] + [
         ROOT / "docs/PILOT.md", ROOT / "alertkey.py", ROOT / "tests/js/pilot.test.js",
-        ROOT / "tests/js/kryozyn-pilot.test.js", ROOT / "tests/test_alert_ai_key.py"]
+        ROOT / "tests/js/kryozyn-pilot.test.js", ROOT / "tests/js/kryozyn-pilot-r29.test.js",
+        ROOT / "tests/js/pilot-harness.js", ROOT / "tests/test_alert_ai_key.py"]
     for f in files:
         hits = MODEL_NAMES.findall(f.read_text())
         assert not hits, (f.name, hits)
@@ -351,7 +352,7 @@ def test_pilot_in_node():
         ROOT / "static" / n for n in ("pilot-kryozyn.js", "pilot-kryozyn-pack.js", "console.js")]
     for script in scripts:
         subprocess.run([node, "--check", str(script)], check=True)
-    for suite in ("pilot.test.js", "kryozyn-pilot.test.js"):
+    for suite in ("pilot.test.js", "kryozyn-pilot.test.js", "kryozyn-pilot-r29.test.js"):
         result = subprocess.run([node, "--test", "--test-reporter=tap", str(ROOT / "tests/js" / suite)],
                                 capture_output=True, text=True, timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr

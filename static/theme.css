@@ -2079,3 +2079,8 @@ details.addons[open] > summary { margin-bottom: 4px; }
    a key." is not said to a visitor under a question Pilot can't answer
    (pilot-kryozyn.js marks the page): the account holder adds the key. */
 html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
+/* 3.52.0: nor to anyone. Pilot answers every typed question under it
+   now, with the honest note when nothing fits; the core's own note is
+   left for the rare question with no words in it, and the line under it
+   read as a promise of an answer. */
+.pilot-nokey-row .pilot-waiting-line { display: none; }

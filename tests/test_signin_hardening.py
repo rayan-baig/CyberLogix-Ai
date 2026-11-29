@@ -209,8 +209,8 @@ def test_a_copy_of_the_database_holds_no_working_session(api, tmp_path):
 
     path = str(tmp_path / "hub.sqlite3")
     store = HubStore(db=Database(path))
-    tenant = store.create_tenant("A", "n", "+1", "a@example.com", "growth")
-    user = store.create_user(tenant.tenant_id, "dana@example.com", "Dana", "owner", "correct-horse")
+    tenant = store.create_tenant("A", "n", "+1", "a@co.example", "growth")
+    user = store.create_user(tenant.tenant_id, "dana@co.example", "Dana", "owner", "correct-horse")
     session = store.start_session(user)
     con = sqlite3.connect(path)
     everything = ""
@@ -230,8 +230,8 @@ def test_a_session_stored_before_hashing_survives_the_upgrade(tmp_path):
 
     path = str(tmp_path / "hub.sqlite3")
     store = HubStore(db=Database(path))
-    tenant = store.create_tenant("A", "n", "+1", "a@example.com", "growth")
-    user = store.create_user(tenant.tenant_id, "dana@example.com", "Dana", "owner", "correct-horse")
+    tenant = store.create_tenant("A", "n", "+1", "a@co.example", "growth")
+    user = store.create_user(tenant.tenant_id, "dana@co.example", "Dana", "owner", "correct-horse")
     store._db.put("session", "cls_legacy_plain_token", {
         "token": "cls_legacy_plain_token", "user_id": user.user_id, "tenant_id": tenant.tenant_id,
         "issued_at": iso(utc_now()), "expires_at": iso(utc_now() + timedelta(hours=4))})

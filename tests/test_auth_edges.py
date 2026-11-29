@@ -64,10 +64,10 @@ def test_an_expired_contract_cannot_ingest(api, operator_factory,
 def viewer_of(api, operator_factory, **kwargs):
     headers, tenant, _ = operator_factory(**kwargs)
     api.post("/api/accounts/users", headers=headers,
-             json={"email": "viewer@example.com", "full_name": "Val",
+             json={"email": "viewer@co.example", "full_name": "Val",
                    "role": "viewer", "password": "correct-horse-battery"})
     token = api.post("/api/accounts/login",
-                     json={"email": "viewer@example.com",
+                     json={"email": "viewer@co.example",
                            "password": "correct-horse-battery"}).json()["token"]
     return headers, {"Authorization": f"Bearer {token}"}, tenant
 
@@ -84,7 +84,7 @@ def test_a_viewer_can_read_but_never_write(api, operator_factory,
         ("post", "/api/contacts", {"full_name": "P", "phone": "+15550001"}),
         ("post", "/api/webhooks", {"kind": "slack",
                                    "target": "https://hooks.slack.com/a/b/c"}),
-        ("post", "/api/accounts/users", {"email": "x@example.com",
+        ("post", "/api/accounts/users", {"email": "x@co.example",
                                          "full_name": "X", "role": "owner",
                                          "password": "correct-horse-battery"}),
     ]
@@ -100,10 +100,10 @@ def test_an_operator_cannot_do_an_owners_work(api, operator_factory,
     """Billing and account administration are the owner's, not the shift's."""
     owner, tenant, _ = operator_factory()
     api.post("/api/accounts/users", headers=owner,
-             json={"email": "ops@example.com", "full_name": "Sam",
+             json={"email": "ops@co.example", "full_name": "Sam",
                    "role": "operator", "password": "correct-horse-battery"})
     token = api.post("/api/accounts/login",
-                     json={"email": "ops@example.com",
+                     json={"email": "ops@co.example",
                            "password": "correct-horse-battery"}).json()["token"]
     operator = {"Authorization": f"Bearer {token}"}
     sensor_factory(owner, sensor_id="FRZ-1", vertical="restaurant")
@@ -119,7 +119,7 @@ def test_an_operator_cannot_do_an_owners_work(api, operator_factory,
     # no tenant role reaches them at all. The check for that lives in
     # test_invoicing.py.
     assert api.post("/api/accounts/users", headers=operator,
-                    json={"email": "z@example.com", "full_name": "Z",
+                    json={"email": "z@co.example", "full_name": "Z",
                           "role": "owner",
                           "password": "correct-horse-battery"}).status_code == 403
 

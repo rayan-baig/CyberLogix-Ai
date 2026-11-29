@@ -221,7 +221,7 @@ def test_an_owner_can_add_someone_who_can_sign_in(api, demo):
     assert '$("user-add").hidden = !(state.user && state.user.role === "owner");' in CONSOLE_JS
     # What the form sends is what the endpoint takes.
     resp = api.post("/api/accounts/users", headers=_owner(api), json={
-        "full_name": "Jo Example", "email": "jo@example.com", "role": "operator", "password": "first-pass-123"})
+        "full_name": "Jo Example", "email": "jo@co.example", "role": "operator", "password": "first-pass-123"})
     assert resp.status_code == 201, resp.text
 
 

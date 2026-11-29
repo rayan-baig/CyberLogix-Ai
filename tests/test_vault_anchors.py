@@ -183,6 +183,6 @@ def test_the_owner_reads_whether_the_proof_link_is_live_and_nobody_else_does(
     page = api.get(on["url"])
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
 
-    other, _, _ = operator_factory(company_name="Someone Else", email="eve@example.com")
+    other, _, _ = operator_factory(company_name="Someone Else", email="eve@co.example")
     theirs = api.get("/api/certificate", headers=other).json()
     assert theirs["live"] is False and theirs["url"] is None

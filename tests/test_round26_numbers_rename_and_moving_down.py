@@ -193,9 +193,9 @@ def test_a_viewer_cant_rename(api, operator_factory, sensor_factory):
     headers, _, _ = operator_factory()
     sensor_factory(headers, sensor_id="BAR-1", vertical="restaurant", location="Bar fridge")
     made = api.post("/api/accounts/users", headers=headers, json={
-        "email": "theo@example.com", "full_name": "Theo", "password": "correct-horse-battery", "role": "viewer"})
+        "email": "theo@co.example", "full_name": "Theo", "password": "correct-horse-battery", "role": "viewer"})
     assert made.status_code == 201, made.text
-    token = api.post("/api/accounts/login", json={"email": "theo@example.com", "password": "correct-horse-battery"}).json()["token"]
+    token = api.post("/api/accounts/login", json={"email": "theo@co.example", "password": "correct-horse-battery"}).json()["token"]
     resp = api.post("/api/licenses/me/sensors/BAR-1/name", headers={"Authorization": f"Bearer {token}"},
                     json={"location_name": "Mine"})
     assert resp.status_code == 403
@@ -234,7 +234,7 @@ def test_moving_down_only_goes_down(api, operator_factory):
     headers, _, _ = operator_factory(plan="growth")
     up = api.post("/api/licenses/me/plan/move-down", headers=headers, json={"plan": "enterprise"})
     assert up.status_code == 409 and "isn't a move down" in up.json()["detail"]
-    trial_headers, _, _ = operator_factory(plan="trial", company_name="Trial Cafe", email="t@example.com")
+    trial_headers, _, _ = operator_factory(plan="trial", company_name="Trial Cafe", email="t@co.example")
     trial = api.post("/api/licenses/me/plan/move-down", headers=trial_headers, json={"plan": "starter"})
     assert trial.status_code == 409
 

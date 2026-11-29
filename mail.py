@@ -318,6 +318,9 @@ MUST_SEND = (
     # A business asking to move down a plan at renewal (licenses.py,
     # 3.49.0), to the operator who makes the move: their own work.
     "move-down:",
+    # A message from the help page's contact form (contactform.py, 3.52.0),
+    # to the operator who answers it: their own work.
+    "contact-form:",
 )
 
 # Mail that is neither must-send nor marketing says where its reader

@@ -114,7 +114,7 @@ def test_a_report_made_before_keeps_verifying():
 
 
 def test_a_uk_signup_starts_in_celsius_on_the_london_clock(api):
-    made = _signup(api, "uk@example.com", "07700 900123", country="GB", zone="Europe/London")
+    made = _signup(api, "uk@co.example", "07700 900123", country="GB", zone="Europe/London")
     tenant = STORE.get_tenant(made["tenant"]["tenant_id"])
     assert made["tenant"]["temperature_unit"] == "C"
     assert tenant.temperature_unit == "C"
@@ -124,7 +124,7 @@ def test_a_uk_signup_starts_in_celsius_on_the_london_clock(api):
 
 
 def test_a_us_signup_is_unchanged(api):
-    made = _signup(api, "us@example.com", "(312) 555-0142", country="US", zone="America/Chicago")
+    made = _signup(api, "us@co.example", "(312) 555-0142", country="US", zone="America/Chicago")
     tenant = STORE.get_tenant(made["tenant"]["tenant_id"])
     assert tenant.temperature_unit == "F"
     assert tenant.time_zone == ""
@@ -188,7 +188,7 @@ def _user(client, owner_headers, email, role):
 def test_an_owner_changes_a_role_in_place_and_it_is_written_down(api, tenant_factory, owner_headers):
     headers, _ = tenant_factory()
     owner = owner_headers(headers)
-    theo = _user(api, owner, "theo@example.com", "viewer")
+    theo = _user(api, owner, "theo@co.example", "viewer")
     got = api.post(f"/api/accounts/users/{theo['user_id']}/role", headers=owner, json={"role": "operator"})
     assert got.status_code == 200, got.text
     assert got.json()["role"] == "operator"
@@ -203,7 +203,7 @@ def test_the_last_owner_cannot_be_made_something_else(api, tenant_factory, owner
     me = api.get("/api/accounts/me", headers=owner).json()["user"]
     got = api.post(f"/api/accounts/users/{me['user_id']}/role", headers=owner, json={"role": "viewer"})
     assert got.status_code == 409
-    other = _user(api, owner, "second@example.com", "owner")
+    other = _user(api, owner, "second@co.example", "owner")
     # Two owners: the other can be made an operator; then this one is the
     # last owner, and the server says no to making the other one's change
     # leave nobody (the only owner left can't be changed by anyone).

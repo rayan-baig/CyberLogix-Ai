@@ -36,7 +36,7 @@ def business(api, operator_factory, sensor_factory, configured_twilio):
     """A business with a two-person roster and a walk-in that has failed."""
     configured_twilio()
 
-    def _make(company="Harbor Grill", email="owner@example.com",
+    def _make(company="Harbor Grill", email="owner@co.example",
               phones=("+1-555-0111", "+1-555-0112"), sensor_id="WALKIN-1"):
         headers, tenant, _ = operator_factory(company_name=company, email=email)
         for index, phone in enumerate(phones):
@@ -100,7 +100,7 @@ def test_a_number_on_another_business_cannot_silence_this_one(api, business):
     """Two businesses, two rosters. A cook at the bakery replying 1 only
     reaches the bakery's alert, never the grill's."""
     _, _, grill = business()
-    _, _, bakery = business(company="Harbor Bakery", email="baker@example.com",
+    _, _, bakery = business(company="Harbor Bakery", email="baker@co.example",
                             phones=("+1-555-0222",), sensor_id="BAKERY-1")
 
     resp = _reply(api, "+15550222", "1")
@@ -112,7 +112,7 @@ def test_a_number_on_another_business_cannot_silence_this_one(api, business):
 
 def test_a_number_on_a_roster_with_no_open_alert_is_told_so(api, business):
     _, _, grill = business()
-    _business_two = business(company="Harbor Bakery", email="baker@example.com",
+    _business_two = business(company="Harbor Bakery", email="baker@co.example",
                              phones=("+1-555-0222",), sensor_id="BAKERY-1")
     STORE.resolve_incident(STORE.get_incident(_business_two[2]), "test")
 

@@ -217,13 +217,13 @@ def test_the_site_address_is_asked_for_and_goes_on_every_pack(api, break_gemini)
 
 
 def test_a_viewer_cannot_change_the_site_address(api, operator_factory):
-    owner, _, _ = operator_factory(email="owner@example.com")
+    owner, _, _ = operator_factory(email="owner@co.example")
     made = api.post("/api/accounts/users", headers=owner, json={
-        "email": "viewer@example.com", "full_name": "Viewer", "password": "correct-horse-battery",
+        "email": "viewer@co.example", "full_name": "Viewer", "password": "correct-horse-battery",
         "role": "viewer"})
     assert made.status_code in (200, 201), made.text
     token = api.post("/api/accounts/login", json={
-        "email": "viewer@example.com", "password": "correct-horse-battery"}).json()["token"]
+        "email": "viewer@co.example", "password": "correct-horse-battery"}).json()["token"]
     got = api.post("/api/claims/site-address", headers={"Authorization": f"Bearer {token}"},
                    json={"address": "1 Main St"})
     assert got.status_code == 403

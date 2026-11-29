@@ -45,7 +45,7 @@ from typing import Any, Deque, Dict, List, Optional
 from collections import deque
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 import phones
 from accounts import MIN_PASSWORD_LENGTH
@@ -154,12 +154,31 @@ def reset_rate_limits() -> None:
         _all.clear()
 
 
+# The domains kept for examples (RFC 2606), refused at sign-up (3.52.0).
+RESERVED_EXAMPLE_DOMAINS = ("example.com", "example.org", "example.net")
+EXAMPLE_EMAIL_WORDS = "Please use a real email address you can get mail at."
+
+
 class SignupRequest(BaseModel):
     """Everything needed to become a customer, and nothing else.
 
     There is deliberately no `plan` field. A public caller cannot choose
     what they are given.
     """
+
+    # 3.52.0: example.com, example.org and example.net (and anything under
+    # them) are reserved for examples (RFC 2606): no mail is ever read
+    # there, so a business signed up on one could never get its alerts'
+    # mail or reset its password. The validator let them through; the
+    # same plain sentence as any made-up address says so. The demo
+    # account and seed data are made directly, not through sign-up.
+    @field_validator("email")
+    @classmethod
+    def _not_an_example_domain(cls, value: str) -> str:
+        domain = str(value).rsplit("@", 1)[-1].strip().lower().rstrip(".")
+        if any(domain == d or domain.endswith("." + d) for d in RESERVED_EXAMPLE_DOMAINS):
+            raise ValueError(EXAMPLE_EMAIL_WORDS)
+        return value
 
     company_name: str = Field(..., min_length=1, max_length=160)
     full_name: str = Field(..., min_length=1, max_length=120)

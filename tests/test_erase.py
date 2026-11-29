@@ -39,7 +39,7 @@ def _erase(api, headers, company, password=PASSWORD):
 
 def test_the_download_has_everything_and_no_secrets(api, operator_factory, sensor_factory):
     headers, tenant = _estate(api, operator_factory, sensor_factory,
-                              "Acme Cold Storage", "dana@example.com", "FRZ-1")
+                              "Acme Cold Storage", "dana@co.example", "FRZ-1")
     resp = api.get("/api/accounts/business/export", headers=headers)
     assert resp.status_code == 200, resp.text
     assert "attachment" in resp.headers["content-disposition"]
@@ -48,7 +48,7 @@ def test_the_download_has_everything_and_no_secrets(api, operator_factory, senso
     records = body["records"]
     assert len(records["reading"]) == 3
     assert records["sensor"][0]["sensor_id"] == "FRZ-1"
-    assert records["user"][0]["email"] == "dana@example.com"
+    assert records["user"][0]["email"] == "dana@co.example"
     text = json.dumps(body)
     for secret in ("password_hash", "key_hash", "token_hash", "ingest_key_hash", "scrypt"):
         assert secret not in text, secret
@@ -56,7 +56,7 @@ def test_the_download_has_everything_and_no_secrets(api, operator_factory, senso
 
 def test_a_wrong_name_or_password_deletes_nothing(api, operator_factory, sensor_factory):
     headers, tenant = _estate(api, operator_factory, sensor_factory,
-                              "Acme Cold Storage", "dana@example.com", "FRZ-1")
+                              "Acme Cold Storage", "dana@co.example", "FRZ-1")
     assert _erase(api, headers, "Acme").status_code == 400
     assert _erase(api, headers, "Acme Cold Storage", "guess").status_code == 403
     assert STORE.get_tenant(tenant["tenant_id"]) is not None
@@ -65,12 +65,12 @@ def test_a_wrong_name_or_password_deletes_nothing(api, operator_factory, sensor_
 
 def test_only_an_owner_can(api, operator_factory, sensor_factory):
     headers, tenant = _estate(api, operator_factory, sensor_factory,
-                              "Acme Cold Storage", "dana@example.com", "FRZ-1")
+                              "Acme Cold Storage", "dana@co.example", "FRZ-1")
     api.post("/api/accounts/users", headers=headers, json={
-        "email": "sam@example.com", "full_name": "Sam Cole", "password": "another-long-password",
+        "email": "sam@co.example", "full_name": "Sam Cole", "password": "another-long-password",
         "role": "operator"})
     sam = api.post("/api/accounts/login",
-                   json={"email": "sam@example.com", "password": "another-long-password"})
+                   json={"email": "sam@co.example", "password": "another-long-password"})
     sam_headers = {"Authorization": f"Bearer {sam.json()['token']}"}
     assert api.get("/api/accounts/business/export", headers=sam_headers).status_code == 403
     assert _erase(api, sam_headers, "Acme Cold Storage", "another-long-password").status_code == 403
@@ -79,9 +79,9 @@ def test_only_an_owner_can(api, operator_factory, sensor_factory):
 
 def test_delete_removes_it_all_and_leaves_the_neighbour_alone(api, operator_factory, sensor_factory):
     headers, tenant = _estate(api, operator_factory, sensor_factory,
-                              "Acme Cold Storage", "dana@example.com", "FRZ-1")
+                              "Acme Cold Storage", "dana@co.example", "FRZ-1")
     other_headers, other = _estate(api, operator_factory, sensor_factory,
-                                   "Other Foods", "olu@example.com", "FRZ-9")
+                                   "Other Foods", "olu@co.example", "FRZ-9")
     assert _rows_naming(tenant["tenant_id"])
 
     resp = _erase(api, headers, "  acme cold storage ")
@@ -98,7 +98,7 @@ def test_delete_removes_it_all_and_leaves_the_neighbour_alone(api, operator_fact
     # The session that did it is over, and the email no longer signs in.
     assert api.get("/api/accounts/me", headers=headers).status_code == 401
     assert api.post("/api/accounts/login", json={
-        "email": "dana@example.com", "password": PASSWORD}).status_code == 401
+        "email": "dana@co.example", "password": PASSWORD}).status_code == 401
 
     # The neighbour is untouched.
     assert STORE.get_tenant(other["tenant_id"]) is not None
@@ -109,16 +109,16 @@ def test_delete_removes_it_all_and_leaves_the_neighbour_alone(api, operator_fact
 def test_the_api_key_stops_working(api, tenant_factory, sensor_factory):
     key_headers, tenant = tenant_factory(company_name="Keyed Co")
     api.post("/api/accounts/bootstrap", headers=key_headers, json={
-        "email": "k@example.com", "full_name": "K", "password": PASSWORD, "role": "owner"})
+        "email": "k@co.example", "full_name": "K", "password": PASSWORD, "role": "owner"})
     token = api.post("/api/accounts/login",
-                     json={"email": "k@example.com", "password": PASSWORD}).json()["token"]
+                     json={"email": "k@co.example", "password": PASSWORD}).json()["token"]
     assert _erase(api, {"Authorization": f"Bearer {token}"}, "Keyed Co").status_code == 200
     assert api.get("/api/licenses/me", headers=key_headers).status_code == 401
 
 
 def test_bills_are_kept_and_an_unpaid_one_blocks_it(api, operator_factory, sensor_factory):
     headers, tenant = _estate(api, operator_factory, sensor_factory,
-                              "Acme Cold Storage", "dana@example.com", "FRZ-1")
+                              "Acme Cold Storage", "dana@co.example", "FRZ-1")
     issued = api.post("/api/invoices", params={"tenant_id": tenant["tenant_id"]}, headers=ADMIN,
                       json={"include_add_ons": "", "include_setup": False, "period_days": 30})
     assert issued.status_code == 201, issued.text
@@ -191,7 +191,7 @@ def test_the_download_hides_vendor_passwords_hook_urls_and_reset_links(api, oper
         "kind": "generic", "target": "https://hooks.example.com/very-secret-path", "label": "Ops"})
     assert hook.status_code in (200, 201), hook.text
     STORE._db.put("mail", "MSG-X", {"message_id": "MSG-X", "tenant_id": tid, "sensitive": True,
-                  "to_address": "sam@example.com", "subject": "Reset", "body": "https://x/reset?t=abc123"})
+                  "to_address": "sam@co.example", "subject": "Reset", "body": "https://x/reset?t=abc123"})
     text = api.get("/api/accounts/business/export", headers=headers).text
     for secret in ("vendor-secret", "very-secret-path", "abc123"):
         assert secret not in text, secret

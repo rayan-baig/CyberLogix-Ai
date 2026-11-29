@@ -143,7 +143,7 @@ def test_one_tenant_cannot_sign_off_another_ones_excursion(
 ):
     _, incident = excursion
     other, _ = tenant_factory(plan="enterprise", company_name="Someone Else")
-    theirs = {**other, **owner_headers(other, email="them@example.com")}
+    theirs = {**other, **owner_headers(other, email="them@co.example")}
 
     refused = api.post(f"/api/voice/corrective-action/{incident.incident_id}",
                        headers=theirs, json={"action": "Nothing to do with me"})

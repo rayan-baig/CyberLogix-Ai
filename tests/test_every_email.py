@@ -38,7 +38,7 @@ from store import STORE, utc_now
 
 ROOT = Path(__file__).resolve().parent.parent
 FOOTER = "Kryozyn is a product of MTRX Horizyn."
-OWNER = "ops@example.com"
+OWNER = "ops@co.example"
 OPERATOR = "founder@kryozyn.example"
 ERRORS = "errors@kryozyn.example"
 
@@ -132,6 +132,9 @@ def _send_every_kind(api, tenant_factory, owner_headers, sensor_factory):
     the_tenant = STORE.get_tenant(tenant["tenant_id"])
     assert api.post("/api/licenses/me/plan/move-down", headers=owner,
                     json={"plan": "growth"}).status_code == 200      # move-down
+    assert api.post("/api/help/contact", json={
+        "name": "Sam Doe", "email": "sam@diner.example",
+        "message": "Do you have a sensor for a chest freezer?"}).status_code == 202  # contact-form
     import contracts
 
     contracts.send_renewal_reminder(                                 # renewal
@@ -296,6 +299,7 @@ KINDS = {
     "repair-statement:": "must",
     "pause-reminder:": "must",
     "move-down:": "must",
+    "contact-form:": "must",
     "repair-application:": "manage",
     "repair-dispute:": "manage",
     "licence-alert:": "manage",

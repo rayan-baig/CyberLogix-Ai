@@ -161,12 +161,12 @@ def test_viewer_cannot_edit_the_roster(api, operator_factory):
     api.post(
         "/api/accounts/users",
         headers=owner,
-        json={"email": "v@example.com", "full_name": "Vic", "role": "viewer",
+        json={"email": "v@co.example", "full_name": "Vic", "role": "viewer",
               "password": "a-long-viewer-password"},
     )
     login = api.post(
         "/api/accounts/login",
-        json={"email": "v@example.com", "password": "a-long-viewer-password"},
+        json={"email": "v@co.example", "password": "a-long-viewer-password"},
     ).json()
     viewer = {"Authorization": f"Bearer {login['token']}"}
 
@@ -180,8 +180,8 @@ def test_viewer_cannot_edit_the_roster(api, operator_factory):
 
 
 def test_roster_is_scoped_to_the_tenant(api, operator_factory):
-    alice, _, _ = operator_factory(company_name="Alice", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="Bob", email="b@example.com")
+    alice, _, _ = operator_factory(company_name="Alice", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="Bob", email="b@co.example")
     contact = add(api, alice, "Alice contact", "+15550001")
 
     assert api.get("/api/contacts", headers=bob).json()["count"] == 0

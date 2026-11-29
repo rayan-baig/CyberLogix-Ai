@@ -184,10 +184,10 @@ def test_buying_is_an_owners_decision(api, tenant_factory, sensor_factory,
                                       owner_headers, contracted):
     headers, _ = contracted
     api.post("/api/accounts/users", headers=headers,
-             json={"email": "ops@example.com", "full_name": "Sam",
+             json={"email": "ops@co.example", "full_name": "Sam",
                    "role": "operator", "password": "correct-horse-battery"})
     token = api.post("/api/accounts/login", json={
-        "email": "ops@example.com", "password": "correct-horse-battery"
+        "email": "ops@co.example", "password": "correct-horse-battery"
     }).json()["token"]
     resp = api.post("/api/contracts/add-ons",
                     headers={"Authorization": f"Bearer {token}"},

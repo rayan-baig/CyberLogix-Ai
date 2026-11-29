@@ -124,7 +124,7 @@ def test_generation_is_audited_under_the_operator(
 
     trail = api.get("/api/accounts/audit", headers=headers).json()
     entry = [e for e in trail["entries"] if e["action"] == "shortcut.generated"][0]
-    assert entry["actor"] == "Dana Reyes <dana@example.com>"
+    assert entry["actor"] == "Dana Reyes <dana@co.example>"
     assert "Health Inspector Temperature Log" in entry["detail"]
 
 

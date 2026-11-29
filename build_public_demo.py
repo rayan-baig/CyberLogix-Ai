@@ -736,6 +736,13 @@ def build_help(served: str) -> str:
     # "Sign in" or "Your console" (signedin.js): the copy has neither a
     # session nor a console to sign in to, and its nav drops the link.
     page = re.sub(r'<script src="/static/signedin\.js[^"]*" defer></script>\n?', "", page)
+    # The contact form (3.52.0) posts to the server, which the copy hasn't
+    # got: its section says where the real one is instead, and its script
+    # goes.
+    page = re.sub(r'<script src="/static/contact\.js[^"]*" defer></script>\n?', "", page)
+    page = re.sub(r'<form id="contact-form".*?</form>',
+                  '<p class="small">This is a copy of the help page: the form to write to '
+                  'a person is on the real one.</p>', page, flags=re.S)
     # The sensor guides' folds: the script that opens the one a link names,
     # written in like circuit.js (/help/sensors only).
     folds = '<script src="/static/help-sensors.js" defer></script>\n'

@@ -164,15 +164,15 @@ def test_only_this_business_and_not_a_viewer_can_set_a_serial(api, operator_fact
     headers, _, _ = operator_factory(plan="trial")
     sensor_factory(headers, sensor_id="A-1", vertical="restaurant", location="Walk-in")
     other, _, _ = operator_factory(plan="trial", company_name="Other Cafe",
-                                   email="other@example.com")
+                                   email="other@co.example")
     assert api.post("/api/licenses/me/sensors/A-1/serial", headers=other,
                     json={"external_device_sn": "X"}).status_code == 404
     invited = api.post("/api/accounts/users", headers=headers, json={
-        "email": "viewer@example.com", "full_name": "Val Viewer",
+        "email": "viewer@co.example", "full_name": "Val Viewer",
         "password": "viewer-password-123", "role": "viewer"})
     assert invited.status_code == 201, invited.text
     token = api.post("/api/accounts/login", json={
-        "email": "viewer@example.com", "password": "viewer-password-123"}).json()["token"]
+        "email": "viewer@co.example", "password": "viewer-password-123"}).json()["token"]
     refused = api.post("/api/licenses/me/sensors/A-1/serial",
                        headers={"Authorization": f"Bearer {token}"},
                        json={"external_device_sn": "X"})

@@ -6,6 +6,140 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.52.0 — 2026-11-29
+
+Pilot works out a changed bill the way the invoice does, answers the
+account's own slots (how many people, a person's number, how many of a
+kind of unit), puts right a misspelt name, and gives the honest note
+rather than a near-match. Every typed question is answered under itself.
+Anyone can reach a person through a contact form on the help page.
+Sign-up refuses the example domains, the Money tab offers Starter only
+where it fits, and the Simple view names no currency. No price, brand,
+sector or currency has changed, and the agreement's text is unchanged.
+
+- **A what-if bill.** "If I add a 4th location what does my bill become",
+  "cheapest way to add a 4th site", "a café with 4 fridges after the
+  trial" and "a pub with 6 fridges and a cellar" got the plan list or the
+  bill as it is. Pilot now has one pricing function (priceFor) with the
+  server's rules: Starter's flat price for one location and its few
+  units, each location's price, the chain discount off the location
+  prices in cents with halves up (and held so a smaller chain never pays
+  more), each unit past a location's 10 at $15, not discounted, and a
+  year as 10 months. Its figures come from Pilot's script tag
+  (main.pilot_facts now carries every chain step, Starter's price and
+  its one location), and tests/test_pilot_calculator.py holds its sums
+  to pricing.quote_monthly and the invoice's parts for a grid of
+  estates. It reads a number of locations or units, a location more or
+  fewer (by ordinal, "another", "two more", "drop to 2"), a location
+  closed by name, units added at a named location, a count at each, a
+  cellar or a freezer besides, and the account's own locations and units
+  where it has them. The answer is the number first: "4 locations:
+  Growth, $596 a month (+$149)", then why ("At 5 locations, the chain
+  discount starts"), and what the account pays now. "How much for 6
+  restaurants" said $894 and that the calculator would show the discount;
+  it is $804.60, the discount worked out.
+- **Slots.** How many people (who can sign in and who gets the alerts,
+  by first name, with who is on only one of the lists); a person's number
+  (as Who gets alerts shows it to the same person: the console's and
+  /today's bridges now hand Pilot each number on the list); how many
+  freezers, walk-ins or coolers, by location; a kind's limit.
+- **Misspelt names.** "Is the frezer at old mil ok" got the honest note.
+  A word Pilot doesn't know is put right when exactly one of the
+  account's own names (its units, locations and people) or one of the
+  service's words is a letter or two from it, keeping its first letter;
+  a word it knows ("milk", "quite", "tests", "cellular") is never changed,
+  and a tie is left as typed.
+- **No near-match.** The reviewer's confident wrong answers now each get
+  their own: how many people are on the team; an insurer checking a
+  report is real (/verify, the 16-character code and the fingerprint at
+  the report's foot); read-only access for an insurer (the report's link
+  and code, and why a viewer's login is the wrong route: it sees the
+  whole console); who covers a holiday (the rotation's real turns, how to
+  change the order, and Mute); never picking a plan, and day 15 (watched
+  14 more days, then alerts stop; nothing is deleted); the normal fridge
+  limit in °C ("5°C (41°F)"; "normal" is no longer read as a unit's
+  name). The key-idea gate also covers an insurer's view.
+- **Partials put right.** A chef in Spain: "Yes: pick Spain (+34) beside
+  the number", from the phone table, with no °C, dollar or data lines.
+  On a °C account every °F figure in an answer is said in °C first
+  ("8.3°C (15°F) or more past the limit"). Quiet hours: setting them is
+  "I can't change settings, but here's exactly where", with the times
+  typed in the form's own boxes; asking leads with who has them. "Take
+  Ade off the alert list" is that step alone. "Who can see my proof
+  report" leads "Nobody until you share its link" (only an owner makes,
+  opens or lists one). "It says 46, is the food ok" uses the open alert:
+  how long it has been out, the worst reading, and the rule of thumb.
+  The inspector's log: where it is and what it holds (who answered, who
+  closed it and why, the corrective action, the food). A wine cellar
+  gets the wine and art storage trade's own range (50°F to 60°F, from
+  domain.py, on the script tag); a beer cellar is told plainly there is
+  no range of Kryozyn's to suggest. Insurer proof on the trial: Yes
+  first.
+- **Plain variants.** "Help" alone gets a short menu; prices in pounds or
+  euros are US dollars, unconverted; no US number is needed; adding a sous
+  chef who can answer alerts is the alert list and an operator sign-in;
+  a short question in German, French, Spanish, Italian or Dutch gets a
+  note that Pilot answers in English, with the price when that is what
+  was asked.
+- **Every question answered under itself.** With no key, a question none
+  of the page's items took went to the core's note, which doesn't show
+  the question: the answer before it read as the reply ("tell me a joke"
+  seemed to get the power answer), and "Your message is waiting in the
+  box" followed. While a question Pilot isn't sure of is sent, one more
+  item carries its words as its label, so the core shows the question and
+  Pilot's answer or honest note under it; the waiting line is hidden for
+  everyone.
+- **A contact form.** /help has "Write to a person": name, email and
+  message, rate limited (5 an hour per caller), kept (contactform.py; the
+  operator lists them at GET /api/help/contact-messages), and mailed to
+  the operator inbox when CYBERLOGIX_OPERATOR_EMAIL is set. A hidden
+  field catches form-filling scripts. The support address shows beside it
+  only when one is configured. The footers link to it, and Pilot's "talk
+  to a real person" points straight to it.
+- **Smaller edges.** The Money tab offered "Ask to move to Starter at
+  renewal" to 3 locations and 20 units; it now says why Starter doesn't
+  fit instead, and Pilot says the same. Sign-up refuses example.com,
+  example.org and example.net with the plain sentence ("Please use a real
+  email address you can get mail at."); the demo account and seed data
+  are made directly, and the tests sign up on .example addresses. The
+  robot keeps off the Money tab's "What you pay" header. A toast is
+  placed again as the page redraws and scrolls ("Added you" sat on the
+  next step's "Add it"). The Simple view's "worth thousands of dollars"
+  is "worth a lot of money".
+- **The method.** Round 29's table of 316 new phrasings in seven places
+  (a visitor on / and on /pricing, the demo's owner on the console and on
+  /today, a US trial with three units and the bakery alert open, the UK
+  trial in °C, and a German trial in °C with two units) first scored
+  1,090 of 2,212 right (490 confident wrong, most of them answers that
+  didn't exist yet). It passes now. Rows changed after the fixes, each
+  to what the code rightly does: a person, a location or a unit the
+  trial accounts don't have is the honest note there; a visitor's
+  account question accepts the general answer it gets (the sign-in note,
+  how the rotation works); four typo rows check the unit inside its
+  location's list rather than in the first sentence; "how many fridges
+  at Old Mill" is the locations' own count. An unseen batch of 131 (84
+  plain, 47 hard), written after, scored 554 of 588 plain (18 confident
+  wrong) and 302 of 329 hard (20 confident wrong) once before any
+  further fix; it passes now. Rows changed after that score, to what the
+  code rightly says: a visitor's "which fridges are too warm" accepts the
+  general answer for a warm fridge, a trial with no bakery fridge accepts
+  "No alert is open", a visitor's count of walk-ins accepts the sign-in
+  note, and one lead looks for the person's name in the steps rather than
+  the first sentence. Every earlier table passes: 3 rows accept this
+  round's fuller answers (who covers, a phone number Pilot doesn't have,
+  "what does it do"), and 8 assertions in 5 earlier tests follow the new
+  answers (the chain discount's real total, the contact form, quiet
+  hours' lead, Starter that doesn't fit). The Python tests sign up on
+  .example addresses, the contact form is on the authorization matrix's
+  list of public doors, and its mail is a must-send kind.
+- **A faster suite.** The pages Pilot is asked on moved to
+  tests/js/pilot-harness.js, shared by the two Node files, which node
+  --test runs side by side; the config is compiled once; a table reuses
+  one loaded page per place; the demo's times are moved without parsing
+  the file again; Pilot keeps the words it has stemmed. The old file
+  runs in about 60 seconds instead of 130.
+
+
 ## 3.51.0 — 2026-11-29
 
 Pilot answers a role change, the account's own facts and the easy

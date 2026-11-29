@@ -36,12 +36,12 @@ def test_minting_a_partner_needs_the_platform_key(api, admin):
     """Anyone able to mint resellers can mint themselves a revenue share."""
     resp = api.post("/api/partners",
                     json={"company_name": "Rogue", "contact_name": "X",
-                          "contact_email": "x@example.com"})
+                          "contact_email": "x@co.example"})
     assert resp.status_code == 401
 
     resp = api.post("/api/partners", headers={"X-Kryozyn-Admin": "wrong"},
                     json={"company_name": "Rogue", "contact_name": "X",
-                          "contact_email": "x@example.com"})
+                          "contact_email": "x@co.example"})
     assert resp.status_code == 401
 
 
@@ -50,7 +50,7 @@ def test_no_admin_key_configured_closes_the_door(api, monkeypatch):
     monkeypatch.setattr(auth, "PLATFORM_ADMIN_KEY", "")
     resp = api.post("/api/partners", headers={"X-Kryozyn-Admin": "anything"},
                     json={"company_name": "Rogue", "contact_name": "X",
-                          "contact_email": "x@example.com"})
+                          "contact_email": "x@co.example"})
     assert resp.status_code == 503
 
 
@@ -287,7 +287,7 @@ def test_partners_survive_a_restart(tmp_path):
     path = str(tmp_path / "partners.db")
     first = HubStore(db=Database(path))
     partner = first.create_partner("Acme", "Ray", "ray@acme.example", 25.0)
-    tenant = first.create_tenant("Bella", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("Bella", "n", "+1", "a@co.example", "growth")
     first.assign_partner(tenant, partner.partner_id)
 
     second = HubStore(db=Database(path))
