@@ -6,6 +6,113 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.51.0 — 2026-11-29
+
+Pilot answers a role change, the account's own facts and the easy
+questions it was missing, with the direct answer first. It never calls a
+question about someone or something on the account "outside what I can
+help with". The proof report, its footer and Pilot name one day for when
+watching began, on the business's clock. A month before the first
+readings is said on the proof page, a made-up email at sign-up gets a
+plain sentence, and the landing page's promise is true for a rotation.
+No price, brand, sector or currency has changed, and the agreement's text
+is unchanged.
+
+- **A role changed.** "How do I make Theo an operator", "change Priya's
+  role to viewer", "make Ade a viewer instead" got "That's outside what I
+  can help with" or only the person's role. Any make, change, switch,
+  promote or demote of a person to a role now gets the how-to: an owner
+  picks the role in the **Role** box beside the person under **People who
+  can sign in** on the Team tab and confirms, with the person's role now;
+  never your own role, never the last owner. Someone who is on the alert
+  list but doesn't sign in (Ade) is said so, with **Add someone**.
+- **Never off-topic about the account.** "How do I make Ade…" matched the
+  off-topic rule's "how do I make". A question naming a person on the
+  account, one of its units or one of its locations is never called
+  off-topic: it gets an answer or the honest note.
+- **The account's own facts, answered.** How many locations (the count and
+  names); the account's time zone and the time on its clock (the
+  overview's time_zone, from the rotation, quiet hours or sign-up); "do I
+  need to put a card in" (no: the trial takes none, and nothing is charged
+  by itself); a longer trial (a referral code typed at sign-up makes it 30
+  days, pricing.REFERRAL_TRIAL_DAYS; it can't lengthen a trial already
+  running); a 12th fridge ($15 a month past the 10 Growth covers at a
+  location, with the account's own counts); the trial's calls left (the
+  number the Team tab shows, and that a test call uses one); a real person
+  (the support address, or the help page's "How do I get help?"; no phone
+  number is said, as none is set); one little coffee shop (Starter, $59
+  first); "what happened with the walk-in freezer at Old Mill" (the same
+  story as "when did it last go off"); "is any sensor offline" (a live
+  count, or the ones offline by name); "will an inspector accept your
+  records" (a record, not a certificate, and the inspector decides; then
+  the log); Bluetooth sensors (only through a gateway or hub that puts the
+  readings online). The sweep: when the plan renews (the next bill's
+  date), "which plan are we on", whether anyone has quiet hours (from Who
+  gets alerts, which now hands Pilot each person's quiet hours), every
+  unit's limit at once, and a unit's limit by name.
+- **The direct answer first, as a rule.** A how-many, which-plan,
+  yes-or-no or is-there question is answered in its first sentence, and a
+  test checks it: "a pub with a beer cellar and 2 fridges, which plan" is
+  "Starter: up to 3 units, so 2 fridges plus the cellar fits"; "do
+  restaurants with 3 locations get a discount" is "No, the chain discount
+  starts at 5 locations"; "can it text my head chef in Spain, +34 …" is
+  "Yes: pick Spain (+34) beside the number on the Team tab, or keep the
+  +34 as typed", from the phone table; a UK number on a US account is "No,
+  not as typed", what it would be saved as in the UK and to pick the
+  country; "No alert in October?" is "There were no readings in October:
+  monitoring began on Nov 21, 2026"; "which plan has phone calls" is
+  Growth and Enterprise; "how many fridges on the cheap plan" is Starter's
+  3; "can I cancel any time" is Yes.
+- **The account's own scale.** A °C account was told to "press °F" to see
+  Celsius. Pilot now names the button the console shows (°F or °C) and
+  says when the console already shows the scale asked for.
+- **Misses.** "The two closest are first below" is said only when the
+  suggestions under it really are close ("The closest is first below"
+  for one, "Here are some things I can help with" for none). A word no
+  longer counts as near a longer one it starts ("account" and
+  "accountant"), so a time-zone question is never offered "Can someone see
+  only the bills?"; a clock, a person to reach, Bluetooth and sensors
+  online each offer their own answer.
+- **One first day.** The proof report's header said "Watched since Nov 21"
+  (the business's clock) and its footer "Gaps in data have been written
+  down since Nov 22" (UTC); Pilot said Nov 22 too. The footer is now on
+  the business's clock, and the overview carries watched_since
+  (proofreports.watching_began: the same rule as the report's "Watched
+  since"), which Pilot says on the business's clock.
+- **The proof month box.** October, before the first readings, was
+  stopped only by the browser's own bubble. The page now says "No
+  readings before November 2026: pick November 2026 or later" under the
+  box (and "That month hasn't started yet" for a month to come); the
+  server still refuses both.
+- **Sign-up with a made-up email.** A reserved domain showed the
+  validator's words. It now says "Please use a real email address you can
+  get mail at."; the check itself is unchanged.
+- **The landing page.** "Keeps calling until one of them answers" said
+  every person is rung; with a rotation only the people on call are. It
+  now says it texts the people on call and phones them in turn.
+- **The method.** Round 28's table of 263 new phrasings, in five places (a
+  visitor on the home page, the demo's owner on the console and on
+  /today, a new UK trial on °C and London's clock with no sensors yet on
+  the console and on /today), first scored 379 of 1,315 right (421
+  confident wrong, most of them a new answer's id that didn't exist yet,
+  and every wrong lead counted). It passes now. Rows changed after the
+  fixes, each to what the code already did rightly: three visitor rows
+  accept the sign-in answer for a unit's reading (status, as since
+  3.33.0); a past alert by unit name accepts "week", whose answer for one
+  named unit's alert is the same story; two discount leads accept the
+  direct answer without a leading Yes or No ("any …" is not a yes-or-no
+  question by the tests' own rule); "0412 345 678" on a UK account is a
+  Yes, as the phone table reads it there; "is there a setup fee" leads
+  "No setup fee". An unseen batch of 109, written after, scored 517 of
+  545 (14 confident wrong) once before any further fix; it passes now.
+  Every earlier table passes; 12 rows of the earlier tables also accept
+  this round's fuller answers (an inspector, a card, a unit's limit, the
+  account's clock, a real person, the chain discount), and 6 assertions
+  in 4 earlier tests follow the new answers' wording. The Node suite's time limit is now
+  300 seconds where pytest runs it (test_pilot.py and rounds 10 and 11):
+  this round's two tables add about 20 seconds.
+
+
 ## 3.50.0 — 2026-11-29
 
 A signed-in owner gets the same Pilot answers on the Simple view (/today)

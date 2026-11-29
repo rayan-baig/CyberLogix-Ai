@@ -367,5 +367,5 @@ def test_the_pages_in_node(suite):
     if node is None:
         pytest.skip("node is not installed")
     run = subprocess.run([node, "--test", str(ROOT / "tests" / "js" / suite)],
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=300)
     assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-2000:]

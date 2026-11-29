@@ -4430,6 +4430,38 @@ function monthValue(date) {
   return date.toISOString().slice(0, 7);
 }
 
+// "No readings before November 2026" (3.51.0): a month outside what the
+// report can cover, said on the page. The box's own min and max only
+// showed the browser's bubble, and only on some browsers.
+const MONTH_NAMES_LONG = ["January", "February", "March", "April", "May", "June", "July",
+  "August", "September", "October", "November", "December"];
+function monthWords(value) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(value || ""));
+  return m ? `${MONTH_NAMES_LONG[Number(m[2]) - 1]} ${m[1]}` : "";
+}
+function proofMonthProblem(box) {
+  const value = box.value;
+  if (!value) return "Pick a month.";
+  if (box.min && value < box.min) return `No readings before ${monthWords(box.min)}: pick ${monthWords(box.min)} or later.`;
+  if (box.max && value > box.max) return "That month hasn't started yet.";
+  return "";
+}
+function showProofMonthProblem() {
+  const box = $("proof-report-month");
+  const msg = $("proof-report-msg");
+  const problem = proofMonthProblem(box);
+  msg.textContent = problem;
+  msg.hidden = !problem;
+  box.setAttribute("aria-invalid", problem ? "true" : "false");
+  return problem;
+}
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.id === "proof-report-month") showProofMonthProblem();
+});
+document.addEventListener("input", (event) => {
+  if (event.target && event.target.id === "proof-report-month") showProofMonthProblem();
+});
+
 function proofLink(report) {
   return report.link.url || (/^https?:$/.test(location.protocol)
     ? location.origin + report.link.path : report.link.path);
@@ -4484,6 +4516,7 @@ function renderProofReports(seen) {
 document.addEventListener("submit", async (event) => {
   if (event.target.id !== "proof-report-form") return;
   event.preventDefault();
+  if (showProofMonthProblem()) return;
   const button = $("proof-report-make");
   button.disabled = true;
   try {
@@ -8633,6 +8666,8 @@ function alertListNames() {
   if (!roster) return null;
   return (roster.contacts || []).map((c) => ({
     name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
+    // 3.51.0: their quiet hours, as the On call now card says them.
+    quiet: c.quiet_hours ? `${c.quiet_hours.start} to ${c.quiet_hours.end} ${String(c.quiet_hours.timezone || "").replace(/_/g, " ")}`.trim() : null,
   })).filter((c) => c.name);
 }
 function teamFirstNames(team) {

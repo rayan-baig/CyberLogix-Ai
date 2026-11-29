@@ -289,6 +289,6 @@ def test_each_unit_carries_its_week_of_readings(api, tenant_factory, sensor_fact
     assert "week" in overview["sensors"][0]
 
 
-def test_the_version_is_3_50_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.50.0"
+def test_the_changelog_says_3_50_0():
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.50.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

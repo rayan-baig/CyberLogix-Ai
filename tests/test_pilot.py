@@ -353,7 +353,7 @@ def test_pilot_in_node():
         subprocess.run([node, "--check", str(script)], check=True)
     for suite in ("pilot.test.js", "kryozyn-pilot.test.js"):
         result = subprocess.run([node, "--test", "--test-reporter=tap", str(ROOT / "tests/js" / suite)],
-                                capture_output=True, text=True, timeout=120)
+                                capture_output=True, text=True, timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
         assert "# fail 0" in result.stdout, suite
 

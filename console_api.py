@@ -450,6 +450,10 @@ def console_overview(
         # The business's clock (3.45.0): an IANA name, or "" when the
         # account names none (the pages then use the reader's own clock).
         "time_zone": business_zone,
+        # When watching began (3.51.0), as the proof report finds it
+        # (proofreports.watching_began), for Pilot's "monitoring began on":
+        # one day on the business's clock everywhere. None with no sensors.
+        "watched_since": _watched_since(tenant),
         "grace_window_minutes": VOICE_ESCALATION_GRACE_MINUTES,
         # The first-day checklist, ticked from what the account holds.
         "first_day": checklist(tenant),
@@ -573,6 +577,15 @@ def week_for(sensor, now, unit: str, time_zone: str = "") -> Optional[Dict[str, 
         _week_cache.clear()
     _week_cache[sensor.sensor_id] = (sig, value)
     return value
+
+
+def _watched_since(tenant: Tenant) -> Optional[str]:
+    """The overview's watched_since: an ISO time, or None."""
+    from proofreports import watching_began
+    from store import iso
+
+    began = watching_began(tenant)
+    return iso(began) if began else None
 
 
 def site_time_zone(tenant: Tenant, site_id: Optional[str]) -> str:
