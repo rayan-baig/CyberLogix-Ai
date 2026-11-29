@@ -5055,7 +5055,8 @@ const ROUND27 = [
   ["which unit has the most alarms this month", MOST27], ["which cooler is the worst for alerts", MOST27],
   ["which unit has had the fewest alerts", MOSTQ27], ["rank our fridges by number of alerts", MOSTQ27],
   ["what's our most reliable fridge", MOSTQ27], ["which fridge never alerts", MOSTQ27],
-  ["compare the bakery fridge with the pastry fridge", "miss"], ["is old mill better than harbourside", { v: "miss", all: "worstsite|miss" }],
+  // 3.57.0: two units compared are both read, side by side (it was the honest miss before Pilot could).
+  ["compare the bakery fridge with the pastry fridge", { v: "miss", all: "warmest" }], ["is old mill better than harbourside", { v: "miss", all: "worstsite|miss" }],
   ["how many alerts in total this month", { v: "miss", all: "week|miss" }],
   // Going bust.
   ["what if your company goes bust, do i lose my records", BUST], ["what happens to my data if kryozyn goes out of business", BUST],
@@ -5821,7 +5822,10 @@ test("3.51.0: the reviewer's misses and wrong answers are put right, true to the
     assert.doesNotMatch(bt.text, /Most likely|^\*\*Yes/);
     assert.match(bt.text, /gateway/);
     // The sweep: renewal, quiet hours, every unit's limit.
-    assert.match((await ask(o(), "when does my plan renew")).text, /^\*\*Your plan renews with your next bill, on Dec 20, 2026\*\*/);
+    // 3.57.0: a signed term renews at its own end (contracts: ends_at), not with the next bill; both are said.
+    const renew = (await ask(o(), "when does my plan renew")).text;
+    assert.match(renew, /^\*\*Your 1-year term ends on Nov 20, 2027, and then it carries on by itself: automatic renewal is on\.\*\*/);
+    assert.match(renew, /Your next bill is on Dec 20, 2026/);
     assert.match((await ask(o(), "do we have quiet hours set")).text, /^\*\*Nobody on Who gets alerts has quiet hours\*\*/);
     const withQuiet = DEMO_FIXTURE.alert_list.map((c) => (c.name === "Priya" ? { ...c, quiet: "22:00 to 07:00 America/Chicago" } : c));
     assert.match((await ask(chatAt("/console", { overview: realDemo(), alertList: withQuiet }), "does anyone have quiet hours")).text, /^\*\*Priya \(22:00 to 07:00 America\/Chicago\) has quiet hours[.;]/);

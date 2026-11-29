@@ -837,6 +837,7 @@ def pilot_facts() -> Dict[str, str]:
     landing = _landing_facts()
     fridge = unit_kind_limits("restaurant", "fridge") or (None, None)
     freezer = unit_kind_limits("restaurant", "freezer") or (None, None)
+    vaccine = unit_kind_limits("pharmacy", "fridge") or (None, None)
 
     def number(value) -> str:
         return "" if value is None else f"{value:g}"
@@ -869,6 +870,10 @@ def pilot_facts() -> Dict[str, str]:
         "alert-after-fridge": number(ALERT_AFTER_MINUTES_FOOD_FRIDGE),
         "alert-after-freezer": number(ALERT_AFTER_MINUTES_FOOD_FREEZER),
         "alert-after-vaccine": number(ALERT_AFTER_MINUTES_CLINICAL_FRIDGE),
+        # A pharmacy fridge's own range (3.57.0), for a vaccine fridge's
+        # 2-8°C and whether it alerts when too cold.
+        "vaccine-high": number(vaccine[0]),
+        "vaccine-low": number(vaccine[1]),
         "alert-at-once-degrees": number(ALERT_AT_ONCE_DEGREES_F),
         # The cancellation rule as checkout shows it (3.33.0), for Pilot's
         # "How do I cancel?".

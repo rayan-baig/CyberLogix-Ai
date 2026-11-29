@@ -247,6 +247,13 @@ def _national_groups(dial: str, rest: str) -> Optional[Tuple[int, ...]]:
     if dial == "1" and n == 10:
         return (3, 3, 4)
     if dial == "44" and n == 10:
+        # 3.57.0: a mobile 7xxx xxxxxx; London and the other 02 codes
+        # 20 7946 0000; a city code with a 1 in it (0161, 0113, 0121)
+        # 161 496 0000, as are 03 and 08 numbers; else 1632 960000.
+        if first == "2":
+            return (2, 4, 4)
+        if first in ("3", "8") or (first == "1" and "1" in rest[1:3]):
+            return (3, 3, 4)
         return (4, 6)
     if dial == "971":
         return {9: (2, 3, 4), 8: (1, 3, 4)}.get(n)

@@ -6,6 +6,93 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.57.0 — 2026-11-29
+
+Every money answer is checked before it is shown. An independent
+reviewer found four confidently wrong bills in two chains: an estate
+asked about inside a currency question ("how much after the trial for 1
+cafe with 2 fridges, in pounds") was never kept, so "add a second cafe
+with 12 fridges" spread 12 fridges over two cafés ($298, not $328) and
+"yearly for that" said "6 and 6" ($2,980, not $3,280); and "two more
+cafes with 4 each" started a new estate of four cafés, dropping the 2
+and the 12 ($596, not $626; $7,152 with VAT, not $7,512). More wordings
+would not have closed that door, so this round adds invariants instead.
+No price, brand, sector or currency has changed, and the agreement's
+text is unchanged.
+
+- **A last check on every figure (verify34).** Whichever reader wrote
+  it, an answer that leads with a figure for an estate is held to the
+  estate it priced: (a) the words "N fridges or freezers across L
+  locations" and "That is for a, b and c" must be that list, units the
+  sum of its sites and locations its length, else the answer is written
+  again from the list; (b) every number in the question (counts of
+  locations and units, "two more", "4 each", "a second", a location's
+  place) must be placed on that estate, else it is read again from the
+  estimate before it and handed off honestly if it still can't be; (c)
+  a follow-up that adds locations ("two more cafes with 4 each",
+  "another 2 with 14 each", "add 2 sites with 10 each instead", "what
+  about two of those") keeps the ones there were, and only a whole new
+  estate starts fresh; (e) a total is never shared out over a location
+  whose count isn't known: that is handed off.
+- **(d) An estate inside another question is kept.** "How much after the
+  trial for 1 cafe with 2 fridges, in pounds" now answers the price and
+  the currency together ($59 a month after the trial, in US dollars), and
+  the estimate is there for the follow-ups.
+- **Groups of locations.** "Add another 2 with 14 fridges each" after six
+  restaurants with 10 is $1,192.80; the demo owner's "what if we closed
+  harbourside" then "and add 2 sites with 10 each instead" is $596;
+  "restaurant with 6 fridges", "and yearly?", "what about two of those"
+  is $2,980 a year, and says $298 a month too. "Go down to 4 locations
+  total, all with 10" is 40 fridges or freezers across 4 locations
+  ($596), never "10 fridges"; "add a second cafe with 5 fridges" with no
+  first café said is handed off, never "5 fridges across 2 locations".
+- **Held to pricing.quote_monthly.** tests/test_round34_verified_bills.py
+  asks 965 chains (round 33's 460, 240 that start with an answer that
+  isn't a price, and chains that add groups of locations), 3,829
+  figures, each held to pricing.quote_monthly, and checks that every
+  estate said adds up. An unseen batch of 120 follow-up wordings was
+  scored once with the check in place, before any was put right: 101
+  right, 7 honest hand-offs, 12 wrong figures, one of them the label's
+  mistake, not Pilot's (so 102, 7 and 11). The eleven were one fault:
+  on a trial or the demo owner's page, locations added with no "and"
+  went on the account's own units instead of the estimate being built.
+  Now 117 right, 3 honest hand-offs, none wrong.
+- **The owner's account, from its real fields.** "When does our contract
+  renew" gives the term's own end from the agreement (the demo's 1-year
+  term ends Nov 20, 2027, automatic renewal on) and the next bill beside
+  it. "Are we on monthly or yearly billing" says "Monthly" first, from
+  the agreement's billing interval ("Neither yet" on a trial). "Compare
+  the commissary walk in freezer 1 and freezer 2" reads both. "How many
+  readings out of range this week at old mill" says honestly that the
+  page doesn't count them by location, with what it has for Old Mill.
+  "Download last weeks temps as csv" points to the real Export CSV.
+- **Pharmacy, clinic and the UK.** A vaccine fridge at 2-8°C: a pharmacy
+  fridge starts with a low limit as well as a high one (36°F to 46°F,
+  from domain.UNIT_KINDS, now on Pilot's facts), so it alerts when too
+  cold; Change limit sets the highest, and the lowest is the API's
+  danger_below (the console's box sets the highest only). "Does this keep
+  the EHO happy" gets the health inspector's answer; "whats the fridge
+  limit, 8C or 5C" gives the real 5°C (41°F) default and how to change
+  it; "can it ring my landline" and "can it call my shop phone" say calls
+  can ring a landline but texts need a mobile; "will texts work on a 020
+  number" says no, a 020 number is a landline; a double-door fridge is
+  one unit; "export to excel" gets the export answer.
+- **The public demo's dead links.** "All the detail" and "Open the full
+  console" (/console?view=full), "Forgotten your password?" (/reset), the
+  agreements (/legal) and two sensor-guide links (help.html/sensors) were
+  error pages on the static copy. build_public_demo.relink_pages points
+  every link at a page and anchor the demo has, or shows its words marked
+  "(not in this demo)"; docs/ is rebuilt, and
+  tests/test_public_demo_links.py crawls every link in docs/*.html and
+  scans the pages for personal addresses, secrets and model ids.
+- **Smaller.** A London landline shows as +44 20 7946 0000 (and 0161 as
+  +44 161 496 0000). Pilot's dates are in English whatever the browser's
+  language ("13. Dez. 2026" in an English sentence). The moving robot's
+  poses no longer run off a 320px screen. A price, a plan or the data
+  asked about in German ("2 Filialen mit je 6 Kühlschränken, pro
+  Monat?", "und jährlich?") is answered in English, and says so.
+
+
 ## 3.56.0 — 2026-11-29
 
 Pilot keeps one estimate and never guesses a figure. A reviewer found

@@ -132,7 +132,10 @@ function chatAt(pathname, opts = {}) {
 const DEMO_BILLS = { ledger: { invoices: [{ invoice_id: "INV-006732", number: "CLX-2026-0001", state: "paid", total_usd: 447,
   issued_at: new Date(Date.now() - 3600 * 1000).toISOString(), paid_at: new Date(Date.now() - 3600 * 1000).toISOString(),
   due_at: "2026-12-28T12:44:25Z", lines: [{ description: "Restaurants & Cafés — 3 locations (20 sensors)" }] }] },
-  contract: { next_billing_at: "2026-12-20T12:44:23Z" } };
+  // The agreement as GET /api/contracts gives it (records.Subscription.public, 3.57.0):
+  // the demo's 1-year term, billed monthly, renewing by itself.
+  contract: { next_billing_at: "2026-12-20T12:44:23Z", term_years: 1, started_at: "2026-11-20T12:44:23Z", ends_at: "2027-11-20T12:44:23Z",
+    billing_interval: "monthly", auto_renew: true, status: "active", switching_to: null, switches_at: null, paid_until: "2026-12-20T12:44:23Z" } };
 
 const DEMO_FIXTURE = JSON.parse(fsx.readFileSync(path.join(__dirname, "fixtures", "demo-console.json"), "utf8"));
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;

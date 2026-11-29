@@ -615,8 +615,12 @@ def build(data: dict, page_name: str = "console.html",
     )
 
     # The help page is a file beside this one in the demo (help.html), so
-    # its links, and the ones the scripts build, point there.
-    page = (page.replace('href="/help', 'href="help.html')
+    # its links, and the ones the scripts build, point there. The sensor
+    # guides are a page of their own (sensors.html): "/help/sensors" went to
+    # "help.html/sensors", an error page on the static copy (3.57.0).
+    page = (page.replace('href="/help/sensors', 'href="sensors.html')
+                .replace('"/help/sensors#', '"sensors.html#')
+                .replace('href="/help', 'href="help.html')
                 .replace('"/help#', '"help.html#')
                 .replace('location.href = "/demo"', 'location.href = "demo.html"'))
     refuse_outbound(page)
@@ -632,7 +636,73 @@ def build(data: dict, page_name: str = "console.html",
 
 # Pages the demo has a copy of, by the route the real app serves them at.
 DEMO_PAGES = {"/": "index.html", "/console": "console.html", "/help": "help.html",
-              "/help/sensors": "sensors.html", "/demo": "demo.html"}
+              "/help/sensors": "sensors.html", "/demo": "demo.html", "/today": "index.html"}
+
+# What a link the copy has no page for says instead (3.57.0): its words,
+# marked as not in the demo, never an error page.
+UNAVAILABLE = ('<span class="demo-off" title="Not in this demo: it is on the real site">'
+               '{text} <span class="u-c-muted">(not in this demo)</span></span>')
+
+
+def _ids(page: str) -> set:
+    return set(re.findall(r'\bid="([^"]+)"', page))
+
+
+def relink_pages(pages: dict) -> dict:
+    """Every link in the demo goes to a page and anchor it has (3.57.0).
+
+    "All the detail" and "Open the full console" went to /console?view=full,
+    "Forgotten your password?" to /reset, the agreements to /legal: each an
+    error page on a static copy, on a page whose whole job is to be
+    forwarded. A link to a route the demo has a copy of goes to that file,
+    with its anchor where the file has that id; one it has no copy of is
+    shown as its words, marked as not in this demo. Literal links inside
+    the page's own scripts are mapped the same way.
+    """
+    ids = {name: _ids(page) for name, page in pages.items()}
+
+    def target(href: str):
+        path, _, anchor = href.partition("#")
+        anchor = anchor.split("?", 1)[0]
+        route = path.split("?", 1)[0]
+        if route.endswith(".html") and "/" not in route:
+            name = route
+        elif route.startswith("/") and route in DEMO_PAGES:
+            name = DEMO_PAGES[route]
+        else:
+            return None
+        if name not in pages:
+            return None
+        return name + (f"#{anchor}" if anchor and anchor in ids[name] else "")
+
+    out = {}
+    for name, page in pages.items():
+        scripts = []
+
+        def keep(match: "re.Match[str]") -> str:
+            scripts.append(match.group(0))
+            return f"\x00SCRIPT{len(scripts) - 1}\x00"
+
+        markup = re.sub(r"<script\b[^>]*>.*?</script>", keep, page, flags=re.S)
+
+        def relink(match: "re.Match[str]") -> str:
+            before, href, after, text = match.group(1), match.group(2), match.group(3), match.group(4)
+            if not (href.startswith("/") or re.match(r"^[a-z-]+\.html(?:[/#?]|$)", href)):
+                return match.group(0)
+            to = target(href)
+            if to is not None:
+                return f'{before}href="{to}"{after}>{text}</a>'
+            return UNAVAILABLE.format(text=text)
+
+        markup = re.sub(r'(<a\b[^>]*?)href="([^"]*)"([^>]*)>(.*?)</a>', relink, markup, flags=re.S)
+
+        def script_link(match: "re.Match[str]") -> str:
+            to = target(match.group(2))
+            return f"{match.group(1)}{to}{match.group(3)}" if to else match.group(0)
+
+        scripts = [re.sub(r'(href=\\?")(/[a-z/-]*(?:\?[^"#\\$]*)?(?:#[a-z0-9-]+)?)(\\?")', script_link, x) for x in scripts]
+        out[name] = re.sub(r"\x00SCRIPT(\d+)\x00", lambda m: scripts[int(m.group(1))], markup)
+    return out
 
 # Where "Start your free trial" goes from the copy on GitHub Pages, which
 # has no sign-up of its own: the live product. Overridable for a staging
@@ -832,6 +902,11 @@ def main() -> None:
             "demo.html": kitchen,
         }
 
+    pages = relink_pages(pages)
+    # Only addresses at a reserved .example domain go out in the public
+    # copy (3.57.0): the sign-up box's hint is one more.
+    pages = {name: page.replace('placeholder="ops@example.com"', 'placeholder="ops@yourbusiness.example"')
+             for name, page in pages.items()}
     DOCS.mkdir(exist_ok=True)
     # Without this GitHub Pages runs the output through Jekyll, which
     # silently drops anything it decides is a draft.
