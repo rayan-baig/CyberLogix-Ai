@@ -11,7 +11,7 @@ def operator_with_readings(api, operator_factory, sensor_factory, index,
                            vertical="restaurant", temps=(28.0, 29.0),
                            serial=None):
     headers, _, _ = operator_factory(
-        company_name=f"Chain {index}", email=f"op{index}@example.com")
+        company_name=f"Chain {index}", email=f"op{index}@co.example")
     payload = {"sensor_id": f"FRZ-{index}", "industry_vertical": vertical,
                "location_name": f"Store {index} / Walk-In"}
     if serial:
@@ -62,7 +62,7 @@ def test_no_customer_is_ever_named(api, operator_factory, sensor_factory):
 
     for index in range(6):
         assert f"Chain {index}" not in raw
-        assert f"op{index}@example.com" not in raw
+        assert f"op{index}@co.example" not in raw
     assert "TEN-" not in raw
 
 
@@ -108,7 +108,7 @@ def test_equipment_findings_publish_once_the_population_is_there(
     heads = []
     for i in range(4):
         headers, _, _ = operator_factory(
-            company_name=f"Chain {i}", email=f"op{i}@example.com")
+            company_name=f"Chain {i}", email=f"op{i}@co.example")
         heads.append(headers)
         for unit in range(3):
             api.post("/api/licenses/me/sensors", headers=headers,
@@ -142,7 +142,7 @@ def test_a_metric_only_one_operator_reports_is_withheld(
     heads = []
     for i in range(6):
         headers, _, _ = operator_factory(
-            company_name=f"Chain {i}", email=f"op{i}@example.com")
+            company_name=f"Chain {i}", email=f"op{i}@co.example")
         heads.append(headers)
         api.post("/api/licenses/me/sensors", headers=headers,
                  json={"sensor_id": f"FRZ-{i}", "industry_vertical": "restaurant",
@@ -173,7 +173,7 @@ def test_higher_is_better_for_the_share_reporting(
     heads = []
     for i in range(6):
         headers, _, _ = operator_factory(
-            company_name=f"Chain {i}", email=f"op{i}@example.com")
+            company_name=f"Chain {i}", email=f"op{i}@co.example")
         heads.append(headers)
         api.post("/api/licenses/me/sensors", headers=headers,
                  json={"sensor_id": f"FRZ-{i}", "industry_vertical": "restaurant",

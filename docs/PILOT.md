@@ -428,6 +428,31 @@ change).**
   second miss left the chat exactly as it was. The app's words now differ per question; the core
   could also show the typed question as the person's message on a miss.
 
+**3.52.0: every question answered under itself, a what-if bill, misspelt names and slots (app
+config only, no core change).**
+
+- **Under itself.** While a typed question Pilot isn't sure of is being sent (or one whose item
+  would tie with a link carrying the same label words), `chips()` adds one item whose label is
+  the question itself (`typedCatch`): the core takes an item whose label is what was typed, so it
+  shows the question as the person's message and Pilot's answer or honest note under it, instead
+  of the core's `noKeyReply` note with the question left in the box. The item exists only for
+  that moment (`asking.done` once anything answers). The waiting line is hidden for everyone
+  (theme.css).
+- **A what-if bill.** `priceFor` prices an estate by the server's rules (Starter where it fits,
+  each location's price, the chain discount in cents, each unit past a location's allowance), from
+  `data-chain-tiers`, `data-starter-price` and `data-starter-locations` (main.pilot_facts);
+  `calcPlan` reads the change from the question and the account's own locations and units;
+  `tests/test_pilot_calculator.py` holds `priceFor` to `pricing.quote_monthly`.
+- **Misspelt names.** `fixTypos` puts a word right towards the account's own names or the
+  service's words, only when one fits best and the word isn't one Pilot knows; the answers read
+  the question put right, the core the words as typed.
+- **Slots and near-matches.** How many people, a person's number (the bridges' `alertList` now
+  carries the number the Team card shows), a kind of unit, who covers, an insurer checking a
+  report or asking for a login, a plan never chosen, the default limit, the currency, help,
+  another language; and on a °C account every °F figure is said in °C first (`inScale`).
+- **Tests.** `tests/js/kryozyn-pilot-r29.test.js`, sharing the pages from
+  `tests/js/pilot-harness.js` with `kryozyn-pilot.test.js`.
+
 ## The files
 
 | File | What it is |
@@ -512,4 +537,6 @@ model names, the pack's figures against the code), `tests/test_alert_ai_key.py` 
 last four, never logged, fallback, owners only, hidden without the secret), and in Node
 `tests/js/pilot.test.js` (the core's own tests) and `tests/js/kryozyn-pilot.test.js` (the
 tools: confirm first, nothing private, and the refusals; the answers with no key, typed questions
-matched to them, and "Sum up my fridges").
+matched to them, and "Sum up my fridges"), with round 29's tables in
+`tests/js/kryozyn-pilot-r29.test.js` and the pages both share in `tests/js/pilot-harness.js`;
+`tests/test_pilot_calculator.py` holds the what-if bill to pricing.py.

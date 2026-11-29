@@ -218,7 +218,7 @@ def test_a_reused_sensor_id_does_not_put_another_customer_in_the_claim(
                       headers=a_headers).status_code == 200
 
     b_headers, _, _ = operator_factory(company_name="Bravo Labs",
-                                       email="bea@example.com")
+                                       email="bea@co.example")
     site = api.post("/api/sites", headers=b_headers,
                     json={"name": "Bravo HQ",
                           "address": "12 Secret Lane"}).json()

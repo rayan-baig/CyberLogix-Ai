@@ -166,7 +166,7 @@ def example(schema: Dict[str, Any], components: Dict[str, Any],
         return True
     fmt = schema.get("format", "")
     if fmt == "email" or name.endswith("email"):
-        return "name@example.com"
+        return "name@yourbusiness.example"
     if fmt == "date-time":
         return "2026-01-01T09:00:00Z"
     if fmt == "date":

@@ -158,7 +158,7 @@ def test_the_registered_name_still_reaches_the_agreements(monkeypatch):
 @pytest.mark.parametrize("klass", ["transactional", "commercial"])
 def test_every_mail_says_whose_product_it_is(mailbox, klass):
     message = mail.compose(
-        to_address="ops@example.com", subject="Hello", body="Body.", klass=klass
+        to_address="ops@co.example", subject="Hello", body="Body.", klass=klass
     )
     assert "Kryozyn is a product of MTRX Horizyn." in message.get_body(preferencelist=("plain",)).get_content()
 
@@ -193,7 +193,7 @@ def test_the_old_spelling_is_gone_from_everything_a_person_reads(api, mailbox):
                        ("aup", legal.acceptable_use())):
         seen[f"legal.{name}"] = text
     seen["issuer"] = str(invoicing.issuer_block())
-    seen["mail"] = mail.compose(to_address="ops@example.com", subject="Hi",
+    seen["mail"] = mail.compose(to_address="ops@co.example", subject="Hi",
                                 body="Body.", klass="commercial").get_body(preferencelist=("plain",)).get_content()
     # And every file in the repository a person might read.
     for name in subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True).split():

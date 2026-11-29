@@ -198,7 +198,7 @@ def test_what_a_restore_carries_forward_is_only_what_was_sent(
     through its incidents or its mail."""
     headers, tenant = _estate(api, operator_factory, sensor_factory, sensors=1, readings=1)
     name = Path(backup.take(label="manual")["path"]).name
-    late_headers, late, _ = operator_factory(email="late@example.com",
+    late_headers, late, _ = operator_factory(email="late@co.example",
                                              company_name="Late Signup")
     sensor_factory(late_headers, sensor_id="LATE-01")
     api.post("/api/sensor-pulse", headers=late_headers, json={

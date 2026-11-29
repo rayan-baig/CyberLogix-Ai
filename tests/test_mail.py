@@ -302,10 +302,10 @@ def test_a_refusal_from_the_host_suppresses_the_address(mailbox, overdue):
 
 def test_a_bounce_outranks_a_later_unsubscribe(mailbox):
     """The stronger block wins, or invoices start leaking to a dead box."""
-    STORE.suppress_address("gone@example.com", "bounced")
-    STORE.suppress_address("gone@example.com", "unsubscribed")
+    STORE.suppress_address("gone@co.example", "bounced")
+    STORE.suppress_address("gone@co.example", "unsubscribed")
 
-    block = STORE.is_suppressed("gone@example.com", "transactional")
+    block = STORE.is_suppressed("gone@co.example", "transactional")
     assert block.reason == "bounced"
 
 
@@ -314,23 +314,23 @@ def test_a_bounce_outranks_a_later_unsubscribe(mailbox):
 
 def test_the_unsubscribe_link_only_works_for_its_own_address(api, mailbox):
     """Otherwise it is a button anyone can press on anyone's behalf."""
-    token = mail.unsubscribe_token("dana@example.com")
+    token = mail.unsubscribe_token("dana@co.example")
 
     forged = api.get(
         "/api/mail/unsubscribe",
-        params={"address": "someone.else@example.com", "token": token},
+        params={"address": "someone.else@co.example", "token": token},
     )
     assert forged.status_code == 403
-    assert STORE.is_suppressed("someone.else@example.com", "commercial") is None
+    assert STORE.is_suppressed("someone.else@co.example", "commercial") is None
 
     honest = api.get(
         "/api/mail/unsubscribe",
-        params={"address": "dana@example.com", "token": token},
+        params={"address": "dana@co.example", "token": token},
     )
     assert honest.status_code == 200
-    assert STORE.is_suppressed("dana@example.com", "commercial") is not None
+    assert STORE.is_suppressed("dana@co.example", "commercial") is not None
     # ...and still not the invoices.
-    assert STORE.is_suppressed("dana@example.com", "transactional") is None
+    assert STORE.is_suppressed("dana@co.example", "transactional") is None
 
 
 def test_the_unsubscribe_link_survives_a_restart(monkeypatch):
@@ -342,8 +342,8 @@ def test_the_unsubscribe_link_survives_a_restart(monkeypatch):
     instead.
     """
     monkeypatch.delenv("CYBERLOGIX_MAIL_SECRET", raising=False)
-    first = mail.unsubscribe_token("dana@example.com")
-    assert mail.unsubscribe_token("dana@example.com") == first
+    first = mail.unsubscribe_token("dana@co.example")
+    assert mail.unsubscribe_token("dana@co.example") == first
     # A fresh read of the stored secret, as a new process would do.
     assert STORE._db.get("meta", "mail_secret")["value"]
 
@@ -351,7 +351,7 @@ def test_the_unsubscribe_link_survives_a_restart(monkeypatch):
 def test_commercial_mail_carries_an_unsubscribe_header(mailbox):
     """A mail client's own unsubscribe button reads the header, not the body."""
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Your trial",
         body="Hello",
         dedupe_key="test:commercial",
@@ -372,7 +372,7 @@ def test_the_unsubscribe_header_survives_as_a_url(mailbox):
     encoded-word it shows none, and more people press "spam" instead.
     """
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Your trial",
         body="Hello",
         dedupe_key="test:header",
@@ -393,7 +393,7 @@ def test_the_unsubscribe_header_survives_as_a_url(mailbox):
 def test_a_subject_with_an_accent_is_still_encoded(mailbox):
     """The header fix is one header. Everything else keeps the default."""
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Café Nord: invoice CLX-2026-0001",
         body="Hello",
         dedupe_key="test:accent",
@@ -408,7 +408,7 @@ def test_a_subject_with_an_accent_is_still_encoded(mailbox):
 def test_transactional_mail_carries_no_unsubscribe_header(mailbox):
     """Offering to stop invoices would be a promise we must not keep."""
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Invoice",
         body="You owe us",
         dedupe_key="test:transactional",
@@ -429,7 +429,7 @@ def test_a_company_name_cannot_smuggle_a_header(mailbox):
     hostile = "Acme\r\nBcc: attacker@evil.example\r\nX-Injected: yes"
 
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject=f"{hostile}: invoice INV-1",
         body="Body",
         dedupe_key="test:injection",
@@ -454,7 +454,7 @@ def test_the_composer_refuses_a_newline_even_when_the_claim_did_not(mailbox):
     where it lives rather than through the path that pre-empts it.
     """
     message = mail.compose(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Acme\r\nBcc: attacker@evil.example",
         body="Body",
         klass="transactional",
@@ -553,7 +553,7 @@ def test_a_stale_notice_is_never_sent(overdue, mailbox, monkeypatch):
 def test_the_log_masks_addresses_and_withholds_bodies(api, admin_headers, mailbox):
     """The question is whether it went out, not what every letter said."""
     mail.send(
-        to_address="dana.reyes@example.com",
+        to_address="dana.reyes@co.example",
         subject="Invoice INV-1",
         body="Sensitive detail about their estate",
         dedupe_key="test:log",
@@ -563,7 +563,7 @@ def test_the_log_masks_addresses_and_withholds_bodies(api, admin_headers, mailbo
     body = api.get("/api/mail/log", headers=admin_headers).json()
     entry = body["messages"][0]
 
-    assert entry["to"] == "da********@example.com"
+    assert entry["to"] == "da********@co.example"
     assert entry["status"] == "sent"
     assert "Sensitive detail" not in str(body)
 
@@ -587,25 +587,25 @@ def test_an_operator_can_suppress_and_release_an_address(api, admin_headers):
     made = api.post(
         "/api/mail/suppressions",
         headers=admin_headers,
-        json={"address": "dana@example.com", "reason": "unsubscribed"},
+        json={"address": "dana@co.example", "reason": "unsubscribed"},
     )
     assert made.status_code == 201
-    assert STORE.is_suppressed("dana@example.com", "commercial") is not None
+    assert STORE.is_suppressed("dana@co.example", "commercial") is not None
 
     removed = api.request(
         "DELETE",
         "/api/mail/suppressions",
         headers=admin_headers,
-        params={"address": "dana@example.com"},
+        params={"address": "dana@co.example"},
     )
     assert removed.status_code == 200
-    assert STORE.is_suppressed("dana@example.com", "commercial") is None
+    assert STORE.is_suppressed("dana@co.example", "commercial") is None
 
 
 def test_mail_survives_a_restart(mailbox):
     """The dedupe index is rebuilt from disk, or a restart resends."""
     mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Invoice",
         body="Body",
         dedupe_key="test:durable",
@@ -617,7 +617,7 @@ def test_mail_survives_a_restart(mailbox):
     STORE.load()
 
     assert mail.send(
-        to_address="dana@example.com",
+        to_address="dana@co.example",
         subject="Invoice",
         body="Body",
         dedupe_key="test:durable",
@@ -634,7 +634,7 @@ def test_a_mail_failure_cannot_stop_the_billing_pass(overdue, monkeypatch):
 
     monkeypatch.setattr(mail, "compose", _explode)
     monkeypatch.setattr(mail, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(mail, "MAIL_FROM", "billing@example.com")
+    monkeypatch.setattr(mail, "MAIL_FROM", "billing@co.example")
 
     result = run_dunning()
 

@@ -179,7 +179,7 @@ def test_device_cannot_report_into_another_tenant(api, tenant_factory, owner_hea
     assert api.get("/api/doorstep", headers=bob).json()["count"] == 1
     stolen = api.post(
         "/api/doorstep/adopt",
-        headers=owner_headers(bob, email="bob@example.com"),
+        headers=owner_headers(bob, email="bob@co.example"),
         json={
             "serial": "ALICE-SN",
             "industry_vertical": "restaurant",

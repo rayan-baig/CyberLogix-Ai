@@ -32,8 +32,8 @@ def test_sweep_all_needs_the_platform_admin_key(api, operator_factory):
 
 
 def test_sweep_all_covers_every_business_and_records_the_beat(api, operator_factory):
-    operator_factory(company_name="One Co", email="one@example.com")
-    operator_factory(company_name="Two Co", email="two@example.com")
+    operator_factory(company_name="One Co", email="one@co.example")
+    operator_factory(company_name="Two Co", email="two@co.example")
     resp = api.post("/api/autopilot/sweep-all", headers=ADMIN)
     assert resp.status_code == 200, resp.text
     assert resp.json()["tenants_swept"] == 2

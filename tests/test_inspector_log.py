@@ -17,7 +17,7 @@ LOG = "/api/autopilot/inspector-log"
 
 
 def _estate(api, operator_factory, sensor_factory, company="Harbor Grill",
-            email="owner@example.com", prefix="HG"):
+            email="owner@co.example", prefix="HG"):
     headers, tenant, _ = operator_factory(company_name=company, email=email)
     sensor_factory(headers, sensor_id=f"{prefix}-WALKIN", vertical="restaurant",
                    location="Kitchen walk-in", above=32.0)
@@ -77,7 +77,7 @@ def test_an_unanswered_breach_is_counted_as_one(api, operator_factory, sensor_fa
 def test_only_this_businesss_units_and_breaches(api, operator_factory, sensor_factory):
     grill, _ = _estate(api, operator_factory, sensor_factory)
     bakery, _ = _estate(api, operator_factory, sensor_factory, company="Harbor Bakery",
-                        email="baker@example.com", prefix="HB")
+                        email="baker@co.example", prefix="HB")
 
     for headers, mine, theirs in ((grill, "HG-", "HB-"), (bakery, "HB-", "HG-")):
         log = api.get(LOG, headers=headers).json()

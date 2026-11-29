@@ -369,7 +369,7 @@ def test_a_volume_contract_taken_mid_term_is_not_billed_twice(
                     headers={**headers, **owner, **admin_headers}, json={
                         "corporate_client_name": "Acme", "industry_vertical":
                         "cybersecurity", "total_branch_locations": 5,
-                        "billing_contact_email": "ap@example.com"})
+                        "billing_contact_email": "ap@co.example"})
     assert resp.status_code == 201, resp.text
     contract = STORE.active_contract(tid)
     api.post("/api/licenses/me/sensors", headers=headers, json={
@@ -460,7 +460,7 @@ def test_the_sales_ledger_keeps_a_deleted_business_by_name(
     one thing on it the law cares about. The invoice carries the name it
     was issued to."""
     headers, tenant, _ = operator_factory(company_name="Gone Bakery Ltd",
-                                          email="gone@example.com")
+                                          email="gone@co.example")
     sensor_factory(headers, "OVEN-1", "restaurant")
     api.post("/api/contracts", headers=headers, json={"term_years": 1})
     run_billing()

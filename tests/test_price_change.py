@@ -226,14 +226,14 @@ def test_an_existing_shop_with_many_units_never_pays_more_than_it_did(
     change the extra units are held at $100: the shop costs $249, never
     more."""
     old_headers, old_tenant, _ = operator_factory(company_name="Old Grill",
-                                                  email="old@example.com")
+                                                  email="old@co.example")
     _signed_up_before_the_change(old_tenant["tenant_id"])
     _units(api, old_headers, sensor_factory, 20, "OLD")
     held = _bill(api, old_headers)
     assert held["monthly_total_usd"] == 249.0
     assert "held so no location costs more than its old $249" in held["line_items"][1]["description"]
 
-    new_headers, _, _ = operator_factory(company_name="New Grill", email="new@example.com")
+    new_headers, _, _ = operator_factory(company_name="New Grill", email="new@co.example")
     _units(api, new_headers, sensor_factory, 20, "NEW")
     assert _bill(api, new_headers)["monthly_total_usd"] == 299.0
 

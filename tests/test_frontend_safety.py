@@ -128,7 +128,7 @@ def test_the_api_returns_hostile_text_verbatim_for_the_client_to_escape():
 
     store = HubStore(db=Database(":memory:"))
     hostile = '<img src=x onerror="alert(1)"> & Sons'
-    tenant = store.create_tenant(hostile, "n", "+1", "a@example.com", "growth")
+    tenant = store.create_tenant(hostile, "n", "+1", "a@co.example", "growth")
     assert store.get_tenant(tenant.tenant_id).company_name == hostile
     assert tenant.public(sensor_count=0)["company_name"] == hostile
 

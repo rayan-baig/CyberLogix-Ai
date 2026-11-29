@@ -21,7 +21,7 @@ ADMIN = {"X-Kryozyn-Admin": "test-admin-key"}
 def _account(api, tenant_factory, owner_headers, sensor_factory,
              name, plan="growth", units=3, vertical="restaurant", tag="A"):
     headers, tenant = tenant_factory(plan=plan, company_name=name)
-    owner = owner_headers(headers, email=f"{tag.lower()}@example.com")
+    owner = owner_headers(headers, email=f"{tag.lower()}@co.example")
     for i in range(units):
         sensor_factory(headers, f"{tag}-{i}", vertical)
     return {**headers, **owner}, tenant
@@ -239,7 +239,7 @@ def test_a_trial_that_never_started_outranks_everything_priced(
     # actually being billed. Without one it raises its own high-urgency
     # row for being served free, which would outrank the stalled trial
     # on money and make this test about the wrong thing.
-    owner = owner_headers(healthy, email="northgate@example.com")
+    owner = owner_headers(healthy, email="northgate@co.example")
     signed = api.post("/api/contracts", headers={**healthy, **owner},
                       json={"term_years": 1})
     assert signed.status_code == 201, signed.text

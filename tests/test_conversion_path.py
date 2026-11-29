@@ -142,7 +142,7 @@ def test_a_browser_cannot_create_a_paid_tenant(api):
     guaranteed 403, and only its third option ever worked."""
     refused = api.post("/api/licenses/tenants", json={
         "company_name": "Gate Co", "contact_name": "Gate Owner",
-        "contact_phone": "+15550111", "contact_email": "gate@example.com",
+        "contact_phone": "+15550111", "contact_email": "gate@co.example",
         "plan": "growth"})
 
     assert refused.status_code == 403

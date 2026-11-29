@@ -32,6 +32,12 @@ UNGATED_BY_DESIGN = {
     ),
     "/api/accounts/bootstrap": "creates the first owner, gated by the tenant API key",
     "/api/accounts/login": "public by definition",
+    "/api/help/contact": (
+        "the help page's contact form (3.52.0): anyone, signed in or not, can "
+        "write to a person. It changes nothing on any account; it only keeps "
+        "the message and mails it to the operator. Guarded by a rate limit "
+        "and a hidden field"
+    ),
     "/api/accounts/logout": "ends your own session, nobody else's",
     "/api/accounts/me/password": "changes your own password",
     "/api/accounts/me/prefs": "saves your own screen settings, nobody else's",
@@ -190,7 +196,7 @@ def test_the_exemption_list_does_not_rot():
 @pytest.fixture()
 def three_roles(api, operator_factory):
     """An owner, an operator and a viewer on one tenant."""
-    owner, tenant, _ = operator_factory(email="owner@example.com")
+    owner, tenant, _ = operator_factory(email="owner@co.example")
 
     def sign_in(email, role):
         made = api.post(
@@ -212,8 +218,8 @@ def three_roles(api, operator_factory):
 
     return {
         "owner": owner,
-        "operator": sign_in("op@example.com", "operator"),
-        "viewer": sign_in("viewer@example.com", "viewer"),
+        "operator": sign_in("op@co.example", "operator"),
+        "viewer": sign_in("viewer@co.example", "viewer"),
         "tenant": tenant,
     }
 

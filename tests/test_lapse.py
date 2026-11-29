@@ -30,7 +30,7 @@ def _shift_expiry(tenant_id, days):
 def trial(api):
     body = api.post("/api/signup", json={
         "company_name": "Kicking Tyres", "full_name": "Sam",
-        "email": "sam@example.com", "password": "correct-horse-battery",
+        "email": "sam@co.example", "password": "correct-horse-battery",
         "contact_phone": "+15550100", "industry_vertical": "pharmacy",
     }).json()
     key = {"X-Kryozyn-Key": body["api_key"]}
@@ -114,7 +114,7 @@ def test_a_lapsed_customer_can_still_sign_in(api, trial):
     _, _, tenant = trial
     _shift_expiry(tenant["tenant_id"], -(LICENCE_GRACE_DAYS + 30))
     signed_in = api.post("/api/accounts/login", json={
-        "email": "sam@example.com", "password": "correct-horse-battery"})
+        "email": "sam@co.example", "password": "correct-horse-battery"})
     assert signed_in.status_code == 200, signed_in.text
 
 

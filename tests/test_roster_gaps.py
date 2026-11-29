@@ -25,14 +25,14 @@ def test_muting_the_last_person_warns_and_emails_the_owner(api, operator_factory
 
     assert any("alert text" in w and "+1 555 0100" in w for w in warnings)
     assert api.get("/api/contacts/preview", headers=headers).json()["warnings"] == warnings
-    owner_mail = mailbox.to("ops@example.com")
+    owner_mail = mailbox.to("ops@co.example")
     assert len(owner_mail) == 1
     assert "reach nobody" in owner_mail[0]["Subject"]
 
     # Told once, not on every edit while the gap stays the same.
     api.patch(f"/api/contacts/{night['contact_id']}", headers=headers,
               json={"full_name": "Night Engineer (leave)"})
-    assert len(mailbox.to("ops@example.com")) == 1
+    assert len(mailbox.to("ops@co.example")) == 1
 
 
 def test_a_change_that_leaves_someone_on_call_is_quiet(api, operator_factory, mailbox):
@@ -44,7 +44,7 @@ def test_a_change_that_leaves_someone_on_call_is_quiet(api, operator_factory, ma
                      json={"active": False})
 
     assert resp.json()["warnings"] == []
-    assert mailbox.to("ops@example.com") == []
+    assert mailbox.to("ops@co.example") == []
 
 
 def test_removing_the_last_person_off_texts_warns(api, operator_factory, mailbox):
@@ -56,7 +56,7 @@ def test_removing_the_last_person_off_texts_warns(api, operator_factory, mailbox
 
     assert any("alert text" in w for w in resp.json()["warnings"])
     assert not any("escalation call" in w for w in resp.json()["warnings"])
-    assert len(mailbox.to("ops@example.com")) == 1
+    assert len(mailbox.to("ops@co.example")) == 1
 
 
 def test_a_site_nobody_covers_is_named(api, operator_factory, sensor_factory, mailbox):

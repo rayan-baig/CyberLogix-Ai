@@ -986,5 +986,9 @@ window.KryozynToday = Object.freeze({ overview: () => lastData,
       name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
       // 3.51.0: their quiet hours, as the console's On call now card says them.
       quiet: c.quiet_hours ? `${c.quiet_hours.start} to ${c.quiet_hours.end} ${String(c.quiet_hours.timezone || "").replace(/_/g, " ")}`.trim() : null,
+      // 3.52.0: the number as Who gets alerts shows it to the same person,
+      // for Pilot's "what's Ade's number"; Pilot's own answers never leave
+      // the browser (the AI is sent a stand-in in their place).
+      phone: c.phone_display || c.phone || null,
     })).filter((c) => c.name);
   } });

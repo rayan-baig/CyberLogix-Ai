@@ -12,7 +12,7 @@ def clear_throttle():
     accounts._login_attempts.clear()
 
 
-def invite(api, owner, email="sam@example.com", password="a-long-sam-password"):
+def invite(api, owner, email="sam@co.example", password="a-long-sam-password"):
     resp = api.post(
         "/api/accounts/users",
         headers=owner,
@@ -41,11 +41,11 @@ def test_owner_issues_a_reset_and_the_user_redeems_it(api, operator_factory):
     # The new password works and the old one does not.
     assert api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "brand-new-password"},
+        json={"email": "sam@co.example", "password": "brand-new-password"},
     ).status_code == 200
     assert api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "a-long-sam-password"},
+        json={"email": "sam@co.example", "password": "a-long-sam-password"},
     ).status_code == 401
 
 
@@ -70,7 +70,7 @@ def test_reset_revokes_existing_sessions(api, operator_factory):
     sam = invite(api, owner)
     login = api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "a-long-sam-password"},
+        json={"email": "sam@co.example", "password": "a-long-sam-password"},
     ).json()
     sam_headers = {"Authorization": f"Bearer {login['token']}"}
     assert api.get("/api/accounts/me", headers=sam_headers).status_code == 200
@@ -95,7 +95,7 @@ def test_only_owners_issue_resets(api, operator_factory):
     sam = invite(api, owner)
     login = api.post(
         "/api/accounts/login",
-        json={"email": "sam@example.com", "password": "a-long-sam-password"},
+        json={"email": "sam@co.example", "password": "a-long-sam-password"},
     ).json()
     sam_headers = {"Authorization": f"Bearer {login['token']}"}
 
@@ -104,9 +104,9 @@ def test_only_owners_issue_resets(api, operator_factory):
 
 
 def test_reset_across_tenants_is_refused(api, operator_factory):
-    alice, _, _ = operator_factory(company_name="Alice", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="Bob", email="b@example.com")
-    victim = invite(api, alice, email="victim@example.com")
+    alice, _, _ = operator_factory(company_name="Alice", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="Bob", email="b@co.example")
+    victim = invite(api, alice, email="victim@co.example")
 
     resp = api.post(f"/api/accounts/users/{victim['user_id']}/reset", headers=bob)
     assert resp.status_code == 404
@@ -117,13 +117,13 @@ def test_repeated_failures_are_throttled(api, operator_factory):
     for _ in range(accounts.MAX_LOGIN_ATTEMPTS):
         resp = api.post(
             "/api/accounts/login",
-            json={"email": "dana@example.com", "password": "wrong-password"},
+            json={"email": "dana@co.example", "password": "wrong-password"},
         )
         assert resp.status_code == 401
 
     blocked = api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "wrong-password"},
+        json={"email": "dana@co.example", "password": "wrong-password"},
     )
     assert blocked.status_code == 429
     assert "Retry-After" in blocked.headers
@@ -131,7 +131,7 @@ def test_repeated_failures_are_throttled(api, operator_factory):
     # Even the correct password is refused while the window is open.
     assert api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "correct-horse-battery"},
+        json={"email": "dana@co.example", "password": "correct-horse-battery"},
     ).status_code == 429
 
 
@@ -139,29 +139,29 @@ def test_a_success_clears_the_failure_count(api, operator_factory):
     operator_factory()
     for _ in range(accounts.MAX_LOGIN_ATTEMPTS - 1):
         api.post("/api/accounts/login",
-                 json={"email": "dana@example.com", "password": "wrong"})
+                 json={"email": "dana@co.example", "password": "wrong"})
 
     assert api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "correct-horse-battery"},
+        json={"email": "dana@co.example", "password": "correct-horse-battery"},
     ).status_code == 200
     # The counter reset, so a fresh mistake is a 401 rather than a 429.
     assert api.post(
         "/api/accounts/login",
-        json={"email": "dana@example.com", "password": "wrong"},
+        json={"email": "dana@co.example", "password": "wrong"},
     ).status_code == 401
 
 
 def test_throttling_is_per_account(api, operator_factory):
-    operator_factory(email="a@example.com")
-    operator_factory(company_name="Bob", email="b@example.com")
+    operator_factory(email="a@co.example")
+    operator_factory(company_name="Bob", email="b@co.example")
 
     for _ in range(accounts.MAX_LOGIN_ATTEMPTS + 1):
         api.post("/api/accounts/login",
-                 json={"email": "a@example.com", "password": "wrong"})
+                 json={"email": "a@co.example", "password": "wrong"})
 
     # One account being attacked must not lock everybody else out.
     assert api.post(
         "/api/accounts/login",
-        json={"email": "b@example.com", "password": "correct-horse-battery"},
+        json={"email": "b@co.example", "password": "correct-horse-battery"},
     ).status_code == 200

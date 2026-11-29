@@ -80,7 +80,7 @@ def test_random_sequences_hold_every_invariant(seed, api, operator_factory):
 
     rng = random.Random(seed)
     headers, _, _ = operator_factory(
-        company_name=f"Fuzz {seed}", email=f"fuzz{seed}@example.com")
+        company_name=f"Fuzz {seed}", email=f"fuzz{seed}@co.example")
     sensors, sites, incidents, invoices, contacts = [], [], [], [], []
 
     def text():

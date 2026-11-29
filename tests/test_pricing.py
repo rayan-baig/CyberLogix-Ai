@@ -206,7 +206,7 @@ def test_roi_counts_only_answered_incidents(
     assert answered["detail"][0]["why"] == "still open"
 
     incident = STORE.get_incident(first)
-    who = "Dana <dana@example.com>"
+    who = "Dana <dana@co.example>"
     STORE.record_corrective_action(incident, who, "Door shut, stock probed.", disposition="unaffected")
     STORE.resolve_incident(incident, who)
     kept = api.get("/api/billing/roi", headers=headers).json()

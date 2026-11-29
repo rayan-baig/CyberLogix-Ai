@@ -105,14 +105,14 @@ def test_the_kinds_say_how_long_they_wait(api):
 def test_the_sensor_guide_opens_with_the_no_coding_way(api, monkeypatch):
     import helpdesk
 
-    monkeypatch.setattr(helpdesk, "SUPPORT_EMAIL", "help@example.com")
+    monkeypatch.setattr(helpdesk, "SUPPORT_EMAIL", "help@co.example")
     page = api.get("/help/sensors").text
     easiest = page.index('id="easiest"')
     tech = page.index("For tech-savvy setups")
     first_guide = page.index('id="native"')
     assert easiest < tech < first_guide
     assert "We&#x27;ll help you set it up" in page or "We'll help you set it up" in page
-    assert "mailto:help@example.com?subject=Help%20setting%20up%20a%20sensor" in page
+    assert "mailto:help@co.example?subject=Help%20setting%20up%20a%20sensor" in page
     section = page[easiest:tech]
     for brand in ("Elitech", "Dickson", "Monnit", "SensorPush"):
         assert brand not in section, brand

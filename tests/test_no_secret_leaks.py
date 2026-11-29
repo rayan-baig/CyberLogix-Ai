@@ -16,10 +16,10 @@ def test_no_endpoint_echoes_a_credential(api, operator_factory):
     owner_token = headers["Authorization"].split()[1]
 
     api.post("/api/accounts/users", headers=headers,
-             json={"email": "v@example.com", "full_name": "Val",
+             json={"email": "v@co.example", "full_name": "Val",
                    "role": "viewer", "password": "correct-horse-battery"})
     viewer_token = api.post("/api/accounts/login",
-                            json={"email": "v@example.com",
+                            json={"email": "v@co.example",
                                   "password": "correct-horse-battery"}
                             ).json()["token"]
     viewer = {"Authorization": f"Bearer {viewer_token}"}
@@ -81,10 +81,10 @@ def test_a_viewer_never_sees_the_tenant_api_key(api, operator_factory):
     headers, tenant, _ = operator_factory()
     api_key = STORE.get_tenant(tenant["tenant_id"]).api_key
     api.post("/api/accounts/users", headers=headers,
-             json={"email": "v@example.com", "full_name": "Val",
+             json={"email": "v@co.example", "full_name": "Val",
                    "role": "viewer", "password": "correct-horse-battery"})
     token = api.post("/api/accounts/login",
-                     json={"email": "v@example.com",
+                     json={"email": "v@co.example",
                            "password": "correct-horse-battery"}).json()["token"]
     viewer = {"Authorization": f"Bearer {token}"}
 

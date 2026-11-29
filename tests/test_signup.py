@@ -168,7 +168,7 @@ def test_provisioning_a_paid_plan_needs_the_key(api):
             "company_name": "Free Enterprise Ltd",
             "contact_name": "A Chancer",
             "contact_phone": "+15550111",
-            "contact_email": "chancer@example.com",
+            "contact_email": "chancer@co.example",
             "plan": "enterprise",
         },
     )
@@ -187,7 +187,7 @@ def test_a_wrong_provisioning_key_is_refused(api):
             "company_name": "Free Enterprise Ltd",
             "contact_name": "A Chancer",
             "contact_phone": "+15550111",
-            "contact_email": "chancer@example.com",
+            "contact_email": "chancer@co.example",
             "plan": "growth",
         },
     )
@@ -219,7 +219,7 @@ def test_trials_come_only_from_the_limited_front_door(api):
         "company_name": "Kicking Tyres",
         "contact_name": "Sam",
         "contact_phone": "+15550112",
-        "contact_email": "sam@example.com",
+        "contact_email": "sam@co.example",
         "plan": "trial",
     }
     assert api.post("/api/licenses/tenants", json=body).status_code == 403
@@ -240,7 +240,7 @@ def test_no_key_configured_means_no_paid_plans_at_all(api, monkeypatch):
             "company_name": "Nope",
             "contact_name": "Sam",
             "contact_phone": "+15550112",
-            "contact_email": "sam2@example.com",
+            "contact_email": "sam2@co.example",
             "plan": "enterprise",
         },
     )
@@ -319,11 +319,11 @@ def test_the_rollback_refuses_to_touch_a_real_customer(api):
 
 def test_a_script_cannot_mint_trials_all_day(api):
     for i in range(signup.SIGNUPS_PER_CALLER_PER_HOUR):
-        resp = _signup(api, email=f"dana{i}@example.com",
+        resp = _signup(api, email=f"dana{i}@co.example",
                        company_name=f"Co {i}")
         assert resp.status_code == 201, resp.text
 
-    blocked = _signup(api, email="one.too.many@example.com",
+    blocked = _signup(api, email="one.too.many@co.example",
                       company_name="Co N")
     assert blocked.status_code == 429
     assert blocked.headers.get("Retry-After")
@@ -344,9 +344,9 @@ def test_the_total_ceiling_holds_when_the_caller_cannot_be_told_apart(
     monkeypatch.setattr(signup, "SIGNUPS_PER_CALLER_PER_HOUR", 10_000)
     monkeypatch.setattr(signup, "SIGNUPS_TOTAL_PER_HOUR", 4)
     for i in range(4):
-        assert _signup(api, email=f"a{i}@example.com",
+        assert _signup(api, email=f"a{i}@co.example",
                        company_name=f"C{i}").status_code == 201
-    assert _signup(api, email="a99@example.com",
+    assert _signup(api, email="a99@co.example",
                    company_name="C99").status_code == 429
 
 
@@ -361,7 +361,7 @@ def test_concurrent_signups_cannot_all_slip_under_the_limit(api, monkeypatch):
     def go(i):
         barrier.wait()
         codes.append(
-            _signup(api, email=f"race{i}@example.com",
+            _signup(api, email=f"race{i}@co.example",
                     company_name=f"Race {i}").status_code
         )
 
@@ -379,12 +379,12 @@ def test_the_forwarded_header_is_ignored_unless_it_is_trusted(api):
     """A spoofable header would turn the per-caller limit into no limit."""
     assert signup.TRUST_PROXY_HEADER is False
     for i in range(signup.SIGNUPS_PER_CALLER_PER_HOUR):
-        _signup(api, email=f"x{i}@example.com", company_name=f"X{i}")
+        _signup(api, email=f"x{i}@co.example", company_name=f"X{i}")
 
     blocked = api.post(
         "/api/signup",
         headers={"X-Forwarded-For": "203.0.113.9"},
-        json={**GOOD, "email": "spoof@example.com", "company_name": "Spoof"},
+        json={**GOOD, "email": "spoof@co.example", "company_name": "Spoof"},
     )
     assert blocked.status_code == 429
 

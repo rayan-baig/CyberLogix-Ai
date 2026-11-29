@@ -159,7 +159,7 @@ def test_who_gets_alerted_is_roles_only(api, grill):
     assert {"role": "Owners", "count": 1} in alerted["team"]
     text = str(report)
     for personal in ("Sam Cook", "Lee Park", "Dana", "Reyes", "555-017",
-                     "5550171", "@grill.example", "ops@example.com"):
+                     "5550171", "@grill.example", "ops@co.example"):
         assert personal not in text, personal
 
 

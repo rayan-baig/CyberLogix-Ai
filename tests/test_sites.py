@@ -70,8 +70,8 @@ def test_reconciliation_flags_a_site_with_no_coverage(
 
 
 def test_sites_are_scoped_to_the_tenant(api, operator_factory):
-    alice, _, _ = operator_factory(company_name="Alice", email="a@example.com")
-    bob, _, _ = operator_factory(company_name="Bob", email="b@example.com")
+    alice, _, _ = operator_factory(company_name="Alice", email="a@co.example")
+    bob, _, _ = operator_factory(company_name="Bob", email="b@co.example")
     site = make_site(api, alice)
 
     assert api.get("/api/sites", headers=bob).json()["count"] == 0
@@ -81,10 +81,10 @@ def test_sites_are_scoped_to_the_tenant(api, operator_factory):
 def test_viewer_cannot_change_sites(api, operator_factory):
     owner, _, _ = operator_factory()
     api.post("/api/accounts/users", headers=owner,
-             json={"email": "v@example.com", "full_name": "Vic", "role": "viewer",
+             json={"email": "v@co.example", "full_name": "Vic", "role": "viewer",
                    "password": "a-long-viewer-password"})
     login = api.post("/api/accounts/login",
-                     json={"email": "v@example.com",
+                     json={"email": "v@co.example",
                            "password": "a-long-viewer-password"}).json()
     viewer = {"Authorization": f"Bearer {login['token']}"}
 
@@ -334,7 +334,7 @@ def test_sites_survive_a_restart(tmp_path):
 
     path = str(tmp_path / "sites.db")
     first = HubStore(db=Database(path))
-    tenant = first.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = first.create_tenant("A", "n", "+1", "a@co.example", "growth")
     site = first.create_site(tenant.tenant_id, "Boca Raton", "FL")
     sensor = first.register_sensor("FRZ-1", tenant.tenant_id, "restaurant", "Walk-In")
     first.assign_sensor_to_site(sensor, site.site_id)

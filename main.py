@@ -57,6 +57,7 @@ from forecaster import router as forecaster_router
 from gemini import dispatch_ready, dispatch_status
 from hardware_bridge import router as bridge_router
 from helpdesk import router as help_router
+from contactform import router as contact_router
 from alertkey import router as alertkey_router
 from invoicing import router as invoicing_router
 from backup import router as backup_router
@@ -341,6 +342,7 @@ app.include_router(books_router)
 app.include_router(simulator_router)
 app.include_router(demo_router)
 app.include_router(help_router)
+app.include_router(contact_router)
 app.include_router(alertkey_router)
 
 MODULES_ACTIVE = [
@@ -925,6 +927,32 @@ def pilot_facts() -> Dict[str, str]:
         # Growth takes in all (domain.PLAN_TIERS).
         "referral-days": _referral_days(),
         "growth-units": _growth_units(),
+        # 3.52.0, for Pilot's what-if bill ("if I add a 4th location what
+        # does my bill become"): every chain discount step, Starter's own
+        # price and how many locations it takes, so Pilot prices a change
+        # by the invoice's rules (tests/test_pilot_calculator.py holds its
+        # sums to pricing.quote_monthly); and the range the wine and art
+        # storage trade starts a cellar on, for "what temperature for a
+        # wine cellar".
+        **_calculator_facts(),
+    }
+
+
+def _calculator_facts() -> Dict[str, str]:
+    from domain import INDUSTRY_PROFILES, PLAN_TIERS
+    from pricing import CHAIN_DISCOUNT_TIERS, STARTER_MONTHLY_USD, STARTER_PLAN
+
+    wine = INDUSTRY_PROFILES.get("wine_and_art", {})
+
+    def number(value) -> str:
+        return "" if value is None else f"{float(value):g}"
+
+    return {
+        "chain-tiers": ";".join(f"{start}:{off:g}" for start, off in CHAIN_DISCOUNT_TIERS),
+        "starter-price": number(STARTER_MONTHLY_USD),
+        "starter-locations": str(PLAN_TIERS[STARTER_PLAN]["max_locations"] or ""),
+        "wine-low": number(wine.get("danger_below")),
+        "wine-high": number(wine.get("danger_above")),
     }
 
 
@@ -1676,7 +1704,21 @@ def help_page(request: Request):
     return _serve_page(HELP_HTML, request, markup={
         "%%FAQ%%": render_faq(),
         "%%OFFLINE_STEPS%%": render_offline(),
+        # 3.52.0: the support address beside the form, only when one is set.
+        "%%CONTACT_ALSO%%": _contact_also(),
     })
+
+
+def _contact_also() -> str:
+    """The support address beside the contact form, escaped, when one is
+    set; nothing otherwise (no address is ever made up)."""
+    from helpdesk import support_address
+
+    address = support_address()
+    if not address:
+        return ""
+    safe = html.escape(address)
+    return f' Or write to <a href="mailto:{safe}">{safe}</a>.'
 
 
 @app.get("/sample-insurance-pack", include_in_schema=False)

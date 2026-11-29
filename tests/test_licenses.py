@@ -29,7 +29,7 @@ def test_unknown_plan_rejected(api):
             "company_name": "X",
             "contact_name": "Y",
             "contact_phone": "+1-555-0100",
-            "contact_email": "ops@example.com",
+            "contact_email": "ops@co.example",
             "plan": "platinum",
         },
     )

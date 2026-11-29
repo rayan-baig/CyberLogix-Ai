@@ -212,7 +212,7 @@ def test_one_businesss_bad_numbers_are_not_an_outage(api, twilio, swept):
 def test_alert_email_that_the_mail_host_refuses_is_counted(api, twilio, swept, mailbox):
     mailbox.fail_times = watchdog.FAILING_AFTER
     for n in range(watchdog.FAILING_AFTER):
-        mail.send(to_address="owner@example.com", subject="ALERT", body="x",
+        mail.send(to_address="owner@co.example", subject="ALERT", body="x",
                   dedupe_key=f"incident-alert:INC-{n}")
     resp = _ready(api)
     assert resp.status_code == 503

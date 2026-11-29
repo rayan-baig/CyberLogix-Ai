@@ -158,6 +158,14 @@ function toast(message, kind = "") {
   const covering = placeToasts(box);
   state.lastToast = { message, kind, at: Date.now() };
   setTimeout(() => el.remove(), covering > 0 && kind !== "err" ? 2600 : 5200);
+  // 3.52.0: placed again once the page has moved under it. "Added you"
+  // was placed before the console redrew and scrolled to the next step,
+  // and then sat on that step's "Add it" button.
+  const again = () => { if (el.isConnected) placeToasts(box); };
+  [250, 700, 1500].forEach((ms) => setTimeout(again, ms));
+  const onMove = () => { if (el.isConnected) again(); else window.removeEventListener("scroll", onMove); };
+  window.addEventListener("scroll", onMove, { passive: true });
+  setTimeout(() => window.removeEventListener("scroll", onMove), 5400);
   logToConsole(message, kind === "err" ? "err" : kind === "ok" ? "ok" : "info");
 }
 
@@ -2917,15 +2925,33 @@ function moveDownBlock(tenant, starter) {
         <div id="move-down-out" class="u-fs-11-5 u-mt-7"></div>
       </div>`;
   }
-  const lower = tenant.plan === "enterprise" ? ["growth", "starter"] : ["starter"];
+  // 3.52.0: Starter only where the account fits it (one location, its few
+  // units); otherwise why not, in place of the button. "Ask to move to
+  // Starter" was offered to three locations and twenty units.
+  const units = ((state.data && state.data.sensors) || []).length;
+  const sites = ((state.data && state.data.sites) || []).length;
+  const maxUnits = Number((starter && starter.max_units) || 3);
+  const maxSites = Number((starter && starter.max_locations) || 1);
+  const starterFits = units <= maxUnits && sites <= maxSites;
+  const lower = (tenant.plan === "enterprise" ? ["growth", "starter"] : ["starter"]).filter((p) => p !== "starter" || starterFits);
   const names = { growth: "Growth", starter: "Starter" };
+  const why = starterFits ? "" : `<div class="u-fs-11-5 u-c-muted u-mb-8" id="starter-no-fit">Starter doesn't fit
+        this account as it is: it holds one location and up to ${esc(maxUnits)} fridges or freezers,
+        and you have ${esc(units)} ${units === 1 ? "unit" : "units"}${sites > 1 ? ` at ${esc(sites)} locations` : ""}.
+        To move to it, some must come off first.</div>`;
+  if (!lower.length) {
+    return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
+      <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal</div>
+      ${why}
+    </div>`;
+  }
   return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
       <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal</div>
       <div class="u-fs-11-5 u-c-muted u-mb-8">You are on ${esc(plan)}. Ask to move
         down when the plan renews: it is recorded and shown here as pending,
         and support makes the move at renewal. Nothing changes before then.</div>
       ${starter && lower.includes("starter") ? `<div class="u-fs-11-5 u-c-muted u-mb-8">Starter is ${esc(starter.monthly_label || "")} a
-        month: one location and up to ${esc(starter.max_units || 3)} fridges or freezers, texts only.</div>` : ""}
+        month: one location and up to ${esc(starter.max_units || 3)} fridges or freezers, texts only.</div>` : why}
       ${owner ? `<div class="u-d-flex u-gap-8 u-flex-wrap">${lower.map((p) =>
         `<button class="btn btn-sm move-down-btn" type="button" data-move-down="${p}">Ask to move to ${esc(names[p])} at renewal</button>`).join("")}</div>`
         : `<div class="u-fs-11-5 u-c-muted">An owner on the account can ask for it here.</div>`}
@@ -8650,8 +8676,9 @@ function discardNote(id) {
    an email or a surname. */
 const firstOnly = (full) => String(full || "").trim().split(/\s+/)[0] || "";
 /* Who a real alert reaches now (the live preview under Who gets alerts),
-   and who is on that list, for Pilot (3.49.0): first names only, never a
-   number. Read from what the Team card loaded; null until then. */
+   and who is on that list, for Pilot (3.49.0): first names only. Since
+   3.52.0 the list also carries each number as the Team card shows it
+   (alertListNames). Read from what the Team card loaded; null until then. */
 function whoAlertReaches() {
   const e = state.escalation;
   if (!e) return null;
@@ -8668,6 +8695,10 @@ function alertListNames() {
     name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
     // 3.51.0: their quiet hours, as the On call now card says them.
     quiet: c.quiet_hours ? `${c.quiet_hours.start} to ${c.quiet_hours.end} ${String(c.quiet_hours.timezone || "").replace(/_/g, " ")}`.trim() : null,
+    // 3.52.0: the number as Who gets alerts shows it to the same person,
+    // for Pilot's "what's Ade's number"; Pilot's own answers never leave
+    // the browser (the AI is sent a stand-in in their place).
+    phone: c.phone_display || c.phone || null,
   })).filter((c) => c.name);
 }
 function teamFirstNames(team) {
@@ -8702,7 +8733,8 @@ window.KryozynConsole = Object.freeze({
   // 3.49.0, for Pilot's "who gets texted if nobody answers?" and "who is
   // Theo?": who a real alert reaches now (the live preview under Who gets
   // alerts: texted now, then rung in order) and who is on the list, by
-  // first name only, never a number. null until the Team card has loaded.
+  // first name (and, since 3.52.0, the list's numbers as the Team card
+  // shows them, for "what's Ade's number"). null until it has loaded.
   escalation: () => (state.token ? whoAlertReaches() : null),
   alertList: () => (state.token ? alertListNames() : null),
   loadPeople: () => {

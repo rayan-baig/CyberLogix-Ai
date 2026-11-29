@@ -33,11 +33,11 @@ def _person(api, headers, name, phone, **extra):
 
 def _viewer(api, owner_headers_):
     made = api.post("/api/accounts/users", headers=owner_headers_, json={
-        "email": "viewer@example.com", "full_name": "Vic Viewer",
+        "email": "viewer@co.example", "full_name": "Vic Viewer",
         "password": "correct-horse-battery", "role": "viewer"})
     assert made.status_code == 201, made.text
     signed = api.post("/api/accounts/login", json={
-        "email": "viewer@example.com", "password": "correct-horse-battery"})
+        "email": "viewer@co.example", "password": "correct-horse-battery"})
     assert signed.status_code == 200, signed.text
     return {"Authorization": f"Bearer {signed.json()['token']}"}
 
@@ -139,11 +139,11 @@ def test_an_operator_can_change_the_rotation_and_quiet_hours(
         api, operator_factory):
     owner, _, _ = operator_factory()
     made = api.post("/api/accounts/users", headers=owner, json={
-        "email": "op@example.com", "full_name": "Olly Operator",
+        "email": "op@co.example", "full_name": "Olly Operator",
         "password": "correct-horse-battery", "role": "operator"})
     assert made.status_code == 201, made.text
     token = api.post("/api/accounts/login", json={
-        "email": "op@example.com", "password": "correct-horse-battery"}).json()["token"]
+        "email": "op@co.example", "password": "correct-horse-battery"}).json()["token"]
     operator = {"Authorization": f"Bearer {token}"}
     a = _person(api, operator, "Alex", "+15551001")
 

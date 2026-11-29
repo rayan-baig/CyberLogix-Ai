@@ -83,7 +83,7 @@ def test_business_and_sensor_keys_are_not_stored(tmp_path):
     """A backup used to hold every business's master key and every sensor's key."""
     path = str(tmp_path / "hub.sqlite3")
     store = HubStore(db=Database(path))
-    tenant = store.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = store.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = store.register_sensor("FRZ-1", tenant.tenant_id, "restaurant", "Walk-in")
     con = sqlite3.connect(path)
     everything = ""
@@ -100,7 +100,7 @@ def test_business_and_sensor_keys_are_not_stored(tmp_path):
 def test_keys_stored_before_hashing_keep_working(tmp_path):
     path = str(tmp_path / "hub.sqlite3")
     store = HubStore(db=Database(path))
-    tenant = store.create_tenant("A", "n", "+1", "a@example.com", "growth")
+    tenant = store.create_tenant("A", "n", "+1", "a@co.example", "growth")
     sensor = store.register_sensor("FRZ-1", tenant.tenant_id, "restaurant", "Walk-in")
     # Rewrite both rows the way an older version stored them.
     trow = {**tenant.to_row(), "api_key": "clx_legacy_tenant"}

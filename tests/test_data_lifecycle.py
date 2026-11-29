@@ -45,9 +45,9 @@ def test_erasing_one_business_leaves_anothers_vault_verifying(
     api, operator_factory, sensor_factory
 ):
     keep_h, keep, _ = operator_factory(company_name="Keeps Ltd",
-                                       email="keep@example.com")
+                                       email="keep@co.example")
     gone_h, gone, _ = operator_factory(company_name="Leaves Ltd",
-                                       email="gone@example.com")
+                                       email="gone@co.example")
     sensor_factory(keep_h, sensor_id="KEEP-1", vertical="restaurant", above=32.0)
     sensor_factory(gone_h, sensor_id="GONE-1", vertical="restaurant", above=32.0)
     for temp in (20.0, 21.0, 40.0, 22.0):
@@ -163,9 +163,9 @@ def test_the_download_is_exactly_this_business_and_reads_back(
     api, operator_factory, sensor_factory
 ):
     mine_h, mine, _ = operator_factory(company_name="Mine Ltd",
-                                       email="mine@example.com")
+                                       email="mine@co.example")
     other_h, other, _ = operator_factory(company_name="Other Ltd",
-                                         email="other@example.com")
+                                         email="other@co.example")
     sensor_factory(mine_h, sensor_id="MINE-1", vertical="pharmacy")
     sensor_factory(other_h, sensor_id="OTHER-1", vertical="pharmacy")
     for temp in (40.0, 41.0, 50.0):
@@ -220,7 +220,7 @@ def durable(tmp_path, monkeypatch):
 def _company(disk, name):
     return disk.create_tenant(company_name=name, contact_name="Dana",
                               contact_phone="+15550100",
-                              contact_email=f"{name.split()[0].lower()}@example.com",
+                              contact_email=f"{name.split()[0].lower()}@co.example",
                               plan="growth")
 
 
@@ -324,10 +324,10 @@ def test_sent_mail_does_not_keep_its_text_forever(mailbox):
     import mail
     from store import MAIL_BODY_KEEP_DAYS
 
-    old = mail.send(to_address="ap@example.com", subject="Invoice INV-1",
+    old = mail.send(to_address="ap@co.example", subject="Invoice INV-1",
                     body="You owe $100.", dedupe_key="test:old",
                     klass="transactional")
-    recent = mail.send(to_address="ap@example.com", subject="Invoice INV-2",
+    recent = mail.send(to_address="ap@co.example", subject="Invoice INV-2",
                        body="You owe $200.", dedupe_key="test:recent",
                        klass="transactional")
     aged = STORE._mail[old["message_id"]]
@@ -341,13 +341,13 @@ def test_sent_mail_does_not_keep_its_text_forever(mailbox):
     assert "You owe $100." not in row["body"]
     # Who, what and whether it went stay: "we never got that bill" still
     # has an answer.
-    assert row["to_address"] == "ap@example.com"
+    assert row["to_address"] == "ap@co.example"
     assert row["subject"] == "Invoice INV-1"
     assert row["status"] == "sent"
     assert STORE._db.get("mail", recent["message_id"])["body"] == "You owe $200."
 
     # The trimmed row still stops the same message going twice.
-    again = mail.send(to_address="ap@example.com", subject="Invoice INV-1",
+    again = mail.send(to_address="ap@co.example", subject="Invoice INV-1",
                       body="You owe $100.", dedupe_key="test:old",
                       klass="transactional")
     assert again["sent"] is False

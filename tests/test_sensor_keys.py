@@ -175,9 +175,9 @@ def test_the_fleet_installer_still_works(api, tenant_factory):
 
 def test_a_key_from_another_tenant_is_not_recognised(api, operator_factory):
     """The oldest question in the app, asked of the newest credential."""
-    alpha, _, _ = operator_factory(email="alpha@example.com",
+    alpha, _, _ = operator_factory(email="alpha@co.example",
                                    company_name="Alpha Cold")
-    beta, _, _ = operator_factory(email="beta@example.com",
+    beta, _, _ = operator_factory(email="beta@co.example",
                                   company_name="Beta Cold")
     a = api.post("/api/licenses/me/sensors", headers=alpha,
                  json={"sensor_id": "A-01", "industry_vertical": "pharmacy",

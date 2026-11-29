@@ -158,8 +158,8 @@ def test_roi_never_counts_food_thrown_away_or_an_alert_nobody_answered_for(api, 
                                        opened_at=now - timedelta(hours=2))
         incident.out_since = incident.opened_at
         if fate:
-            STORE.record_corrective_action(incident, "Jo <jo@example.com>", "Binned.", disposition=fate)
-        STORE.resolve_incident(incident, "Jo <jo@example.com>")
+            STORE.record_corrective_action(incident, "Jo <jo@co.example>", "Binned.", disposition=fate)
+        STORE.resolve_incident(incident, "Jo <jo@co.example>")
     roi = api.get("/api/billing/roi", headers=headers).json()
     assert roi["loss_avoided_usd"] == 0 and roi["quantified_saves"] == 0
     assert sorted(row["why"] for row in roi["detail"]) == ["nobody has said the food was kept", "the food was thrown away"]

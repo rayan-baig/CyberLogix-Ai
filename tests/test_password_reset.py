@@ -123,7 +123,7 @@ def test_an_unknown_address_gets_the_same_answer(api, mailbox, locked_out):
 
     known = api.post("/api/accounts/forgot", json={"email": email})
     unknown = api.post(
-        "/api/accounts/forgot", json={"email": "nobody@example.com"}
+        "/api/accounts/forgot", json={"email": "nobody@co.example"}
     )
 
     assert known.status_code == unknown.status_code == 200
