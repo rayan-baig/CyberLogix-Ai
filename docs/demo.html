@@ -456,7 +456,24 @@ a { color: var(--accent); }
 }
 /* The company chip doubles as the business switcher. */
 .chip-btn { cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+/* 3.53.0: the free trial's days left, on a trial only; kept on a phone. */
+.chip-trial { color: var(--ink); border-color: var(--accent); white-space: nowrap; }
+.chip-trial[hidden] { display: none; }
+/* 3.56.0: on a phone, a trial's bar in two rows, not three: the logo
+   without its name, the days left without the date, then the business;
+   °F, Simple view, Help and Sign out under them. */
+@media (max-width: 480px) {
+  body.on-trial .nav .brand-name { display: none; }
+  .chip-trial-end { display: none; }
+}
+@media screen and (max-width: 360px) {
+  body.on-trial .nav { gap: 6px; padding: 10px; }
+  body.on-trial #chip-company { max-width: 7.5em; }
+  body.on-trial .nav .btn-sm { padding: 6px 8px; }
+}
 .chip-btn:hover { border-color: var(--border-lit); background: var(--accent-dim); }
+#chip-company .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chip-company .chip-caret { flex: none; }
 .biz-badge {
   margin-left: -12px; align-self: flex-start; min-width: 18px; height: 18px;
   padding: 0 5px; border-radius: 999px; background: var(--critical); color: #1a0702;
@@ -499,7 +516,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 }
 .modules {
   display: grid; gap: 22px; margin-bottom: 0;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 }
 .modules > .card { margin-bottom: 22px; display: flex; flex-direction: column; }
 /* Fields sit under the description; only the action drops to the foot, so
@@ -508,7 +525,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 .modules > .card form .btn-primary { margin-top: auto; }
 /* auto-fit (3.26.0): when a tab shows only one of the two, it takes the
    row instead of half of it beside a gap. */
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px; }
 .pair > .card { margin-bottom: 22px; }
 @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
 
@@ -566,6 +583,9 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
   display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
 }
 .tiles > .tile { flex: 1 1 168px; }
+/* The console sets --per-row so its rows come out even (3.38.0): seven
+   tiles on a screen with room for six read 4 + 3, not 6 + 1. */
+#tiles > .tile { flex-basis: max(168px, calc((100% - (var(--per-row, 12) - 1) * 14px) / var(--per-row, 12) - 1px)); }
 .tile {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 20px 22px 18px;
@@ -767,6 +787,25 @@ pre.snippet {
   padding: 0;
 }
 
+/* The notices line (3.37.0): who you are signed in as, texts switched
+   off, agreements to accept, in one quiet line with Details and a cross,
+   in place of up to three boxes on a phone's first screen. */
+.notice-line {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  padding: 7px 8px 7px 13px; border-radius: 10px; font-size: 13px;
+  border: 1px solid rgba(224,179,65,0.28); background: rgba(224,179,65,0.05); color: #8FC4F5;
+}
+.notice-line[hidden], .notices[hidden] { display: none; }
+.notice-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.notice-more { flex: none; font-size: 13px; }
+.notice-close {
+  flex: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: inherit;
+  font: inherit; font-size: 20px; line-height: 1;
+}
+.notice-close:hover { border-color: var(--border-lit); }
+.notices.folded > .banner { display: none; }
+
 /* ---------- contract ---------- */
 .term-table { width: 100%; border-collapse: collapse; font-size: 13.5px;
               margin-top: 10px; }
@@ -777,36 +816,52 @@ pre.snippet {
 .term-table th:first-child, .term-table td:first-child { text-align: left; }
 .term-table th { color: var(--ink); font-weight: 600; }
 .term-table tr.now td { color: var(--ink); }
+/* Inside its card at 320px (3.40.0): the table ran 23px past the card's
+   edge. Tighter on a phone, and it scrolls inside the card, never the
+   page, if a figure is still too wide. */
+.term-scroll { max-width: 100%; overflow-x: auto; }
+@media (max-width: 420px) {
+  .term-table { font-size: 12.5px; }
+  .term-table th, .term-table td { padding: 6px 3px; }
+}
 .opp { display: flex; align-items: baseline; gap: 9px; padding: 7px 0;
        border-bottom: 1px solid var(--border); font-size: 13.5px; }
 .opp .grow { color: var(--muted); }
 .opp b { color: var(--ink); font-weight: 600; }
 
 /* ---------- toast ---------- */
+/* Recent activity (3.44.0): the console's own type and plain timestamped
+   rows, like every other card. It was a terminal: monospace, "> " before
+   each line and an upper-case title. */
 #terminal {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
   margin: 0; padding: 10px 22px;
-  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0;
   background: var(--sunken); border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-family: var(--mono); font-size: 12.5px;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  border-radius: 0;
+  font-size: 13.5px;
   box-shadow: 0 -12px 34px rgba(0,0,0,.6);
 }
 /* Room for the drawer, so it never covers the last card. */
 body.has-terminal main { padding-bottom: 148px; }
-#terminal { border-top: 1px solid rgba(79,168,240,0.18); }
 .term-head {
-  display: flex; align-items: center; justify-content: space-between;
-  color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
-  font-size: 11px; margin-bottom: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 6px;
 }
-#term-body { max-height: 88px; overflow-y: auto; line-height: 1.7; }
-#term-body .t { color: var(--muted); margin-right: 8px; }
-#term-body .ok { color: var(--good); }
+#term-body { max-height: 88px; overflow-y: auto; line-height: 1.5; }
+#term-body .term-row { display: flex; gap: 10px; align-items: baseline; padding: 3px 0;
+  border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#term-body .term-row:last-child { border-bottom: 0; }
+#term-body .t { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+#term-body .ok { color: var(--ink); }
 #term-body .err { color: var(--critical); }
-#term-body .info { color: var(--accent); }
+#term-body .info { color: var(--ink-2, var(--ink)); }
+#term-body .term-empty .info { color: var(--muted); }
 
-#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px; }
+#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px;
+  /* A toast is words only: a tap goes through it to whatever is under it
+     ("Added you" sat on the "Add it" button on a phone, 3.48.0). */
+  pointer-events: none; }
 /* Off the sensor key and its instructions (console.js, placeToasts). */
 #toasts.toasts-top, #toasts.toasts-top-left { top: 76px; bottom: auto; }
 #toasts.toasts-left, #toasts.toasts-top-left { right: auto; left: 18px; }
@@ -831,6 +886,7 @@ body.has-terminal main { padding-bottom: 148px; }
 .food-ask { margin: 6px 0 4px; font-size: 13.5px; color: var(--ink-2, inherit); }
 .food-said { margin: 6px 0 4px; font-size: 13.5px; }
 .food-said .food-note, .food-saved .food-note { font-style: italic; color: var(--ink-2); overflow-wrap: anywhere; }
+.food-said .food-closed, .food-saved .food-closed { color: var(--ink-2); overflow-wrap: anywhere; }
 .food-risk p, .food-ask p { margin: 0; }
 .food-risk .sub, .food-ask .sub, .food-said .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .food-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -1051,6 +1107,9 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   padding-left: 18px; border-left: 1px solid var(--accent-deep);
 }
 .doc-letter .quote-label { margin-bottom: 9px; }
+/* The summary in three short paragraphs (3.37.0), not one block. */
+.doc-letter p { margin: 0 0 10px; }
+.doc-letter p:last-child { margin-bottom: 0; }
 /* A small heading inside a section ("Change history", 3.33.0). */
 .doc-sub {
   font-size: 12.5px; color: var(--muted); margin: 14px 0 6px;
@@ -1144,6 +1203,11 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   .doc-it { background: #fff; border-color: #ccc; color: #444; break-inside: avoid; }
   /* The Recorded evidence box with its heading, on one page (3.36.0). */
   .doc-keep { break-inside: avoid; }
+  /* Every box of the pack whole on one page (3.37.0): the Insured box
+     printed split across two, its heading on one and its rows on the
+     next. The summary's paragraphs and each timeline row too. */
+  .readout, .doc-letter p, .timeline li { break-inside: avoid; }
+  .doc-sub { break-after: avoid; }
   .doc-it-head, .doc-sub, .doc-issued-by { color: #555; }
   .doc-it a { color: #111; }
   .readout, .digest { border-color: #ccc; background: #fff; }
@@ -1238,7 +1302,9 @@ body.acct-small .nav .status-line { display: none; }
   .nav .pulse { display: none; }
   .nav .brand { gap: 8px; }
   .nav .brand-mark img { width: 28px; height: 28px; }
-  #chip-company { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The name cut with "…", the ▾ kept (3.37.0): the ellipsis needs a
+     block of its own, which the flex chip itself is not. */
+  #chip-company { max-width: 10.5em; min-width: 0; }
   .nav .btn-sm { padding: 6px 10px; }
   .card { padding: 14px; }
   /* The seven summary tiles as a compact two-column grid: about a third
@@ -1274,6 +1340,13 @@ body.acct-small .nav .status-line { display: none; }
   .card-head { flex-wrap: wrap; row-gap: 8px; }
   #fleet-card .card-head .card-title { flex: 1 1 100%; }
   #fleet-card .card-head .nav-spacer { display: none; }
+}
+/* At 360px and under (3.45.0) a tile's few words go under its figure:
+   beside it, "32" left "out of range" a column one word wide, so it read
+   "32 / out / of / range" down the tile. */
+@media (max-width: 360px) {
+  .tile { grid-template-columns: minmax(0, 1fr); }
+  .tile-foot { grid-column: 1 / -1; }
 }
 /* Simulate and Table view start where the title does (3.32.0): the empty
    note beside the title took a gap of its own, so on a phone the buttons
@@ -1595,6 +1668,10 @@ body[data-stale] #offline-banner {
 }
 .card form .row > input::placeholder, .card form.row > input::placeholder { color: var(--muted); }
 #password-form .row > input { flex: 1 1 180px; }
+/* Add who gets alerts (3.43.0): name and mobile side by side where both
+   fit, each on its own line on a 320px phone, so the mobile's hint is
+   never cut off. */
+#contact-form .row > input { flex: 1 1 150px; }
 @media (max-width: 720px) {
   .finder { padding: 9px 0; gap: 6px; }
   .f-tab { padding: 8px 11px; font-size: 13px; min-height: 36px; }
@@ -1662,6 +1739,16 @@ body[data-stale] #offline-banner {
 .checklist .btn { flex: none; min-height: 36px; }
 .checklist-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
 .checklist-out { margin-top: 6px; }
+/* Readings arriving, a step or two left (3.37.0): one line, "Getting
+   started · 3 of 4 done · next: Send a test alert", and Show the steps. */
+.first-day .card-head { flex-wrap: wrap; row-gap: 4px; }
+.first-day-more { margin-left: auto; font-size: 13px; }
+.first-day-line { padding-top: 10px; padding-bottom: 10px; }
+#first-day.first-day-line .card-head { margin-bottom: 0; flex-wrap: nowrap; align-items: baseline; gap: 8px; }
+.first-day-line .card-title { font-size: 15px; flex: none; }
+.first-day-line .card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-day-line .first-day-more { flex: none; }
+.first-day-line .card-plain, .first-day-line .checklist, .first-day-line .checklist-out { display: none; }
 @media (max-width: 520px) {
   /* The buttons go under the words rather than squeezing them into a
      column three words wide. */
@@ -1694,6 +1781,9 @@ body[data-stale] #offline-banner {
 .test-result .sub { color: var(--muted); }
 .sim-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-lit); }
 .sim-head { margin-bottom: 6px; }
+/* 3.55.0: "1 of 3" wrapped onto three lines beside SIMULATED at 375px:
+   it keeps its own width, and the buttons go under it instead. */
+.sim-head #sim-note { flex: 1 0 auto; white-space: nowrap; }
 .sim-notice { margin: 0 0 12px; }
 /* A pretend unit is dashed, stamped, and never mistaken for a real one,
    even cropped out of a screenshot. */
@@ -1820,6 +1910,10 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
 /* Pause or cancel (retention.py): the offers first, cancel right below. */
 .pause-options { display: grid; gap: 8px; margin: 10px 0 4px; }
 .pause-options .btn { justify-content: space-between; text-align: left; }
+/* "Pause for 3 months" and "back on 28 February 2027" wrap onto two lines
+   on a narrow phone (3.39.0): at 320px the Money tab scrolled 52px
+   sideways (.btn never wraps its words). */
+.pause-options .btn { flex-wrap: wrap; white-space: normal; max-width: 100%; column-gap: 10px; height: auto; }
 .stay-offer { margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px;
               border: 1px solid var(--border-lit); background: var(--surface);
               font-size: 13.5px; color: var(--ink-2); }
@@ -1913,6 +2007,16 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
   .needs-bar .btn { min-height: 40px; flex: 1 1 auto; }
   .needs-bar-acts { width: 100%; }
   .finder { top: auto; }
+}
+/* On a small phone (3.42.0) the pinned bar took 164px of a 320px screen:
+   the unit and its reading in one tighter line, the buttons shorter, and
+   who has it (or nobody) left to the alert's own card just below. */
+@media (max-width: 480px) {
+  .needs-bar-in { padding: 6px 12px; gap: 3px 8px; }
+  .needs-bar-kicker { font-size: 10px; }
+  .needs-bar-what { font-size: 13px; line-height: 1.35; }
+  .needs-bar-who { display: none; }
+  .needs-bar .btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
 }
 
 /* Calm states in sentence case: "Waiting for its first reading",
@@ -2103,6 +2207,72 @@ html .pilot-handle-r .pilot-handle-robot { left: 1px; width: 42px; }
 html .pilot-handle-l .pilot-handle-robot { right: 1px; left: auto; width: 42px; }
 html .pilot-handle-r::before { left: 2px; }
 html .pilot-handle-l::before { right: 2px; }
+
+/* Pilot's chat box on a 320px phone (3.41.0): the box sits in a flex row
+   and kept the width of its text area's default 20 columns, so the send
+   button was clipped at the panel's edge. The shared core's own files are
+   not this app's to edit; this lets the box shrink to the panel. */
+html .pilot-foot > .pilot-compose { min-width: 0; }
+
+/* A 320px phone (3.46.0). The Slack or Teams row kept its address box
+   69px wide beside the kind and Add, and the insurance-pack rows on Proof
+   and the location rows on Setup squeezed each name to about 75px beside
+   their buttons: a box or a name that grows from nothing never wraps. Under
+   360px the box takes the full width on its own line, and the buttons go
+   under the name. */
+@media (max-width: 359px) {
+  #hook-form .row > #hook-target { flex: 1 1 100%; }
+  /* The pack address's Save sat 3px past the card at 320px (3.47.0). */
+  .addr-form .row > .grow { flex: 1 1 100%; }
+  .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
+  .site-row { flex-wrap: wrap; }
+}
+
+/* A 320px phone (3.48.0). The pack address box (#claims-address) still
+   ran 3px past its card: the input's own width (20 characters) set the
+   row's, and the row, a grid item in its form, grew past the form. A row
+   is never wider than what holds it, and no box in a row is wider than
+   the row. */
+.row { min-width: 0; }
+.row input, .row select, .row textarea { min-width: 0; max-width: 100%; }
+
+/* The Money tab's add-ons, folded (3.48.0): a quiet line under the
+   agreement, opened when wanted. */
+details.addons > summary { cursor: pointer; list-style: revert; }
+details.addons[open] > summary { margin-bottom: 4px; }
+
+/* The country beside a new number on Who gets alerts (3.49.0): the code
+   shows first, and the pair wraps under the name on a narrow phone. */
+.ct-phone-row { flex: 1 1 230px; flex-wrap: nowrap; min-width: 0; }
+.ct-phone-row select { flex: 0 1 auto; max-width: 45%; min-width: 0; }
+.ct-phone-row input { flex: 1 1 auto; min-width: 0; }
+
+/* The Money tab's move down at renewal (3.49.0): its button wraps on a
+   320px phone rather than run past the card. */
+.move-down-btn { white-space: normal; text-align: left; max-width: 100%; }
+/* A unit's new name (3.49.0): a name, not a number, so the whole row. */
+.wait-row input.unit-name { width: 100%; max-width: 360px; flex: 1 1 auto; min-width: 0; }
+
+/* 3.50.0: "Your message is waiting in the box. It sends as soon as you add
+   a key." is not said to a visitor under a question Pilot can't answer
+   (pilot-kryozyn.js marks the page): the account holder adds the key. */
+html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
+/* 3.52.0: nor to anyone. Pilot answers every typed question under it
+   now, with the honest note when nothing fits; the core's own note is
+   left for the rare question with no words in it, and the line under it
+   read as a promise of an answer. */
+.pilot-nokey-row .pilot-waiting-line { display: none; }
+
+/* 3.56.0: the Team tab on a narrow phone. A rotation's name and its
+   turns take the whole row, with Change and Stop under them, instead of
+   a column a few words wide beside the buttons; and the country and the
+   mobile number of a new person each take a row of their own, instead
+   of "+1 Unite" and "Mobile numb" side by side. */
+@media (max-width: 480px) {
+  .rota-head > .grow { flex: 1 1 100%; }
+  .ct-phone-row { flex-wrap: wrap; flex-basis: 100%; }
+  .ct-phone-row select, .ct-phone-row input { flex: 1 1 100%; max-width: none; width: 100%; }
+}
 
 /* See it live (demo.html). Layout only: every colour is a token from
    theme.css, so the demo looks like the console it stands for. */
@@ -2902,7 +3072,7 @@ function advance() {
   // minute goes over and comes back; a fridge that stays over is a fault.
   if (!run.alertOpen && !run.fixed && now > walkIn.limit_f && t >= overAt()) {
     timeline("over", "", `${walkIn.name} is over its ${fmt(walkIn.limit_f)}°F limit `
-      + `(${fmt(now)}°F). We wait to see if it stays over: ${S.real_stay_minutes} `
+      + `(${cardReading(now)}°F). We wait to see if it stays over: ${S.real_stay_minutes} `
       + `minutes in real life, ${S.stay_ticks * S.tick_seconds} seconds here, so a `
       + `door open for a minute wakes nobody.`);
   }
@@ -2911,7 +3081,7 @@ function advance() {
   if (!run.alertOpen && !run.fixed && now > walkIn.limit_f && t >= alertAt()) {
     run.alertOpen = true;
     setStep("alert");
-    timeline("breach", "hit", `${walkIn.name} has stayed too warm: ${fmt(now)}°F, `
+    timeline("breach", "hit", `${walkIn.name} has stayed too warm: ${cardReading(now)}°F, `
       + `over its ${fmt(walkIn.limit_f)}°F limit.`);
     timeline("texted", "hit", `Texted ${people()}.`);
     bubble("them", S.messages.alert_text);
@@ -3020,6 +3190,9 @@ function foodAsk() {
 /* ---------------- drawing ---------------- */
 
 function fmt(f) { return (Math.round(f * 10) / 10).toFixed(1).replace(/\.0$/, ""); }
+/* A card's reading, always with its tenth (3.38.0): "35°" beside "36.4°"
+   read as two kinds of thermometer. */
+function cardReading(f) { return (Math.round(f * 10) / 10).toFixed(1).replace(/^-0\.0$/, "0.0"); }
 
 function clockWords(t) {
   const m = Math.floor(t / 60);
@@ -3060,7 +3233,7 @@ function draw() {
     return `<article class="demo-unit ${st.cls}">
       <div class="demo-unit-top"><span class="demo-unit-name">${esc(unit.name)}</span>
         <span class="demo-word ${st.cls}">${esc(st.word)}</span></div>
-      <div class="demo-unit-temp">${esc(fmt(now))}<span>°F</span></div>
+      <div class="demo-unit-temp">${esc(cardReading(now))}<span>°F</span></div>
       ${spark(list, unit.limit_f)}
       <div class="demo-unit-limit">Alert above ${esc(fmt(unit.limit_f))}°F</div>
     </article>`;

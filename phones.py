@@ -233,34 +233,108 @@ def _dial_of(e164: str) -> Tuple[str, str]:
     return digits[:2], digits[2:]
 
 
+# Germany's two-digit city codes (Berlin, Hamburg, Frankfurt, Munich).
+_DE_TWO = ("30", "40", "69", "89")
+
+
+def _national_groups(dial: str, rest: str) -> Optional[Tuple[int, ...]]:
+    """The common national grouping of a number's digits after its
+    country code, where it is cheap to know (3.56.0): "+33 6 12 34 56 78",
+    "+353 85 123 4567", "+91 98765 43210", "+49 30 1234567". None where
+    the general grouping below is as good as any."""
+    n = len(rest)
+    first = rest[:1]
+    if dial == "1" and n == 10:
+        return (3, 3, 4)
+    if dial == "44" and n == 10:
+        return (4, 6)
+    if dial == "971":
+        return {9: (2, 3, 4), 8: (1, 3, 4)}.get(n)
+    if dial == "33" and n == 9:
+        return (1, 2, 2, 2, 2)
+    if dial == "353":
+        if n == 9:
+            return (2, 3, 4)
+        if n == 8 and first == "1":
+            return (1, 3, 4)
+        return None
+    if dial == "91" and n == 10:
+        return (5, 5)
+    if dial == "49" and n >= 6:
+        # A mobile (15x, 16x, 17x) after its 3-digit prefix; a landline
+        # after its area code: two digits for the four big cities, three
+        # for the codes that end in 1 (Cologne 221, Stuttgart 711), else four.
+        if rest[:2] in ("15", "16", "17"):
+            head = 3 if rest[:2] != "15" or n <= 10 else 4
+        elif rest[:2] in _DE_TWO:
+            head = 2
+        elif len(rest) > 3 and rest[2] == "1":
+            head = 3
+        else:
+            head = 4
+        return (head, n - head)
+    if dial == "61" and n == 9:
+        return (3, 3, 3) if first == "4" else (1, 4, 4)
+    if dial == "64":
+        if first == "2":
+            return {8: (2, 3, 3), 9: (2, 3, 4), 10: (2, 4, 4)}.get(n)
+        return (1, 3, 4) if n == 8 else None
+    if dial == "31" and n == 9:
+        return (1, 8) if first == "6" else (2, 3, 4)
+    if dial == "32":
+        return {9: (3, 2, 2, 2), 8: (1, 3, 2, 2)}.get(n)
+    if dial == "41" and n == 9:
+        return (2, 3, 2, 2)
+    if dial == "46" and n == 9 and first == "7":
+        return (2, 3, 2, 2)
+    if dial == "47" and n == 8:
+        return (3, 2, 3)
+    if dial == "45" and n == 8:
+        return (2, 2, 2, 2)
+    if dial == "358" and n in (9, 10) and first in ("4", "5"):
+        return (2, 3, n - 5)
+    if dial == "52" and n == 10:
+        return (2, 4, 4) if rest[:2] in ("55", "33", "81") else (3, 3, 4)
+    if dial == "55":
+        return {11: (2, 5, 4), 10: (2, 4, 4)}.get(n)
+    if dial == "27" and n == 9:
+        return (2, 3, 4)
+    if dial == "972":
+        return {9: (2, 3, 4), 8: (1, 3, 4)}.get(n)
+    if dial == "81":
+        return {10: (2, 4, 4), 9: (1, 4, 4)}.get(n)
+    if dial == "43" and n >= 6 and first == "6":
+        return (3, n - 3)
+    if dial == "43" and n >= 6 and first == "1":
+        return (1, n - 1)
+    return None
+
+
 def display(number: Optional[str]) -> str:
     """How a saved number reads: "+44 7700 900123", "+1 555 010 0100".
 
     A number kept as typed with its own spacing is shown as typed; a
-    compact one is spaced. A number saved before 3.49.0 with no country
-    code is shown as it was saved.
+    compact one is spaced, in its country's common national grouping
+    where that is known (3.56.0), else in groups of three and four. Only
+    the display is spaced: the number is kept and sent compact (E.164).
+    A number saved before 3.49.0 with no country code is shown as it was
+    saved.
     """
     text = (number or "").strip()
     if not text.startswith("+") or re.search(r"[\s().-]", text):
         return text
     dial, rest = _dial_of(text)
-    if dial == "1" and len(rest) == 10:
-        return f"+1 {rest[:3]} {rest[3:6]} {rest[6:]}"
-    if dial == "44" and len(rest) == 10:
-        return f"+44 {rest[:4]} {rest[4:]}"
-    # 3.55.0: a UAE mobile is written +971 50 123 4567 and a landline
-    # +971 4 123 4567; the general groups made "+971 501 234 567".
-    if dial == "971" and len(rest) == 9:
-        return f"+971 {rest[:2]} {rest[2:5]} {rest[5:]}"
-    if dial == "971" and len(rest) == 8:
-        return f"+971 {rest[:1]} {rest[1:4]} {rest[4:]}"
-    sizes = {7: (3, 4), 8: (4, 4), 9: (3, 3, 3), 10: (3, 3, 4), 11: (3, 4, 4), 12: (4, 4, 4)}.get(len(rest))
+    sizes = _national_groups(dial, rest)
+    if sizes is None:
+        sizes = {7: (3, 4), 8: (4, 4), 9: (3, 3, 3), 10: (3, 3, 4), 11: (3, 4, 4), 12: (4, 4, 4)}.get(len(rest))
     groups = []
     if sizes:
         at = 0
         for size in sizes:
             groups.append(rest[at:at + size])
             at += size
+        if at < len(rest):
+            groups.append(rest[at:])
     else:
         groups = [rest[i:i + 4] for i in range(0, len(rest), 4)]
     return " ".join([f"+{dial}"] + [g for g in groups if g])

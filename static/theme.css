@@ -299,6 +299,18 @@ a { color: var(--accent); }
 /* 3.53.0: the free trial's days left, on a trial only; kept on a phone. */
 .chip-trial { color: var(--ink); border-color: var(--accent); white-space: nowrap; }
 .chip-trial[hidden] { display: none; }
+/* 3.56.0: on a phone, a trial's bar in two rows, not three: the logo
+   without its name, the days left without the date, then the business;
+   °F, Simple view, Help and Sign out under them. */
+@media (max-width: 480px) {
+  body.on-trial .nav .brand-name { display: none; }
+  .chip-trial-end { display: none; }
+}
+@media screen and (max-width: 360px) {
+  body.on-trial .nav { gap: 6px; padding: 10px; }
+  body.on-trial #chip-company { max-width: 7.5em; }
+  body.on-trial .nav .btn-sm { padding: 6px 8px; }
+}
 .chip-btn:hover { border-color: var(--border-lit); background: var(--accent-dim); }
 #chip-company .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #chip-company .chip-caret { flex: none; }
@@ -2090,3 +2102,14 @@ html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
    left for the rare question with no words in it, and the line under it
    read as a promise of an answer. */
 .pilot-nokey-row .pilot-waiting-line { display: none; }
+
+/* 3.56.0: the Team tab on a narrow phone. A rotation's name and its
+   turns take the whole row, with Change and Stop under them, instead of
+   a column a few words wide beside the buttons; and the country and the
+   mobile number of a new person each take a row of their own, instead
+   of "+1 Unite" and "Mobile numb" side by side. */
+@media (max-width: 480px) {
+  .rota-head > .grow { flex: 1 1 100%; }
+  .ct-phone-row { flex-wrap: wrap; flex-basis: 100%; }
+  .ct-phone-row select, .ct-phone-row input { flex: 1 1 100%; max-width: none; width: 100%; }
+}

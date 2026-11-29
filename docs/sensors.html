@@ -458,7 +458,24 @@ a { color: var(--accent); }
 }
 /* The company chip doubles as the business switcher. */
 .chip-btn { cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+/* 3.53.0: the free trial's days left, on a trial only; kept on a phone. */
+.chip-trial { color: var(--ink); border-color: var(--accent); white-space: nowrap; }
+.chip-trial[hidden] { display: none; }
+/* 3.56.0: on a phone, a trial's bar in two rows, not three: the logo
+   without its name, the days left without the date, then the business;
+   °F, Simple view, Help and Sign out under them. */
+@media (max-width: 480px) {
+  body.on-trial .nav .brand-name { display: none; }
+  .chip-trial-end { display: none; }
+}
+@media screen and (max-width: 360px) {
+  body.on-trial .nav { gap: 6px; padding: 10px; }
+  body.on-trial #chip-company { max-width: 7.5em; }
+  body.on-trial .nav .btn-sm { padding: 6px 8px; }
+}
 .chip-btn:hover { border-color: var(--border-lit); background: var(--accent-dim); }
+#chip-company .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chip-company .chip-caret { flex: none; }
 .biz-badge {
   margin-left: -12px; align-self: flex-start; min-width: 18px; height: 18px;
   padding: 0 5px; border-radius: 999px; background: var(--critical); color: #1a0702;
@@ -501,7 +518,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 }
 .modules {
   display: grid; gap: 22px; margin-bottom: 0;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 }
 .modules > .card { margin-bottom: 22px; display: flex; flex-direction: column; }
 /* Fields sit under the description; only the action drops to the foot, so
@@ -510,7 +527,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 .modules > .card form .btn-primary { margin-top: auto; }
 /* auto-fit (3.26.0): when a tab shows only one of the two, it takes the
    row instead of half of it beside a gap. */
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px; }
 .pair > .card { margin-bottom: 22px; }
 @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
 
@@ -568,6 +585,9 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
   display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
 }
 .tiles > .tile { flex: 1 1 168px; }
+/* The console sets --per-row so its rows come out even (3.38.0): seven
+   tiles on a screen with room for six read 4 + 3, not 6 + 1. */
+#tiles > .tile { flex-basis: max(168px, calc((100% - (var(--per-row, 12) - 1) * 14px) / var(--per-row, 12) - 1px)); }
 .tile {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 20px 22px 18px;
@@ -769,6 +789,25 @@ pre.snippet {
   padding: 0;
 }
 
+/* The notices line (3.37.0): who you are signed in as, texts switched
+   off, agreements to accept, in one quiet line with Details and a cross,
+   in place of up to three boxes on a phone's first screen. */
+.notice-line {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  padding: 7px 8px 7px 13px; border-radius: 10px; font-size: 13px;
+  border: 1px solid rgba(224,179,65,0.28); background: rgba(224,179,65,0.05); color: #8FC4F5;
+}
+.notice-line[hidden], .notices[hidden] { display: none; }
+.notice-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.notice-more { flex: none; font-size: 13px; }
+.notice-close {
+  flex: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: inherit;
+  font: inherit; font-size: 20px; line-height: 1;
+}
+.notice-close:hover { border-color: var(--border-lit); }
+.notices.folded > .banner { display: none; }
+
 /* ---------- contract ---------- */
 .term-table { width: 100%; border-collapse: collapse; font-size: 13.5px;
               margin-top: 10px; }
@@ -779,36 +818,52 @@ pre.snippet {
 .term-table th:first-child, .term-table td:first-child { text-align: left; }
 .term-table th { color: var(--ink); font-weight: 600; }
 .term-table tr.now td { color: var(--ink); }
+/* Inside its card at 320px (3.40.0): the table ran 23px past the card's
+   edge. Tighter on a phone, and it scrolls inside the card, never the
+   page, if a figure is still too wide. */
+.term-scroll { max-width: 100%; overflow-x: auto; }
+@media (max-width: 420px) {
+  .term-table { font-size: 12.5px; }
+  .term-table th, .term-table td { padding: 6px 3px; }
+}
 .opp { display: flex; align-items: baseline; gap: 9px; padding: 7px 0;
        border-bottom: 1px solid var(--border); font-size: 13.5px; }
 .opp .grow { color: var(--muted); }
 .opp b { color: var(--ink); font-weight: 600; }
 
 /* ---------- toast ---------- */
+/* Recent activity (3.44.0): the console's own type and plain timestamped
+   rows, like every other card. It was a terminal: monospace, "> " before
+   each line and an upper-case title. */
 #terminal {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
   margin: 0; padding: 10px 22px;
-  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0;
   background: var(--sunken); border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-family: var(--mono); font-size: 12.5px;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  border-radius: 0;
+  font-size: 13.5px;
   box-shadow: 0 -12px 34px rgba(0,0,0,.6);
 }
 /* Room for the drawer, so it never covers the last card. */
 body.has-terminal main { padding-bottom: 148px; }
-#terminal { border-top: 1px solid rgba(79,168,240,0.18); }
 .term-head {
-  display: flex; align-items: center; justify-content: space-between;
-  color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
-  font-size: 11px; margin-bottom: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 6px;
 }
-#term-body { max-height: 88px; overflow-y: auto; line-height: 1.7; }
-#term-body .t { color: var(--muted); margin-right: 8px; }
-#term-body .ok { color: var(--good); }
+#term-body { max-height: 88px; overflow-y: auto; line-height: 1.5; }
+#term-body .term-row { display: flex; gap: 10px; align-items: baseline; padding: 3px 0;
+  border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#term-body .term-row:last-child { border-bottom: 0; }
+#term-body .t { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+#term-body .ok { color: var(--ink); }
 #term-body .err { color: var(--critical); }
-#term-body .info { color: var(--accent); }
+#term-body .info { color: var(--ink-2, var(--ink)); }
+#term-body .term-empty .info { color: var(--muted); }
 
-#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px; }
+#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px;
+  /* A toast is words only: a tap goes through it to whatever is under it
+     ("Added you" sat on the "Add it" button on a phone, 3.48.0). */
+  pointer-events: none; }
 /* Off the sensor key and its instructions (console.js, placeToasts). */
 #toasts.toasts-top, #toasts.toasts-top-left { top: 76px; bottom: auto; }
 #toasts.toasts-left, #toasts.toasts-top-left { right: auto; left: 18px; }
@@ -833,6 +888,7 @@ body.has-terminal main { padding-bottom: 148px; }
 .food-ask { margin: 6px 0 4px; font-size: 13.5px; color: var(--ink-2, inherit); }
 .food-said { margin: 6px 0 4px; font-size: 13.5px; }
 .food-said .food-note, .food-saved .food-note { font-style: italic; color: var(--ink-2); overflow-wrap: anywhere; }
+.food-said .food-closed, .food-saved .food-closed { color: var(--ink-2); overflow-wrap: anywhere; }
 .food-risk p, .food-ask p { margin: 0; }
 .food-risk .sub, .food-ask .sub, .food-said .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .food-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -1053,6 +1109,9 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   padding-left: 18px; border-left: 1px solid var(--accent-deep);
 }
 .doc-letter .quote-label { margin-bottom: 9px; }
+/* The summary in three short paragraphs (3.37.0), not one block. */
+.doc-letter p { margin: 0 0 10px; }
+.doc-letter p:last-child { margin-bottom: 0; }
 /* A small heading inside a section ("Change history", 3.33.0). */
 .doc-sub {
   font-size: 12.5px; color: var(--muted); margin: 14px 0 6px;
@@ -1146,6 +1205,11 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   .doc-it { background: #fff; border-color: #ccc; color: #444; break-inside: avoid; }
   /* The Recorded evidence box with its heading, on one page (3.36.0). */
   .doc-keep { break-inside: avoid; }
+  /* Every box of the pack whole on one page (3.37.0): the Insured box
+     printed split across two, its heading on one and its rows on the
+     next. The summary's paragraphs and each timeline row too. */
+  .readout, .doc-letter p, .timeline li { break-inside: avoid; }
+  .doc-sub { break-after: avoid; }
   .doc-it-head, .doc-sub, .doc-issued-by { color: #555; }
   .doc-it a { color: #111; }
   .readout, .digest { border-color: #ccc; background: #fff; }
@@ -1240,7 +1304,9 @@ body.acct-small .nav .status-line { display: none; }
   .nav .pulse { display: none; }
   .nav .brand { gap: 8px; }
   .nav .brand-mark img { width: 28px; height: 28px; }
-  #chip-company { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The name cut with "…", the ▾ kept (3.37.0): the ellipsis needs a
+     block of its own, which the flex chip itself is not. */
+  #chip-company { max-width: 10.5em; min-width: 0; }
   .nav .btn-sm { padding: 6px 10px; }
   .card { padding: 14px; }
   /* The seven summary tiles as a compact two-column grid: about a third
@@ -1276,6 +1342,13 @@ body.acct-small .nav .status-line { display: none; }
   .card-head { flex-wrap: wrap; row-gap: 8px; }
   #fleet-card .card-head .card-title { flex: 1 1 100%; }
   #fleet-card .card-head .nav-spacer { display: none; }
+}
+/* At 360px and under (3.45.0) a tile's few words go under its figure:
+   beside it, "32" left "out of range" a column one word wide, so it read
+   "32 / out / of / range" down the tile. */
+@media (max-width: 360px) {
+  .tile { grid-template-columns: minmax(0, 1fr); }
+  .tile-foot { grid-column: 1 / -1; }
 }
 /* Simulate and Table view start where the title does (3.32.0): the empty
    note beside the title took a gap of its own, so on a phone the buttons
@@ -1597,6 +1670,10 @@ body[data-stale] #offline-banner {
 }
 .card form .row > input::placeholder, .card form.row > input::placeholder { color: var(--muted); }
 #password-form .row > input { flex: 1 1 180px; }
+/* Add who gets alerts (3.43.0): name and mobile side by side where both
+   fit, each on its own line on a 320px phone, so the mobile's hint is
+   never cut off. */
+#contact-form .row > input { flex: 1 1 150px; }
 @media (max-width: 720px) {
   .finder { padding: 9px 0; gap: 6px; }
   .f-tab { padding: 8px 11px; font-size: 13px; min-height: 36px; }
@@ -1664,6 +1741,16 @@ body[data-stale] #offline-banner {
 .checklist .btn { flex: none; min-height: 36px; }
 .checklist-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
 .checklist-out { margin-top: 6px; }
+/* Readings arriving, a step or two left (3.37.0): one line, "Getting
+   started · 3 of 4 done · next: Send a test alert", and Show the steps. */
+.first-day .card-head { flex-wrap: wrap; row-gap: 4px; }
+.first-day-more { margin-left: auto; font-size: 13px; }
+.first-day-line { padding-top: 10px; padding-bottom: 10px; }
+#first-day.first-day-line .card-head { margin-bottom: 0; flex-wrap: nowrap; align-items: baseline; gap: 8px; }
+.first-day-line .card-title { font-size: 15px; flex: none; }
+.first-day-line .card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-day-line .first-day-more { flex: none; }
+.first-day-line .card-plain, .first-day-line .checklist, .first-day-line .checklist-out { display: none; }
 @media (max-width: 520px) {
   /* The buttons go under the words rather than squeezing them into a
      column three words wide. */
@@ -1696,6 +1783,9 @@ body[data-stale] #offline-banner {
 .test-result .sub { color: var(--muted); }
 .sim-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-lit); }
 .sim-head { margin-bottom: 6px; }
+/* 3.55.0: "1 of 3" wrapped onto three lines beside SIMULATED at 375px:
+   it keeps its own width, and the buttons go under it instead. */
+.sim-head #sim-note { flex: 1 0 auto; white-space: nowrap; }
 .sim-notice { margin: 0 0 12px; }
 /* A pretend unit is dashed, stamped, and never mistaken for a real one,
    even cropped out of a screenshot. */
@@ -1822,6 +1912,10 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
 /* Pause or cancel (retention.py): the offers first, cancel right below. */
 .pause-options { display: grid; gap: 8px; margin: 10px 0 4px; }
 .pause-options .btn { justify-content: space-between; text-align: left; }
+/* "Pause for 3 months" and "back on 28 February 2027" wrap onto two lines
+   on a narrow phone (3.39.0): at 320px the Money tab scrolled 52px
+   sideways (.btn never wraps its words). */
+.pause-options .btn { flex-wrap: wrap; white-space: normal; max-width: 100%; column-gap: 10px; height: auto; }
 .stay-offer { margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px;
               border: 1px solid var(--border-lit); background: var(--surface);
               font-size: 13.5px; color: var(--ink-2); }
@@ -1915,6 +2009,16 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
   .needs-bar .btn { min-height: 40px; flex: 1 1 auto; }
   .needs-bar-acts { width: 100%; }
   .finder { top: auto; }
+}
+/* On a small phone (3.42.0) the pinned bar took 164px of a 320px screen:
+   the unit and its reading in one tighter line, the buttons shorter, and
+   who has it (or nobody) left to the alert's own card just below. */
+@media (max-width: 480px) {
+  .needs-bar-in { padding: 6px 12px; gap: 3px 8px; }
+  .needs-bar-kicker { font-size: 10px; }
+  .needs-bar-what { font-size: 13px; line-height: 1.35; }
+  .needs-bar-who { display: none; }
+  .needs-bar .btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
 }
 
 /* Calm states in sentence case: "Waiting for its first reading",
@@ -2105,6 +2209,72 @@ html .pilot-handle-r .pilot-handle-robot { left: 1px; width: 42px; }
 html .pilot-handle-l .pilot-handle-robot { right: 1px; left: auto; width: 42px; }
 html .pilot-handle-r::before { left: 2px; }
 html .pilot-handle-l::before { right: 2px; }
+
+/* Pilot's chat box on a 320px phone (3.41.0): the box sits in a flex row
+   and kept the width of its text area's default 20 columns, so the send
+   button was clipped at the panel's edge. The shared core's own files are
+   not this app's to edit; this lets the box shrink to the panel. */
+html .pilot-foot > .pilot-compose { min-width: 0; }
+
+/* A 320px phone (3.46.0). The Slack or Teams row kept its address box
+   69px wide beside the kind and Add, and the insurance-pack rows on Proof
+   and the location rows on Setup squeezed each name to about 75px beside
+   their buttons: a box or a name that grows from nothing never wraps. Under
+   360px the box takes the full width on its own line, and the buttons go
+   under the name. */
+@media (max-width: 359px) {
+  #hook-form .row > #hook-target { flex: 1 1 100%; }
+  /* The pack address's Save sat 3px past the card at 320px (3.47.0). */
+  .addr-form .row > .grow { flex: 1 1 100%; }
+  .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
+  .site-row { flex-wrap: wrap; }
+}
+
+/* A 320px phone (3.48.0). The pack address box (#claims-address) still
+   ran 3px past its card: the input's own width (20 characters) set the
+   row's, and the row, a grid item in its form, grew past the form. A row
+   is never wider than what holds it, and no box in a row is wider than
+   the row. */
+.row { min-width: 0; }
+.row input, .row select, .row textarea { min-width: 0; max-width: 100%; }
+
+/* The Money tab's add-ons, folded (3.48.0): a quiet line under the
+   agreement, opened when wanted. */
+details.addons > summary { cursor: pointer; list-style: revert; }
+details.addons[open] > summary { margin-bottom: 4px; }
+
+/* The country beside a new number on Who gets alerts (3.49.0): the code
+   shows first, and the pair wraps under the name on a narrow phone. */
+.ct-phone-row { flex: 1 1 230px; flex-wrap: nowrap; min-width: 0; }
+.ct-phone-row select { flex: 0 1 auto; max-width: 45%; min-width: 0; }
+.ct-phone-row input { flex: 1 1 auto; min-width: 0; }
+
+/* The Money tab's move down at renewal (3.49.0): its button wraps on a
+   320px phone rather than run past the card. */
+.move-down-btn { white-space: normal; text-align: left; max-width: 100%; }
+/* A unit's new name (3.49.0): a name, not a number, so the whole row. */
+.wait-row input.unit-name { width: 100%; max-width: 360px; flex: 1 1 auto; min-width: 0; }
+
+/* 3.50.0: "Your message is waiting in the box. It sends as soon as you add
+   a key." is not said to a visitor under a question Pilot can't answer
+   (pilot-kryozyn.js marks the page): the account holder adds the key. */
+html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
+/* 3.52.0: nor to anyone. Pilot answers every typed question under it
+   now, with the honest note when nothing fits; the core's own note is
+   left for the rare question with no words in it, and the line under it
+   read as a promise of an answer. */
+.pilot-nokey-row .pilot-waiting-line { display: none; }
+
+/* 3.56.0: the Team tab on a narrow phone. A rotation's name and its
+   turns take the whole row, with Change and Stop under them, instead of
+   a column a few words wide beside the buttons; and the country and the
+   mobile number of a new person each take a row of their own, instead
+   of "+1 Unite" and "Mobile numb" side by side. */
+@media (max-width: 480px) {
+  .rota-head > .grow { flex: 1 1 100%; }
+  .ct-phone-row { flex-wrap: wrap; flex-basis: 100%; }
+  .ct-phone-row select, .ct-phone-row input { flex: 1 1 100%; max-width: none; width: 100%; }
+}
 
 </style>
 <style>
@@ -2391,6 +2561,14 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
 /* Pricing's link to the sample insurance pack (3.35.0). */
 .starter-panel .sample-link { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
 
+/* The help page's contact form (3.52.0). The hidden field is for scripts
+   that fill in every box; people never see it. */
+.contact-panel textarea { min-height: 120px; resize: vertical; }
+.contact-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contact-said { margin: 10px 0 0; min-height: 1.4em; }
+.contact-said.contact-bad { color: var(--bad, #b42318); }
+#contact { scroll-margin-top: 84px; }
+
 </style>
 <meta name="brand" content="Kryozyn" data-short="Kryozyn" data-company="MTRX Horizyn" data-checklist="OmniArmor">
 </head>
@@ -2418,15 +2596,15 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
     one key pasted into their app. The detail for gateways and scripts is
     further down, and every step there names the exact address, header and
     field the product reads.</p>
-  <section class="panel easiest" id="easiest"><h2>Easiest way: no coding</h2><p>If your sensor already sends its readings to its maker's app or cloud, you do not need to write anything. You copy one key from us and paste it in one place.</p><ol class="steps"><li>In the console, press <b>Add a fridge or freezer</b>, say where it is, and copy the sensor key it shows you.</li><li>Then, whichever your sensor's app offers:<ul><li><b>A webhook or “HTTP push” setting.</b> Paste this address: <code>https://kryozyn.example.com/api/sensor-pulse</code>, and the key as the header <code>X-Kryozyn-Sensor-Key</code>.</li><li><b>An API key in the maker's cloud.</b> In the console, press the <b>Advanced</b> tab, open <b>Fetch from a sensor cloud</b>, choose the kind of cloud and paste that key. We fetch the readings every few minutes.</li></ul></li><li>Wait a few minutes for the first reading. The console ticks <b>First reading received</b> when it arrives.</li></ol><p class="easiest-help">Not sure which kind yours is? <a href="help.html">Ask us from the help page</a> and we will help you set it up.</p></section>
-<div class="panel"><section class="need" id="what-you-need"><h2>What you need</h2><p>Kryozyn does not sell sensors. You buy a wireless temperature sensor for each fridge or freezer from a sensor maker, and point it at us. We watch the readings and alert your team.</p><details class="more" data-open-wide><summary>Which sensors, what they cost</summary><h3>Which sensors work</h3><ul class="need-kinds"><li><b>A sensor that can send to a web address.</b> Many Wi-Fi and gateway sensors can send each reading to a web address you give them (often called a webhook or HTTP push). Most devices that can be set up with a URL work this way.</li><li><b>A sensor whose maker&#x27;s cloud we can read.</b> Some sensors only send to their maker&#x27;s own app. If that cloud lets you read readings with a web address and a key (an API), we fetch them every few minutes: you paste the key, we do the rest.</li></ul><h3>Roughly what they cost</h3><p>Roughly: a basic Wi-Fi temperature sensor costs about $30 to $100, and a commercial one with a probe for a walk-in or freezer about $100 to $250. Some kinds also need a small gateway (about $100 to $300, once per site) and some makers charge a few dollars a month for their cloud. Prices vary by brand and change; check with the seller before you buy. Our price does not include sensors.</p><h3>Setting it up, step by step</h3><ol class="steps"><li>Buy one sensor for each fridge or freezer you want watched. Check that it can send to a web address, or that its maker&#x27;s cloud has an API.</li><li>Put the sensor (or its probe) inside the fridge or freezer, away from the door, and connect it to your Wi-Fi or gateway as its maker says.</li><li>In Kryozyn, use Add a fridge or freezer. Say where it is and whether it is a fridge or a freezer, then copy the sensor key it shows you.</li><li>In the sensor&#x27;s app or cloud, set it to send readings to the address in the guide for your brand below, with that key. Or, for a maker&#x27;s cloud, add it under Fetch from a sensor cloud, in the console&#x27;s Advanced tab.</li><li>Wait for the first reading. Getting started ticks First reading received when it arrives, usually within a few minutes.</li><li>Add the people who should get alerts, and send a test alert to check the texts arrive.</li></ol><h3>If the power or internet goes off</h3><p>Your sensors send readings over your internet. If the power or the internet at your site goes off, readings stop arriving, and after 30 minutes with nothing from a sensor we text everyone on call to say it has gone quiet, so you hear about the outage too. Our alerts are sent from our servers, not from your building, so they still go out. A battery sensor keeps measuring through a power cut, but your Wi-Fi router or gateway may not unless it is on a backup battery; some sensors store readings and send them when the connection comes back.</p></details></section></div>
+  <section class="panel easiest" id="easiest"><h2>Easiest way: no coding</h2><p>If your sensor already sends its readings to its maker's app or cloud, you do not need to write anything. You copy one key from us and paste it in one place.</p><ol class="steps"><li>In the console, press <b>Add a fridge or freezer</b>, say where it is, and copy the sensor key it shows you.</li><li>Then, whichever your sensor's app offers:<ul><li><b>A webhook or “HTTP push” setting.</b> Paste this address: <code>https://kryozyn.example.com/api/sensor-pulse</code>, and the key as the header <code>X-Kryozyn-Sensor-Key</code>.</li><li><b>An API key in the maker's cloud.</b> In the console, press the <b>Advanced</b> tab, open <b>Sensor maker's cloud</b>, choose the kind of cloud and paste that key. We fetch the readings every few minutes.</li></ul></li><li>Wait a few minutes for the first reading. The console ticks <b>First reading received</b> when it arrives.</li></ol><p class="easiest-help">Not sure which kind yours is? <a href="help.html">Ask us from the help page</a> and we will help you set it up.</p></section>
+<div class="panel"><section class="need" id="what-you-need"><h2>What you need</h2><p>Kryozyn does not sell sensors. You buy a wireless temperature sensor for each fridge or freezer from a sensor maker, and point it at us. We watch the readings and alert your team.</p><details class="more" data-open-wide><summary>Which sensors, what they cost</summary><h3>Which sensors work</h3><ul class="need-kinds"><li><b>A sensor that can send to a web address.</b> Many Wi-Fi and gateway sensors can send each reading to a web address you give them (often called a webhook or HTTP push). Most devices that can be set up with a URL work this way.</li><li><b>A sensor whose maker&#x27;s cloud we can read.</b> Some sensors only send to their maker&#x27;s own app. If that cloud lets you read readings with a web address and a key (an API), we fetch them every few minutes: you paste the key, we do the rest.</li></ul><h3>Roughly what they cost</h3><p>Roughly: a basic Wi-Fi temperature sensor costs about $30 to $100, and a commercial one with a probe for a walk-in or freezer about $100 to $250. Some kinds also need a small gateway (about $100 to $300, once per site) and some makers charge a few dollars a month for their cloud. Prices vary by brand and change; check with the seller before you buy. Our price does not include sensors.</p><h3>Setting it up, step by step</h3><ol class="steps"><li>Buy one sensor for each fridge or freezer you want watched. Check that it can send to a web address, or that its maker&#x27;s cloud has an API.</li><li>Put the sensor (or its probe) inside the fridge or freezer, away from the door, and connect it to your Wi-Fi or gateway as its maker says.</li><li>In Kryozyn, use Add a fridge or freezer. Say where it is and whether it is a fridge or a freezer, then copy the sensor key it shows you.</li><li>In the sensor&#x27;s app or cloud, set it to send readings to the address in the guide for your brand below, with that key. Or, for a maker&#x27;s cloud, add it under Sensor maker&#x27;s cloud, in the console&#x27;s Advanced tab.</li><li>Wait for the first reading. Getting started ticks First reading received when it arrives, usually within a few minutes.</li><li>Add the people who should get alerts, and send a test alert to check the texts arrive.</li></ol><h3>If the power or internet goes off</h3><p>Your sensors send readings over your internet. If the power or the internet at your site goes off, readings stop arriving, and after 30 minutes with nothing from a sensor we text everyone on call to say it has gone quiet, so you hear about the outage too. Our alerts are sent from our servers, not from your building, so they still go out. A battery sensor keeps measuring through a power cut, but your Wi-Fi router or gateway may not unless it is on a backup battery; some sensors store readings and send them when the connection comes back.</p></details></section></div>
 <h2 class="tech-h" id="tech">For tech-savvy setups</h2><p>Every way a sensor can report, with the exact address, header and field the product reads. Open the one for your sensor.</p>
-<details class="fold guide" id="native"><summary><h2>Any device or script that can send a web request</h2></summary><div class="panel"><p>Gateways and hubs that let you set the address, headers and body of what they send; a Raspberry Pi; your own script.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits. Give it a Sensor ID you will recognise, such as WALKIN-1, or leave it blank and one is made from the location. Press Add it.</li><li>Copy the sensor key the console shows next. It is shown once. It lets a device report readings for this one unit and do nothing else, so it is the key to put on hardware or in a vendor&#x27;s settings.</li><li>Set the device to send an HTTPS POST to https://kryozyn.example.com/api/sensor-pulse every few minutes.</li><li>Add two headers: X-Kryozyn-Sensor-Key with the sensor key, and Content-Type: application/json.</li><li>Send a JSON body with sensor_id (the Sensor ID from step 1) and the temperature as temperature_fahrenheit or temperature_celsius. You may add humidity_percent, battery_percent and signal_percent; a battery level lets us warn you before it goes flat.</li><li>Check the answer. 200 means the reading was taken and the unit shows it in the console. 401 means the key was not recognised; 403 means the key belongs to a different unit; 404 means no unit has that Sensor ID.</li></ol><p>What one message looks like:</p><pre>{
+<details class="fold guide" id="native"><summary><h2>Any device or script that can send a web request</h2></summary><div class="panel"><p>Gateways and hubs that let you set the address, headers and body of what they send; a Raspberry Pi; your own script.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits. Give it a Sensor ID you will recognize, such as WALKIN-1, or leave it blank and one is made from the location. Press Add it.</li><li>Copy the sensor key the console shows next. It is shown once. It lets a device report readings for this one unit and do nothing else, so it is the key to put on hardware or in a vendor&#x27;s settings.</li><li>Set the device to send an HTTPS POST to https://kryozyn.example.com/api/sensor-pulse every few minutes.</li><li>Add two headers: X-Kryozyn-Sensor-Key with the sensor key, and Content-Type: application/json.</li><li>Send a JSON body with sensor_id (the Sensor ID from step 1) and the temperature as temperature_fahrenheit or temperature_celsius. You may add humidity_percent, battery_percent and signal_percent; a battery level lets us warn you before it goes flat.</li><li>Check the answer. 200 means the reading was taken and the unit shows it in the console. 401 means the key was not recognized; 403 means the key belongs to a different unit; 404 means no unit has that Sensor ID.</li></ol><p>What one message looks like:</p><pre>{
   &quot;sensor_id&quot;: &quot;WALKIN-1&quot;,
   &quot;temperature_fahrenheit&quot;: 2.5,
   &quot;battery_percent&quot;: 88
 }</pre></div></details>
-<details class="fold guide" id="webhook"><summary><h2>Devices that can only put the key in the body (Elitech, Dickson and others)</h2></summary><div class="panel"><p>Wi-Fi and cellular loggers whose cloud forwards each reading to a web address, with a form for the body but no way to add headers.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it.</li><li>Copy the sensor key the console shows next. It is shown once. It lets a device report readings for this one unit and do nothing else, so it is the key to put on hardware or in a vendor&#x27;s settings.</li><li>In the device&#x27;s or vendor&#x27;s forwarding settings, set the address to https://kryozyn.example.com/api/v1/bridge/sensor-webhook-ingest and the method to POST, sending JSON.</li><li>Shape the body with these fields: device_sn (the serial from step 1), api_key_token (the sensor key), reading_value (the number) and metric_type, which says what the number is: temperature_f, temperature_c, humidity_pct, battery_pct, signal_pct. Optionally location_label.</li><li>Send temperature as its own message from humidity or battery: one reading per message.</li><li>Check the answer. 200 means it was taken. 202 means the serial is not on any unit yet: the reading is held under Devices knocking in the console, where one tap adds it and keeps what it sent. 401 means the key was not recognised.</li></ol><p>What one message looks like:</p><pre>{
+<details class="fold guide" id="webhook"><summary><h2>Devices that can only put the key in the body (Elitech, Dickson and others)</h2></summary><div class="panel"><p>Wi-Fi and cellular loggers whose cloud forwards each reading to a web address, with a form for the body but no way to add headers.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it.</li><li>Copy the sensor key the console shows next. It is shown once. It lets a device report readings for this one unit and do nothing else, so it is the key to put on hardware or in a vendor&#x27;s settings.</li><li>In the device&#x27;s or vendor&#x27;s forwarding settings, set the address to https://kryozyn.example.com/api/v1/bridge/sensor-webhook-ingest and the method to POST, sending JSON.</li><li>Shape the body with these fields: device_sn (the serial from step 1), api_key_token (the sensor key), reading_value (the number) and metric_type, which says what the number is: temperature_f, temperature_c, humidity_pct, battery_pct, signal_pct. Optionally location_label.</li><li>Send temperature as its own message from humidity or battery: one reading per message.</li><li>Check the answer. 200 means it was taken. 202 means the serial is not on any unit yet: the reading is held under Devices knocking in the console, where one tap adds it and keeps what it sent. 401 means the key was not recognized.</li></ol><p>What one message looks like:</p><pre>{
   &quot;device_sn&quot;: &quot;ELITECH-00:1B:44:11&quot;,
   &quot;api_key_token&quot;: &quot;(sensor key)&quot;,
   &quot;reading_value&quot;: 3.1,
@@ -2440,12 +2618,12 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
   &quot;Battery&quot;: &quot;92&quot;,
   &quot;SignalStrength&quot;: &quot;80&quot;
 }</pre></div></details>
-<details class="fold guide" id="sensorpush"><summary><h2>SensorPush</h2></summary><div class="panel"><p>SensorPush sensors with a G1 gateway, which reports to SensorPush&#x27;s own cloud and not to any address you choose.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it. For SensorPush the serial is the sensor&#x27;s id as its cloud names it.</li><li>The gateway cannot be pointed at us, so the readings have to be fetched from SensorPush&#x27;s cloud and passed on. Our fetcher (Fetch from a sensor cloud, in the next guide) only sends GET requests with headers you fix in advance. If the account&#x27;s data can be read that way, use it. If reading it needs a sign-in step that hands out a short-lived token, or a POST, the fetcher cannot do it: run a small relay of your own that reads SensorPush and sends each reading on, as below.</li><li>The relay sends an HTTPS POST to https://kryozyn.example.com/api/v1/bridge/any with the sensor key in the X-Kryozyn-Sensor-Key header (or the business key in X-Kryozyn-Key, for several sensors).</li><li>Each reading as JSON with sensor (the sensor&#x27;s id), temperature and observed. A SensorPush temperature is read as Fahrenheit, which is what it reports unless the account was changed; if yours is in Celsius, send sensor_id and temp_c instead, which say so.</li><li>If nothing appears, open Use a sensor you already own in the console: every payload that reached /api/v1/bridge/any is listed there as it arrived (keys removed), with what was read from it and what was missing. A device that is not listed never reached us.</li></ol><p>What one message looks like:</p><pre>{
+<details class="fold guide" id="sensorpush"><summary><h2>SensorPush</h2></summary><div class="panel"><p>SensorPush sensors with a G1 gateway, which reports to SensorPush&#x27;s own cloud and not to any address you choose.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it. For SensorPush the serial is the sensor&#x27;s id as its cloud names it.</li><li>The gateway cannot be pointed at us, so the readings have to be fetched from SensorPush&#x27;s cloud and passed on. Our fetcher (Sensor maker&#x27;s cloud, in the next guide) only sends GET requests with headers you fix in advance. If the account&#x27;s data can be read that way, use it. If reading it needs a sign-in step that hands out a short-lived token, or a POST, the fetcher cannot do it: run a small relay of your own that reads SensorPush and sends each reading on, as below.</li><li>The relay sends an HTTPS POST to https://kryozyn.example.com/api/v1/bridge/any with the sensor key in the X-Kryozyn-Sensor-Key header (or the business key in X-Kryozyn-Key, for several sensors).</li><li>Each reading as JSON with sensor (the sensor&#x27;s id), temperature and observed. A SensorPush temperature is read as Fahrenheit, which is what it reports unless the account was changed; if yours is in Celsius, send sensor_id and temp_c instead, which say so.</li><li>If nothing appears, open Use a sensor you already own in the console: every payload that reached /api/v1/bridge/any is listed there as it arrived (keys removed), with what was read from it and what was missing. A device that is not listed never reached us.</li></ol><p>What one message looks like:</p><pre>{
   &quot;sensor&quot;: &quot;16725.1234567890&quot;,
   &quot;temperature&quot;: 37.4,
   &quot;observed&quot;: &quot;2026-11-03T06:00:00Z&quot;
 }</pre></div></details>
-<details class="fold guide" id="vendor-cloud"><summary><h2>Any vendor cloud you can read with a web address</h2></summary><div class="panel"><p>Hardware that only talks to its maker&#x27;s cloud, when that cloud gives you an HTTPS address that answers with the latest readings as JSON.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it. The serial is whatever the vendor&#x27;s data calls the device.</li><li>Get the address and the credential from the vendor: an HTTPS address that answers a plain GET with JSON, and the header it wants the credential in, such as Authorization.</li><li>In the console, open Fetch from a sensor cloud (under the Advanced tab). Give it a name, the address, and the header name and value. Choose how often to fetch: every 5 to 120 minutes, 10 if you leave it.</li><li>Press Try now. It fetches once and says what came back: readings taken, nothing new, or why nothing could be used.</li><li>What comes back is read the same way as the send-anything route below: one reading, a list, or readings under samples, readings, data, results or sensors, and each needs a serial that is on one of your units.</li><li>The address must start with https and point at the public internet. Redirects are not followed: save the final address. After 5 failures in a row it stops asking and the owner is emailed; Try now starts it again.</li></ol><p>What one message looks like:</p><pre>{
+<details class="fold guide" id="vendor-cloud"><summary><h2>Any vendor cloud you can read with a web address</h2></summary><div class="panel"><p>Hardware that only talks to its maker&#x27;s cloud, when that cloud gives you an HTTPS address that answers with the latest readings as JSON.</p><ol class="steps"><li>In the console, open Setup and use Add a fridge or freezer: say where it is, which industry it is in and, where it asks, whether it is a fridge or a freezer, so it gets the right limits, and type the device&#x27;s own serial number into Third-party device serial. That serial is how a reading finds this unit. Press Add it. The serial is whatever the vendor&#x27;s data calls the device.</li><li>Get the address and the credential from the vendor: an HTTPS address that answers a plain GET with JSON, and the header it wants the credential in, such as Authorization.</li><li>In the console, open Sensor maker&#x27;s cloud (under the Advanced tab). Give it a name, the address, and the header name and value. Choose how often to fetch: every 5 to 120 minutes, 10 if you leave it.</li><li>Press Try now. It fetches once and says what came back: readings taken, nothing new, or why nothing could be used.</li><li>What comes back is read the same way as the send-anything route below: one reading, a list, or readings under samples, readings, data, results or sensors, and each needs a serial that is on one of your units.</li><li>The address must start with https and point at the public internet. Redirects are not followed: save the final address. After 5 failures in a row it stops asking and the owner is emailed; Try now starts it again.</li></ol><p>What one message looks like:</p><pre>{
   &quot;readings&quot;: [
     {
       &quot;device_id&quot;: &quot;GW-7781&quot;,
@@ -2468,6 +2646,7 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
     <nav aria-label="Footer">
       <a href="index.html">Home</a>
       
+      <a href="help.html#contact">Contact us</a>
       
       <a href="console.html">Console</a>
     </nav>

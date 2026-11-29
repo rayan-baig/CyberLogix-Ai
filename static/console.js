@@ -1164,8 +1164,14 @@ function render(d, health) {
       : "—";
   // 3.53.0: "Free trial: 9 days left (ends Dec 7)", only on a trial.
   const trialWords = CLXWords.trialBadge(d.account);
-  $("chip-trial").textContent = trialWords;
+  // 3.56.0: the day it ends in a part of its own, which a phone leaves
+  // off so the bar stays two rows (CSS: .chip-trial-end).
+  const trialEnd = trialWords.indexOf(" (ends ");
+  $("chip-trial").innerHTML = trialEnd > 0
+    ? `${esc(trialWords.slice(0, trialEnd))}<span class="chip-trial-end">${esc(trialWords.slice(trialEnd))}</span>`
+    : esc(trialWords);
   $("chip-trial").hidden = !trialWords;
+  document.body.classList.toggle("on-trial", Boolean(trialWords));
   $("chip-delivery").textContent =
     health.message_delivery === "twilio" ? "SMS + voice live" : "Delivery: dry run";
   $("unit-toggle").textContent = `°${state.unit}`;
@@ -2943,12 +2949,9 @@ function moveDownBlock(tenant, starter) {
         this account as it is: it holds one location and up to ${esc(maxUnits)} fridges or freezers,
         and you have ${esc(units)} ${units === 1 ? "unit" : "units"}${sites > 1 ? ` at ${esc(sites)} locations` : ""}.
         To move to it, some must come off first.</div>`;
-  if (!lower.length) {
-    return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
-      <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal</div>
-      ${why}
-    </div>`;
-  }
+  // 3.56.0: nothing to move down to, so no block at all: "Move down at
+  // renewal" over "Starter doesn't fit this account" offered nothing.
+  if (!lower.length) return "";
   return `<div class="u-bt u-mt-9 u-pt-10" id="move-down">
       <div class="u-fs-12-5 u-c-ink-2 u-mb-3">Move down at renewal</div>
       <div class="u-fs-11-5 u-c-muted u-mb-8">You are on ${esc(plan)}. Ask to move

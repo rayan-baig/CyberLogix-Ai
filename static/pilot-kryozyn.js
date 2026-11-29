@@ -968,7 +968,7 @@
   // escalation on Growth and Enterprise only).
   const planCalls = (ctx) => (/\b(?:which|what) plans?\b[^?]*\b(?:calls?|phon\w*|rings?)\b|\b(?:calls?|phon\w*)\b[^?]*\bwhich plans?\b/i.test(said(ctx))
     ? `**Growth and Enterprise include phone calls; Starter sends texts only.** On Growth, $${fig(F.restaurantPrice, "149")} a month a location, an alert nobody answers within ${fig(F.callAfterMinutes, "10")} minutes is a phone call to the people on call, one at a time, until one presses 1. The free trial includes ${fig(F.trialCalls, "5")} calls so you can hear one.${signedIn() ? "" : " [Compare plans](/pricing)"}` : "");
-  const PLAN = (ctx) => planPairAnswer32(ctx) || planExtra32(ctx) || (ownStarter32(said(ctx)) ? ownStarterAnswer32(ctx) : "") || planCalls(ctx) || planCap(ctx) || planFor(ctx) || [
+  const PLAN = (ctx) => planPlaces33(ctx) || planPairAnswer32(ctx) || planExtra32(ctx) || (ownStarter32(said(ctx)) ? ownStarterAnswer32(ctx) : "") || planCalls(ctx) || planCap(ctx) || planFor(ctx) || [
     `**One café or shop with up to ${fig(F.starterUnits, "3")} fridges or freezers: Starter, $${fig(F.fromPrice, "59")} a month.** Text alerts to everyone on call, the inspector's log and insurance packs.`,
     `More fridges than that, phone calls when a text goes unanswered, or the forecast: Growth, $${fig(F.restaurantPrice, "149")} a month a location for a restaurant, up to ${fig(F.unitsPerLocation, "10")} units there.`,
     ownPage && signedIn() ? withTrial("", "[Work out your price](/pricing#calc-title)")
@@ -1429,6 +1429,7 @@
     return "";
   }
   const SENSORS = (ctx) => {
+    if (sensorCount33(said(ctx))) return sensorCountAnswer33();
     const lead = sensorsLead(ctx);
     const list = SENSOR_LIST();
     return lead ? `${lead}\n${list.slice(1).join("\n")}` : list.join("\n");
@@ -1648,6 +1649,9 @@
     || (Boolean(perPlace(text)) && new RegExp(`\\b(?:\\d+|two|three|four|five|six|seven|eight|nine|ten) (?:\\w+ )?${CALC_PLACE}\\b`, "i").test(String(text || "")));
   function QUOTE(ctx) {
     const typed = ctx && typeof ctx.label === "string" ? ctx.label : "";
+    // 3.56.0: a follow-up the estimate took.
+    const held = guardNow33(ctx, "quote");
+    if (held) return held;
     const c = countsIn(typed);
     // 3.53.0: two trades together, each at its own rate.
     const mix = mixedTrades(typed);
@@ -1690,6 +1694,9 @@
     const cap = capFor(c.units);
     if (cap.plan === "beyond") return beyondAnswer(what, cap);
     const entLead = cap.plan === "enterprise" ? `${yesNoAsked(typed) && /\bgrowth\b/i.test(typed) ? "No: " : ""}` : "";
+    // 3.56.0: the estate priced, for a follow-up to it: each location's share, as even as it goes.
+    const shares = c.units === null ? Array(places).fill(null) : Array.from({ length: places }, (_, k) => Math.floor(c.units / places) + (k < c.units % places ? 1 : 0));
+    note33(state33(shares, { pharmacy: Boolean(c.pharmacy) }));
     if (c.pharmacy) {
       const over = each === null ? 0 : Math.max(0, each - allowance);
       const total = pharmacy * places + over * extra * places;
@@ -1725,6 +1732,7 @@
     if (places) {
       // 3.53.0: the total worked out (priceFor, the invoice's own rules).
       const priced = priceFor({ counts: Array(places).fill(null), pharmacy: Boolean(c && c.pharmacy) });
+      note33(state33(Array(places).fill(null), { pharmacy: Boolean(c && c.pharmacy) }));
       const yn = yesNoAsked(typed) ? "Yes: " : "";
       return [`**${yn}${places} ${priced.rate === growth ? "locations" : "pharmacies"} get the chain discount, ${priced.percent}% off each location's price: ${usd(priced.monthly)} a month.** That is ${usd(priced.before)} before it, ${usd(priced.off)} off${priced.cappedAt ? `, held to the ${priced.cappedAt}-location price so a smaller chain never pays more than a bigger one` : ""}. Each covers up to ${fig(F.unitsPerLocation, "10")} fridges and freezers; paid yearly it is ${usd(priced.year)} a year.`,
         link].filter(Boolean).join("\n\n");
@@ -1745,6 +1753,7 @@
     // 3.55.0: the invoice's own sum (priceFor): the chain discount from 5 locations.
     const priced = priceFor({ counts, pharmacy });
     const yearly = /\b(?:yearly|annual(?:ly)?|a year|per year|per annum)\b/i.test(String(typed || ""));
+    note33(state33(counts, { pharmacy }));
     const total = priced.monthly;
     const sum = counts.reduce((a, b) => a + b, 0);
     const listed = counts.length === 2 ? `${counts[0]} and ${counts[1]}` : `${counts.slice(0, -1).join(", ")} and ${counts[counts.length - 1]}`;
@@ -2017,6 +2026,16 @@
     const now = plan.base && plan.base.length ? priceFor({ counts: plan.base, pharmacy: plan.pharmacy }) : null;
     const next = priceFor({ counts: plan.counts, pharmacy: plan.pharmacy });
     const L = next.locations;
+    // 3.56.0: the estate priced, with the location it was about, for a follow-up.
+    {
+      const ch = plan.change || {};
+      const focus = ch.setAt && ch.setAt.length ? ch.setAt[ch.setAt.length - 1].k : ch.unitsAt && ch.unitsAt.length ? ch.unitsAt[ch.unitsAt.length - 1].k
+        : plan.base && plan.counts.length > plan.base.length ? plan.counts.length - 1 : null;
+      const ownBase = plan.rel && plan.base && plan.base.length;
+      // The names line up with the counts only where no location was taken away.
+      const aligned = ownBase && plan.counts.length >= plan.base.length && !(ch.removed && ch.removed.length) && !ch.closeOne && !(ch.targetL !== null && ch.targetL !== undefined && ch.targetL < plan.base.length);
+      note33(state33(plan.counts, { pharmacy: plan.pharmacy, yearly: plan.yearly, base: ownBase ? plan.base : null, names: aligned && plan.names.filter(Boolean).length ? plan.names : null, focus }));
+    }
     const unitsWord = (n) => count(n, "fridge or freezer", "fridges or freezers");
     const placeChanged = plan.rel && plan.base && plan.base.length !== L;
     const eachOnly = !plan.rel && plan.change.each !== null && plan.change.targetL === null && !plan.change.addL && L === 1;
@@ -2030,6 +2049,7 @@
         : `${unitsWord(next.units)} across ${count(L, plan.pharmacy ? "pharmacy" : "location", plan.pharmacy ? "pharmacies" : "locations")}${plan.whole && !plan.rel && L <= 8 && new Set(plan.counts).size > 1 ? ` (${listed(plan.counts.map(String))})` : ""}`;
     const trialNow = plan.trial && now;
     if (!plan.rel && plan.change.addL > 0 && plan.change.targetL === null && !plan.change.units && plan.change.each === null) {
+      noted33 = null;
       const add = plan.change.addL;
       const rate = plan.pharmacy ? r.pharmacy : r.growth;
       return [`**${add === 1 ? "Each more location" : `${add} more locations`}: +${usd(rate * add)} a month** on ${plan.pharmacy ? "the pharmacy rate" : "Growth"} (${usd(rate)} a ${plan.pharmacy ? "pharmacy" : "location"}, up to ${r.allowance} fridges and freezers at each).`,
@@ -2280,6 +2300,8 @@
   // 3.43.0: within the unit or the place asked about ("the warmest fridge
   // at Harbourside"), never another's.
   function warmestAnswer(ctx) {
+    // 3.56.0: two units compared ("is the old mill bar fridge warmer than the harbourside bar fridge").
+    { const two = compare33(said(arguments[0])); if (two) return two; }
     const dd = overview();
     if (!dd) return NOT_LOADED;
     const typed = said(ctx);
@@ -2716,18 +2738,55 @@
     return { ok: true, number: `+${c.dial}${national}` };
   }
   // phones.display: "+44 7700 900123", "+1 312 555 0142".
+  // 3.56.0: each country's common national grouping where it is cheap
+  // to know, as phones.display: "+33 6 12 34 56 78", "+353 85 123 4567",
+  // "+91 98765 43210", "+49 30 1234567".
+  function phoneGroups(dial, rest) {
+    const n = rest.length;
+    const first = rest.slice(0, 1);
+    const two = rest.slice(0, 2);
+    if (dial === "1" && n === 10) return [3, 3, 4];
+    if (dial === "44" && n === 10) return [4, 6];
+    if (dial === "971") return { 9: [2, 3, 4], 8: [1, 3, 4] }[n] || null;
+    if (dial === "33" && n === 9) return [1, 2, 2, 2, 2];
+    if (dial === "353") return n === 9 ? [2, 3, 4] : n === 8 && first === "1" ? [1, 3, 4] : null;
+    if (dial === "91" && n === 10) return [5, 5];
+    if (dial === "49" && n >= 6) {
+      const head = ["15", "16", "17"].includes(two) ? (two !== "15" || n <= 10 ? 3 : 4) : ["30", "40", "69", "89"].includes(two) ? 2 : n > 3 && rest[2] === "1" ? 3 : 4;
+      return [head, n - head];
+    }
+    if (dial === "61" && n === 9) return first === "4" ? [3, 3, 3] : [1, 4, 4];
+    if (dial === "64") return first === "2" ? ({ 8: [2, 3, 3], 9: [2, 3, 4], 10: [2, 4, 4] }[n] || null) : n === 8 ? [1, 3, 4] : null;
+    if (dial === "31" && n === 9) return first === "6" ? [1, 8] : [2, 3, 4];
+    if (dial === "32") return { 9: [3, 2, 2, 2], 8: [1, 3, 2, 2] }[n] || null;
+    if (dial === "41" && n === 9) return [2, 3, 2, 2];
+    if (dial === "46" && n === 9 && first === "7") return [2, 3, 2, 2];
+    if (dial === "47" && n === 8) return [3, 2, 3];
+    if (dial === "45" && n === 8) return [2, 2, 2, 2];
+    if (dial === "358" && (n === 9 || n === 10) && (first === "4" || first === "5")) return [2, 3, n - 5];
+    if (dial === "52" && n === 10) return ["55", "33", "81"].includes(two) ? [2, 4, 4] : [3, 3, 4];
+    if (dial === "55") return { 11: [2, 5, 4], 10: [2, 4, 4] }[n] || null;
+    if (dial === "27" && n === 9) return [2, 3, 4];
+    if (dial === "972") return { 9: [2, 3, 4], 8: [1, 3, 4] }[n] || null;
+    if (dial === "81") return { 10: [2, 4, 4], 9: [1, 4, 4] }[n] || null;
+    if (dial === "43" && n >= 6 && first === "6") return [3, n - 3];
+    if (dial === "43" && n >= 6 && first === "1") return [1, n - 1];
+    return null;
+  }
   function phoneShown(number) {
     const digits = String(number || "").replace(/\D/g, "");
     const dial = Object.values(PHONE_TABLE).map((x) => x.dial).sort((a, b) => b.length - a.length).find((dd) => digits.startsWith(dd)) || digits.slice(0, 2);
     const rest = digits.slice(dial.length);
-    if (dial === "1" && rest.length === 10) return `+1 ${rest.slice(0, 3)} ${rest.slice(3, 6)} ${rest.slice(6)}`;
-    if (dial === "44" && rest.length === 10) return `+44 ${rest.slice(0, 4)} ${rest.slice(4)}`;
     // 3.55.0: +971 50 123 4567 (a mobile), +971 4 123 4567 (a landline), as phones.display.
     if (dial === "971" && rest.length === 9) return `+971 ${rest.slice(0, 2)} ${rest.slice(2, 5)} ${rest.slice(5)}`;
     if (dial === "971" && rest.length === 8) return `+971 ${rest.slice(0, 1)} ${rest.slice(1, 4)} ${rest.slice(4)}`;
-    const sizes = { 7: [3, 4], 8: [4, 4], 9: [3, 3, 3], 10: [3, 3, 4], 11: [3, 4, 4], 12: [4, 4, 4] }[rest.length];
+    const sizes = phoneGroups(dial, rest) || { 7: [3, 4], 8: [4, 4], 9: [3, 3, 3], 10: [3, 3, 4], 11: [3, 4, 4], 12: [4, 4, 4] }[rest.length];
     const groups = [];
-    if (sizes) { let at = 0; sizes.forEach((n) => { groups.push(rest.slice(at, at + n)); at += n; }); } else for (let i = 0; i < rest.length; i += 4) groups.push(rest.slice(i, i + 4));
+    if (sizes) {
+      let at = 0;
+      sizes.forEach((n) => { groups.push(rest.slice(at, at + n)); at += n; });
+      if (at < rest.length) groups.push(rest.slice(at));
+    } else for (let i = 0; i < rest.length; i += 4) groups.push(rest.slice(i, i + 4));
     return [`+${dial}`].concat(groups.filter(Boolean)).join(" ");
   }
   const theName = (name) => (/^(?:United |Netherlands|Philippines|Czech Republic)/.test(name) ? `the ${name}` : name);
@@ -3762,6 +3821,7 @@
   const ANYPHONE_ASK = /\b(?:need|have to have|require\w*)\b (?:a |an )?(?:smart ?phones?|iphones?|android phones?)\b|\b(?:no|not a|doesn'?t have a|don'?t have a|without an?|non[\s-]?|old|basic|cheap|dumb|simple|brick|flip|button|older|ancient)\s*(?:smart ?phones?|iphones?|android|smart)\b|\b(?:flip|dumb|basic|brick|button|old|older|nokia|burner|cheap) (?:phones?|mobiles?|cell\w*)\b|\bnokia\b|\bneed (?:a |an )?(?:smart ?phone|iphone|android|app)\b[^?]*\b(?:alerts?|texts?)\b|\b(?:alerts?|texts?)\b[^?]*\bneed (?:a |an )?(?:smart ?phone|iphone|android|app)\b|\b(?:text|alert|sms)s? need an? app\b|\bnon[\s-]smart\b|\bwithout an? (?:iphone|smart ?phone|app)\b/i;
   const ANYPHONE = (ctx) => {
     const typed = said(ctx);
+    if (landline33(typed)) return landlineAnswer33();
     const lead = /\bneed\w*|\brequire\w*|\bhave to\b|\bmust\b/i.test(typed) ? "No. " : /\b(?:can|could|will|would|does|do|is|are)\b[^?]*\b(?:still|work|get|ok|okay|fine|receive)\b|\b(?:ok|okay|fine)\b/i.test(typed) ? "Yes. " : "";
     return [
       `${lead}**Any mobile that gets texts works.** The alerts are ordinary text messages, so a basic or flip phone gets them, with no app and no internet on the phone. Add their mobile number under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab; replying **1** says they have it.`,
@@ -4242,10 +4302,24 @@
   // "Can I download all my data?": Download everything (erase.py, owners).
   const EXPORT_ASK = /\b(?:download|export|copy|backup|back up)\b[^?]*\b(?:all|every|everything|whole|entire)\b|\bdownload everything\b|\b(?:copy|backup|back-up|back up) of (?:all )?(?:my|our|the) (?:data|records|readings)\b|\btake (?:my|our|all (?:my|our)) data\b|\bexport (?:my|our) (?:data|records)\b|\bdownload (?:my|our) (?:\w+ )?data\b/i;
   const exportAsked = (t) => EXPORT_ASK.test(String(t || "")) && !/\b(?:log|inspector|pack|report|invoice|bill|receipt|csv for)\b|\bwho\b/i.test(String(t || ""));
-  const EXPORT = (ctx) => [
-    `${yesNoAsked(said(ctx)) ? "Yes. " : ""}An owner presses **Download everything** on the ${onConsole ? "" : "console's "}**Setup** tab (under **Download or delete everything**): one file with every record kept for your business, the readings, the alerts and what was done about them, the people and the bills. Passwords, keys and tokens are left out.`,
-    `It works any time, cancelled or not, and you don't have to ask us. For one location or dates to print, the **Log for an inspector** is the one.${signedIn() ? "" : " [Sign in](/console)"}`,
-  ].join("\n\n");
+  // 3.56.0: what the file is, said exactly. Download everything is one JSON
+  // file (erase.py), not a spreadsheet; the one comma-separated export is
+  // Export CSV under What runs by itself (automation.compliance_csv): the
+  // last 7 days, one row per sensor.
+  const SHEET_ASK = /\bexcel\b|\bspreadsheets?\b|\bcsv\b|\bxlsx?\b|\bgoogle sheets?\b|\bnumbers app\b/i;
+  const CSV_LINE = () => `The one spreadsheet-style export is **Export CSV** in **What runs by itself** on the ${onConsole ? "" : "console's "}**Setup** tab (under **Advanced** on a small account): the last 7 days, one row per sensor, with readings logged, in range and out of range, the lowest, average and highest, and whether it is online. It opens as comma-separated text in a new tab, which you can save as a .csv file or paste into a spreadsheet.`;
+  const EXPORT = (ctx) => {
+    const typed = said(ctx);
+    const where = `An owner presses **Download everything** on the ${onConsole ? "" : "console's "}**Setup** tab (under **Download or delete everything**)`;
+    if (SHEET_ASK.test(typed)) {
+      return [`**${yesNoAsked(typed) ? "Not all of it: " : ""}Download everything gives one JSON file, not a spreadsheet.** ${where}: every record kept for your business, the readings, the alerts and what was done about them, the people and the bills, as JSON, which Excel doesn't open as a table without converting it. Passwords, keys and tokens are left out.`,
+        `${CSV_LINE()} For one location or dates to print, the **Log for an inspector** is the one.${signedIn() ? "" : " [Sign in](/console)"}`].join("\n\n");
+    }
+    return [
+      `${yesNoAsked(typed) ? "Yes. " : ""}${where}: one JSON file with every record kept for your business, the readings, the alerts and what was done about them, the people and the bills. Passwords, keys and tokens are left out.`,
+      `It works any time, cancelled or not, and you don't have to ask us. For one location or dates to print, the **Log for an inspector** is the one; for a spreadsheet, **Export CSV** under **What runs by itself** gives the last 7 days, one row per sensor.${signedIn() ? "" : " [Sign in](/console)"}`,
+    ].join("\n\n");
+  };
 
   // "How do I change my password?" (accounts: POST /me/password, anyone
   // signed in; the form under People who can sign in).
@@ -4619,6 +4693,10 @@
   const nonFridgeAsked = (t) => NONFRIDGE_ASK.test(String(t || "")) && !/\bhow much\b|\bprice\b|\bcost\b/i.test(String(t || ""));
   function NONFRIDGE(ctx) {
     const typed = said(ctx);
+    // 3.56.0: a tattoo studio's ink fridge: a fridge with a limit you set, signed up as Other / not listed.
+    if (tattoo33(typed)) { const tr = tradeAnswer32(ctx); if (tr) return tr; }
+    // 3.56.0: a unit that runs warm needs a range of its own.
+    if (warmAsked33(typed)) return warmAnswer33(ctx);
     // 3.55.0: a trade's own range (fermenters, a fish display, raw food).
     if (tradeRange32(typed)) { const tr = tradeAnswer32(ctx); if (tr) return tr; }
     // 3.54.0: breast milk or a nursery: honest about what the code has
@@ -6547,6 +6625,8 @@
     [/^\s*\$\s+(?=for\b)/i, "price "], [/\b(?:chg|chng)\b/gi, "change"],
     [/\b(?:frzrs|frzers|freezrs)\b/gi, "freezers"], [/\b(?:frzr|frzer|freezr)\b/gi, "freezer"], [/\b(?:frdgs|frdges)\b/gi, "fridges"], [/\b(?:frdg|frdge)\b/gi, "fridge"],
     [/\b(?:pasword|passwrd|passord|pssword|paswd|passwort|pasword|passwd)\b/gi, "password"], [/\b(?:paswords|passwrds)\b/gi, "passwords"],
+    // 3.56.0: "whch site has the most units" was a miss.
+    [/\b(?:whch|wich|whcih|wihch|whihc|whic)\b/gi, "which"],
     [/\bwkly\b/gi, "weekly"], [/\b(?:mthly|mnthly)\b/gi, "monthly"], [/\bea\b(?=\s*[?.!,]|\s*$)/gi, "each"],
     [/\bincl\.?(?=\s)/gi, "including"], [/\binc\.?\s+(?=(?:tax|vat|gst|hst|sales tax)\b)/gi, "including "], [/\bexcl\.?(?=\s)/gi, "excluding"],
     [/\b(?:mwst|mehrwertsteuer|ust)\b\.?/gi, "VAT"], [/(\d\s*%\s*)(?:btw|iva|tva|moms)\b/gi, "$1VAT"],
@@ -6706,6 +6786,8 @@
   const taxAsked = (t) => /\b(?:tax|taxes|taxed|vat|gst|hst|sales tax)\b/i.test(String(t || "")) && !/\b(?:deductible|write ?off|returns?|accountant|tax id|tax number|receipts?)\b/i.test(String(t || ""));
   function TAX(ctx) {
     const typed = said(ctx);
+    const held = guardNow33(ctx, "tax");
+    if (held) return held;
     const rate = taxRateIn(typed);
     const link = ownPage && signedIn() ? "" : " [See all prices](/pricing)";
     if (rate === null) {
@@ -6727,6 +6809,8 @@
     }
     const tax = Math.floor(Math.round(base.usd * 100) * rate / 100 + 0.5 + 1e-9) / 100;
     const per = base.per ? ` a ${base.per}` : "";
+    // 3.56.0: an estate priced with its tax is the estimate, tax and all.
+    if (base.state) note33({ ...base.state, tax: rate });
     return [`**${base.what ? `${base.what} (${usd(base.usd)}${per})` : `${usd(base.usd)}${per}`} plus ${pct} tax is ${usd(round2(base.usd + tax))}${per}**, ${usd(tax)} of it tax.`, note].join("\n\n");
   }
   // "What's the catch?" (3.54.0): what you pay and don't, the trial and
@@ -6754,7 +6838,7 @@
     const t = String(typed || "");
     // 3.55.0: "2 shops, one with 3 fridges the other with 12, plus 10% tax": that estate's price.
     const whole = est32(t.replace(/(\d{1,2}(?:[.,]\d{1,3})?)\s*(?:%|percent\b|per ?cent\b|pct\b)/gi, " "));
-    if (whole) return { usd: priceFor({ counts: whole.counts, pharmacy: /pharmac/i.test(t) }).monthly, per: "month", what: `${count(whole.counts.length, "location")}` };
+    if (whole) return { usd: priceFor({ counts: whole.counts, pharmacy: /pharmac/i.test(t) }).monthly, per: "month", what: `${count(whole.counts.length, "location")}`, state: state33(whole.counts, { pharmacy: /pharmac/i.test(t) }) };
     const dollars = /\$\s?(\d[\d,]*(?:\.\d{1,2})?)/.exec(t);
     const perSaid = /\b(?:a|per) year\b|\byearly\b|\bannual\w*/i.test(t) ? "year" : /\b(?:a|per) month\b|\bmonthly\b/i.test(t) ? "month" : "";
     if (dollars) return { usd: Number(dollars[1].replace(/,/g, "")), per: perSaid, what: "" };
@@ -6767,13 +6851,13 @@
       const priced = priceFor({ counts: plan.counts, pharmacy: plan.pharmacy });
       const L = priced.locations;
       const what = L > 1 ? count(L, plan.pharmacy ? "pharmacy" : "location", plan.pharmacy ? "pharmacies" : "locations") : priced.plan === "starter" ? "Starter" : plan.pharmacy ? "A pharmacy" : "Growth for one location";
-      return plan.yearly ? { usd: priced.year, per: "year", what } : { usd: priced.monthly, per: "month", what };
+      const state = state33(plan.counts, { pharmacy: plan.pharmacy, yearly: plan.yearly });
+      return plan.yearly ? { usd: priced.year, per: "year", what, state } : { usd: priced.monthly, per: "month", what, state };
     }
     if (/\bgrowth\b/i.test(stripped)) return { usd: Number(fig(F.restaurantPrice, "149")), per: "month", what: "Growth for one location" };
     const dd = own();
     const monthly = dd && dd.subscription && Number(dd.subscription.monthly_total_usd);
     if (dd && monthly && /\b(?:my|our) (?:bill|invoice|plan|subscription|monthly|price|total)\b|\bwhat (?:we|i) pay\b|\bbill\b/i.test(stripped)) return { usd: monthly, per: "month", what: "Your bill" };
-    if (memory.amount) return { usd: memory.amount.usd, per: memory.amount.per, what: "" };
     if (dd && monthly && !onTrialNow()) return { usd: monthly, per: "month", what: "Your bill" };
     return null;
   }
@@ -6948,6 +7032,7 @@
     const chain = chainOff(before, places, r.tiers);
     const monthly = round2(before - chain.off);
     const yearly = /\b(?:yearly|annual(?:ly)?|a year|per year|per annum|12 months)\b/i.test(typed);
+    note33(state33(Array(places).fill(null), { kinds: Array(mix.food).fill(FOOD33).concat(Array(mix.pharmacies).fill(PHARM33)), yearly }));
     const foodWord = mix.food === 1 ? "the café or restaurant" : `${mix.food} cafés or restaurants`;
     const what = `${count(mix.food, "café or restaurant", "cafés or restaurants")} and ${count(mix.pharmacies, "pharmacy", "pharmacies")}`;
     const lead = `**${capital(what)}: ${yearly ? `${usd(round2(monthly * r.yearlyMonths))} a year` : `${usd(monthly)} a month`}.**`;
@@ -7120,6 +7205,14 @@
         const name = unitPhrase(memory.unit);
         const q = t.replace(/\b(?:its|it's)\s+(?=limit|temp|reading|wait|alert|batter)/i, `${name}'s `).replace(/\b(?:it|that one|this one|that fridge|that freezer|that unit|the same one)\b/i, name);
         if (q !== t) return { text: q };
+      }
+      // 3.56.0: "convert that to celsius" after the warmest fridge: that unit's reading in the other scale.
+      if (memory.unit && UNIT_TOPICS.test(String(memory.topic)) && wordsN <= 8 && !unitsIn(rest).length) {
+        const conv = /^\s*(?:(?:and|ok(?:ay)?|so|now|can you|could you|please)\s+)*(?:convert|change|put|show|give|say|turn)?\s*(?:that|it|this|the reading|the temp\w*|its reading)?\s*(?:to|in|into)\s+(?:degrees\s+)?(celsius|centigrade|fahrenheit|c|f|°c|°f)\b|^\s*(?:and\s+)?(?:what(?:'s| is) )?(?:that|it) in (celsius|centigrade|fahrenheit|c|f|°c|°f)\b/i.exec(t);
+        if (conv) {
+          const scale = /^(?:c|°c|celsius|centigrade)$/i.test(conv[1] || conv[2]) ? "celsius" : "fahrenheit";
+          return { text: `what's the temperature of ${unitPhrase(memory.unit)} in ${scale}` };
+        }
       }
       // 3.54.0: "how long has it been like that", "since when", "who's on it".
       if (memory.unit && UNIT_TOPICS.test(String(memory.topic)) && wordsN <= 9 && !unitsIn(rest).length
@@ -7312,6 +7405,20 @@
       let i = j;
       if (t[i] === ",") i += 1;
       if (t[i] === "each" && EST_HAS.test(t[i + 1] || "") && estNum(t[i + 2]) !== null) { const n = estNum(t[i + 2]); const u = estUnitAt(t, i + 2); k = (u >= 0 ? u : i + 2) + 1; return n; }
+      // 3.56.0: ", each new one with 8 fridges", "each of them with 8", "each new site has 8".
+      if (t[i] === "each") {
+        let jj = i + 1;
+        if (t[jj] === "of" && /^(?:them|those)$/.test(t[jj + 1] || "")) jj += 2;
+        else {
+          if (/^(?:new|extra|additional|other)$/.test(t[jj] || "")) jj += 1;
+          if (/^(?:one|ones)$/.test(t[jj] || "") || EST_PLACE.test(t[jj] || "")) jj += 1;
+        }
+        if (jj > i + 1 && (EST_HAS.test(t[jj] || "") || t[jj] === "will") ) {
+          if (t[jj] === "will" && EST_HAS.test(t[jj + 1] || "")) jj += 1;
+          const n = estNum(t[jj + 1]);
+          if (n !== null) { const u = estUnitAt(t, jj + 1); k = (u >= 0 ? u : jj + 1) + 1; return n; }
+        }
+      }
       if (EST_HAS.test(t[i] || "") || t[i] === "of") {
         if (t[i] === "of") i += 1;
         if (/^(?:about|around|roughly|approximately|maybe)$/.test(t[i + 1] || "")) i += 1;
@@ -7891,7 +7998,8 @@
     if (!(ownPage && signedIn())) return false;
     if (!/\bmoney(?: tab)?\b|\bbills?\b|\binvoices?\b|\bbilling\b|\bplan\b|\bsubscription\b|\bcancel\b|\bpause\b|\bpay(?:ment|ments)?\b/i.test(s)) return false;
     if (/\bhow much\b|\bcost\b|\bwhat plan are\b|\bwhen\b|\bnext\b|\blast\b/i.test(s)) return false;
-    const who = peopleIn(s).length > 0 || /\b(?:an? (?:viewer|operator)|staff|everyone|anyone|who can)\b/i.test(s);
+    const who = peopleIn(s).length > 0 || /\b(?:an? (?:viewer|operator)|staff|everyone|anyone|who can)\b/i.test(s)
+      || /\b(?:our|my|the|an?) (?:viewers?|operators?|managers?|staff|chefs?|cooks?|employees?|team|supervisors?)\b/i.test(s);
     return who && /\b(?:see|sees|access|view|open|look at|read|change|cancel|pause|pay|allowed|able|permission)\b/i.test(s) && !/\btold\b|\btexted\b|\bemailed\b/i.test(s);
   };
   function moneyRoleAnswer32(ctx) {
@@ -7927,7 +8035,7 @@
     [/\bfishmongers?\b|\bfish (?:shops?|counters?|markets?|stalls?)\b|\bcheese (?:shops?|mongers?)\b|\bcheesemongers?\b|\bcorner shops?\b|\bconvenience stores?\b|\bgreengrocers?\b|\bfarm shops?\b|\bmini-?marts?\b|\bbodegas?\b|\bgrocer(?:y|ies)(?: stores?)?\b|\bsupermarkets?\b/i, "Shop or grocery", "a food shop"],
     [/\bvets?\b|\bveterinar\w*|\bdent(?:al|ists?)\b|\bdoctor'?s?\b|\bgp (?:surgery|practice)\b|\bclinics?\b/i, "Clinic or vet", "a clinic or vet"],
     [/\bpharmac(?:y|ies|ist)\b|\bchemists?\b|\bdrug ?stores?\b/i, "Pharmacy", "a pharmacy"],
-    [/\bflorists?\b|\bflower (?:shops?|stores?|stalls?)\b|\bbrewer(?:y|ies)\b|\bbrewpubs?\b|\bnurser(?:y|ies)\b|\b(?:doggy |dog |pet )?day ?care\b|\bkennels?\b|\bcatteries\b|\bcattery\b|\b(?:pet |dog )?groomers?\b|\bgrooming\b|\banimal (?:shelters?|rescues?|sanctuar(?:y|ies))\b|\bpet (?:shops?|stores?)\b|\bkombucha\b|\bcider(?:y| makers?)\b|\bcr[eè]ches?\b|\bchild ?care\b|\bcare homes?\b|\bwiner(?:y|ies)\b|\bdistiller(?:y|ies)\b/i, "Other / not listed", "a trade other than a restaurant, a shop or a pharmacy"],
+    [/\bflorists?\b|\bflower (?:shops?|stores?|stalls?)\b|\bbrewer(?:y|ies)\b|\bbrewpubs?\b|\bnurser(?:y|ies)\b|\b(?:doggy |dog |pet )?day ?care\b|\bkennels?\b|\bcatteries\b|\bcattery\b|\b(?:pet |dog )?groomers?\b|\bgrooming\b|\banimal (?:shelters?|rescues?|sanctuar(?:y|ies))\b|\bpet (?:shops?|stores?)\b|\bkombucha\b|\bcider(?:y| makers?)\b|\bcr[eè]ches?\b|\bchild ?care\b|\bcare homes?\b|\bwiner(?:y|ies)\b|\bdistiller(?:y|ies)\b|\btattoo (?:studios?|parlou?rs?|shops?|artists?)\b|\btattooists?\b|\btattoo\w*/i, "Other / not listed", "a trade other than a restaurant, a shop or a pharmacy"],
   ];
   const unitKindsOut32 = (t) => String(t || "").replace(/\b(?:wine|beer|ice[- ]?cream|keg|drinks?|flower|vaccine|milk|meds?|medicines?|pet food|raw food|dog food)\s+(?:fridges?|coolers?|freezers?|cellars?|chillers?|cabinets?|displays?)\b/gi, " ");
   function trade32(t, signup) {
@@ -7959,7 +8067,7 @@
     const s = String(t || "");
     const tr = trade32(s);
     if (milk31(s)) return false;
-    if (/\bferment\w*|\bon ice\b|\bice (?:display|bed|counter)s?\b|\bfish (?:counter|display|on ice)\b|\bfor (?:the )?fish\b|\bfish\b[^?]*\b(?:limits?|range|°|degrees|cold room)\b|\braw (?:food|meat|pet food)\b|\bpet food\b|\bdog food\b|\bmeds? fridge\b|\bmedicines? fridge\b/i.test(s)) return true;
+    if (/\bferment\w*|\bon ice\b|\bice (?:display|bed|counter)s?\b|\bfish (?:counter|display|on ice)\b|\bfor (?:the )?fish\b|\bfish\b[^?]*(?:\b(?:limits?|range|degrees|cold room)\b|°|\b\d+(?:\.\d+)?\s?[cf]\b)|\braw (?:food|meat|pet food)\b|\bpet food\b|\bdog food\b|\bmeds? fridge\b|\bmedicines? fridge\b/i.test(s)) return true;
     if (tr && /\b(?:limits?|range|temp\w*|degrees|°)\b/i.test(s)) return true;
     if (/\boutside (?:of )?\d+\s*(?:-|to)\s*\d+|\bbetween \d+ and \d+\s*(?:°|degrees|c\b|f\b)|\bbrewing\b[^?]*\b(?:\d+\s*(?:°|degrees)|limit|range)/i.test(s)) return true;
     if (/\bcan i set\b[^?]*\b(?:\d+\s*(?:-|to)\s*\d+|minimum|min|lowest|bottom|lower)\b|\b(?:minimum|lower|bottom|low) (?:temp\w*|limit)\b[^?]*\b(?:too|as well|also|not just)\b|\brange (?:of|be|from)?\s*\d+\s*(?:-|to)\s*\d+/i.test(s)) return true;
@@ -7989,7 +8097,10 @@
         : what === "a fish display" ? `**${F.appShort} has no fish preset: a fish display starts on a food fridge's limit, alert over ${fridgeStart} for ${fig(F.alertAfterFridge, "20")} minutes.** If your food safety plan asks for colder, change the limit.`
           : `**${yesNoAsked(typed) ? "Yes: " : ""}${what === "this" ? (yesNoAsked(typed) ? "each unit" : "Each unit") : (yesNoAsked(typed) ? what : capital(what))} starts on a food fridge's limit (alert over ${fridgeStart} for ${fig(F.alertAfterFridge, "20")} minutes), and you set your own.**`;
       const kind = tr ? `${capital(tr.what)} signs up as **${tr.kind}**, ${priceOf(tr.kind)}.` : "";
-      return [lead, setRange, kind, `${F.appShort} reads the air where the sensor sits, not the food or the beer itself.`].filter(Boolean).join("\n\n");
+      // 3.56.0: what is in the unit, as asked about ("the beer itself" was said of a fishmonger's fish and a daycare's raw food).
+      const inside = /\bkombucha\b/i.test(typed) ? "the kombucha" : /\bbeer\b|\bbrew\w*|\bale\b|\blager\b/i.test(typed) ? "the beer" : /\bcider\b/i.test(typed) ? "the cider"
+        : /\bwine\b/i.test(typed) ? "the wine" : what === "a fish display" ? "the fish" : what === "a raw-food fridge" ? "the food" : what === "a medicines fridge" ? "the medicines" : "what is inside";
+      return [lead, setRange, kind, `${F.appShort} reads the air where the sensor sits, not ${inside} ${inside === "what is inside" ? "it" : /s$/.test(inside) && inside !== "the fish" ? "themselves" : "itself"}.`].filter(Boolean).join("\n\n");
     }
     if (!tr) return "";
     const signup = tradeSignup32(typed);
@@ -8070,6 +8181,762 @@
   }
   // ---- a follow-up that changes the kind of unit ("and for a freezer?")
   const kindFollow32 = (t) => /^\s*(?:and|what about|how about|and what about)?\s*(?:for |with |on )?(?:a |an |the )?(fridges?|freezers?)(?:'s)?\s*\??\s*$|^\s*(?:and|what about|how about) (?:for )?(?:a |an |the )?(fridges?|freezers?)(?:'s)?(?: one| limit)?\s*\??\s*$/i.test(String(t || ""));
+
+  // ---------------------------------------------------------------- round 33 (3.56.0): one estimate, held
+  //
+  // A reviewer found five confidently wrong bills, every one from a
+  // follow-up: "plus 20% VAT on that?" priced Starter's $590 a year after
+  // two cafés at $313 a month, "make that 15 fridges instead" repeated the
+  // last figure, "what if one of them only had 9" priced one location.
+  // Each follow-up had been read by a parser of its own against a memory
+  // of its own. Now there is one estimate the conversation is on (est33):
+  // its locations, each with its trade and its count of units, monthly or
+  // yearly, and the tax rate given. Every answer that prices an estate
+  // notes the estate it priced (note33); every follow-up edits that state
+  // (one location changed, locations added or closed, all of them, a
+  // count of locations, yearly, a tax rate) and the figure is worked out
+  // again from the whole of it (price33, pricing.quote_monthly's sums).
+  // A follow-up whose every number can't be placed on the state is never
+  // guessed: Pilot says what it has and points to the calculator, with
+  // the figures filled in. A tax or a year asked about with no estimate
+  // yet is the account's own bill, never a plan's price.
+  // tests/test_round33_estimate_chains.py holds over four hundred chains
+  // (start, change, yearly, tax) to pricing.quote_monthly.
+  let est33 = null;
+  // The last figure an answer led with when no estate stands behind it
+  // ("Starter is $59 a month"): {usd, per} or {many: true}.
+  let fig33 = null;
+  // The estate this answer priced, picked up by `answered`.
+  let noted33 = null;
+  function note33(state) { noted33 = state; return state; }
+  const FOOD33 = "restaurant", PHARM33 = "pharmacy";
+  function state33(counts, { pharmacy = false, kinds = null, yearly = false, tax = null, base = null, names = null, focus = null } = {}) {
+    return { sites: counts.map((n, k) => ({ n: n === null || n === undefined ? null : Math.max(0, Math.floor(Number(n)) || 0), kind: kinds ? kinds[k] : (pharmacy ? PHARM33 : FOOD33) })),
+      yearly: Boolean(yearly), tax: tax === null || tax === undefined ? null : Number(tax), base: base ? base.slice() : null, names: names ? names.slice() : [], focus };
+  }
+  const copy33 = (s) => ({ ...s, sites: s.sites.map((x) => ({ ...x })), base: s.base ? s.base.slice() : null, names: s.names.slice() });
+  // pricing.quote_monthly for a count at each location, of either trade.
+  function price33(state) {
+    const r = priceRules();
+    const sites = state.sites;
+    const L = sites.length;
+    const units = sites.reduce((a, x) => a + (x.n || 0), 0);
+    const unknown = sites.some((x) => x.n === null);
+    const pharmacies = sites.filter((x) => x.kind === PHARM33).length;
+    const fitsStarter = !pharmacies && L >= 1 && L <= r.starterLocations && !unknown && units <= r.starterUnits;
+    if (fitsStarter) return { plan: "starter", monthly: r.starter, year: round2(r.starter * r.yearlyMonths), L, units, unknown, pharmacies, percent: 0, off: 0, before: r.starter, extraUnits: 0, extraUsd: 0, cappedAt: null, r };
+    const before = round2(sites.reduce((a, x) => a + (x.kind === PHARM33 ? r.pharmacy : r.growth), 0));
+    const chain = chainOff(before, L, r.tiers);
+    const extraUnits = sites.reduce((a, x) => a + Math.max(0, (x.n || 0) - r.allowance), 0);
+    const monthly = round2(before - chain.off + extraUnits * r.extra);
+    return { plan: "growth", monthly, year: round2(monthly * r.yearlyMonths), L, units, unknown, pharmacies, percent: chain.percent, off: round2(chain.off), before,
+      extraUnits, extraUsd: round2(extraUnits * r.extra), cappedAt: chain.cappedAt, r };
+  }
+  const taxOn33 = (v, rate) => Math.floor(Math.round(v * 100) * rate / 100 + 0.5 + 1e-9) / 100;
+  // "3 locations (12, 12 and 9 fridges or freezers)", "Commissary 7, ...".
+  function where33(state) {
+    const r = priceRules();
+    const L = state.sites.length;
+    const ph = state.sites.filter((x) => x.kind === PHARM33).length;
+    const place = ph === L ? ["pharmacy", "pharmacies"] : ["location", "locations"];
+    const mixed = ph > 0 && ph < L ? ` (${count(L - ph, "café or restaurant", "cafés or restaurants")} and ${count(ph, "pharmacy", "pharmacies")})` : "";
+    const units = state.sites.reduce((a, x) => a + (x.n || 0), 0);
+    const named = state.names.length && state.base;
+    const part = (x, k) => {
+      const nm = named ? (k < state.names.length ? state.names[k] : "new one") : "";
+      const n = x.n === null ? `up to ${r.allowance}` : String(x.n);
+      return nm ? `${nm} ${n}` : n;
+    };
+    if (state.sites.every((x) => x.n === null)) return `${count(L, place[0], place[1])}${mixed}, up to ${r.allowance} fridges or freezers at each`;
+    if (L === 1) return `${count(units, "fridge or freezer", "fridges or freezers")} at one ${place[0]}`;
+    const parts = listed(state.sites.map(part));
+    if (state.sites.some((x) => x.n === null)) return `${count(L, place[0], place[1])}${mixed} (${parts} fridges or freezers)`;
+    return `${count(units, "fridge or freezer", "fridges or freezers")} across ${count(L, place[0], place[1])}${mixed} (${parts})`;
+  }
+  // The calculator on /pricing with the estate filled in (pricing.js reads ?calc=).
+  function calcLink33(state) {
+    const r = priceRules();
+    const kinds = new Set(state.sites.map((x) => x.kind));
+    if (!state.sites.length || kinds.size > 1) return "/pricing#calc-title";
+    const each = state.sites.map((x) => (x.n === null ? r.allowance : x.n)).join(",");
+    return `/pricing?calc=${each}${kinds.has(PHARM33) ? "&trade=pharmacy" : ""}${state.yearly ? "&pay=yearly" : ""}#calc-title`;
+  }
+  const checkLine33 = (state) => `Not what you meant? Say the fridges at each location, or check it in the [price calculator](${calcLink33(state)}).`;
+  // The lead's words, as the what-if answer has always said them ("4
+  // locations", "Old Mill with 11 units", "15 fridges or freezers across 2
+  // locations"), and the sites they stand for said after them.
+  function lead33(state, prev) {
+    const L = state.sites.length;
+    const ph = state.sites.filter((x) => x.kind === PHARM33).length;
+    const place = ph === L ? ["pharmacy", "pharmacies"] : ["location", "locations"];
+    const units = state.sites.reduce((a, x) => a + (x.n || 0), 0);
+    if (state.base && state.base.length && L !== state.base.length) return count(L, place[0], place[1]);
+    if (prev && prev.sites.length === L && state.names.length) {
+      const changed = state.sites.map((x, k) => (x.n !== prev.sites[k].n ? k : -1)).filter((k) => k >= 0);
+      if (changed.length === 1 && state.names[changed[0]] && state.sites[changed[0]].n !== null) return `${state.names[changed[0]]} with ${count(state.sites[changed[0]].n, "unit")}`;
+    }
+    if (state.sites.some((x) => x.n === null)) return count(L, place[0], place[1]);
+    if (L === 1) return `${count(units, "fridge or freezer", "fridges or freezers")} at one ${place[0]}`;
+    return `${count(units, "fridge or freezer", "fridges or freezers")} across ${count(L, place[0], place[1])}`;
+  }
+  function basis33(state) {
+    const r = priceRules();
+    const L = state.sites.length;
+    const ph = state.sites.filter((x) => x.kind === PHARM33).length;
+    const mixed = ph > 0 && ph < L ? `: ${count(L - ph, "café or restaurant", "cafés or restaurants")} and ${count(ph, "pharmacy", "pharmacies")}` : "";
+    const named = state.names.length && state.base;
+    const part = (x, k) => {
+      const nm = named ? (k < state.names.length ? state.names[k] : "a new one with") : "";
+      const n = x.n === null ? `up to ${r.allowance}` : String(x.n);
+      return nm ? `${nm} ${n}` : n;
+    };
+    if (state.sites.every((x) => x.n === null)) return `That is for ${count(L, ph === L ? "pharmacy" : "location", ph === L ? "pharmacies" : "locations")}${mixed}, with up to ${r.allowance} fridges or freezers at each.`;
+    if (L === 1) return `That is for one ${ph ? "pharmacy" : "location"} with ${count(state.sites[0].n || 0, "fridge or freezer", "fridges or freezers")}.`;
+    return named ? `That is for ${listed(state.sites.map(part))} (fridges or freezers at each)${mixed}.`
+      : `That is for ${listed(state.sites.map(part))} fridges or freezers at the ${L} ${ph === L ? "pharmacies" : "locations"}${mixed}.`;
+  }
+  // The answer for an estimate: the figure first, the sites it is for, then what it is made of.
+  function render33(state, { prev = null, own: ownBill = false } = {}) {
+    const p = price33(state);
+    const r = p.r;
+    const cap = capFor(p.unknown ? null : p.units);
+    if (cap.plan === "beyond") return beyondAnswer(where33(state), cap);
+    const allPh = p.pharmacies === p.L;
+    const planName = p.plan === "starter" ? "Starter" : cap.plan === "enterprise" ? "Enterprise" : allPh ? "the pharmacy rate" : "Growth";
+    const amount = state.yearly ? p.year : p.monthly;
+    const per = state.yearly ? "a year" : "a month";
+    const now = state.base && state.base.length ? price33(state33(state.base)) : null;
+    const delta = now && !state.yearly && !onTrialNow() ? round2(p.monthly - now.monthly) : null;
+    const diff = delta === null || ownBill ? "" : delta > 0 ? ` (+${usd(delta)})` : delta < 0 ? ` (−${usd(-delta)})` : " (no change)";
+    const after = ownBill && onTrialNow() ? " after the trial" : "";
+    let head;
+    if (state.tax !== null) {
+      const tax = taxOn33(amount, state.tax);
+      head = ownBill ? `**Your bill${after} (${usd(amount)} ${per}) plus ${state.tax}% tax is ${usd(round2(amount + tax))} ${per}**, ${usd(tax)} of it tax.`
+        : `**${usd(amount)} ${per} plus ${state.tax}% tax is ${usd(round2(amount + tax))} ${per}**, ${usd(tax)} of it tax.`;
+    } else if (ownBill) head = `**Your bill${after}${state.yearly ? " paid yearly" : ""}: ${planName}, ${usd(amount)} ${per}.**`;
+    else head = `**${capital(lead33(state, prev))}: ${planName}, ${usd(amount)} ${per}${diff}.**`;
+    head += ` ${basis33(state)}`;
+    const why = [];
+    if (p.plan === "starter") why.push(`Starter is ${usd(r.starter)} a month for one location with up to ${r.starterUnits} fridges or freezers: text alerts to everyone on call, the inspector's log and insurance packs. Phone calls come with Growth.`);
+    else {
+      const rates = p.pharmacies && !allPh ? `${usd(r.growth)} a month a café or restaurant and ${usd(r.pharmacy)} a pharmacy` : `${usd(allPh ? r.pharmacy : r.growth)} a month a ${allPh ? "pharmacy" : "location"}`;
+      why.push(`${rates} covers up to ${r.allowance} fridges and freezers there${p.extraUnits ? `; the ${p.extraUnits} past that ${p.extraUnits === 1 ? "is" : "are"} ${usd(r.extra)} a month each (${usd(p.extraUsd)})` : ""}.`);
+      if (cap.plan === "enterprise") why.push(capLine(cap));
+      if (p.percent) why.push(`From ${(r.tiers.find((x) => x[1] === p.percent) || r.tiers[0])[0]} locations, ${p.percent}% comes off each location's price (the chain discount): ${usd(p.before)} before it, ${usd(p.off)} off${p.cappedAt ? `, held to the ${p.cappedAt}-location price so a smaller chain never pays more than a bigger one` : ""}.`);
+      else if (p.L >= 2) why.push(`The chain discount starts at ${r.tiers[0][0]} locations.`);
+    }
+    why.push(state.yearly ? `Paid yearly that is ${r.yearlyMonths} months' price for 12: ${usd(p.monthly)} a month paid by the month.` : `Paid yearly: ${usd(p.year)} a year (12 months for the price of ${r.yearlyMonths}).`);
+    if (now && delta !== null && !ownBill) why.push(`Now: ${usd(now.monthly)} a month.`);
+    const tail = [];
+    if (state.tax !== null) tail.push(`The ${state.tax}% is the rate you gave: prices are in US dollars, before any tax, and Pilot can't say which tax or rate applies to your business; your local rules decide.`);
+    tail.push(checkLine33(state));
+    return [head, why.join(" "), tail.join(" ")].join("\n\n");
+  }
+  // An honest hand-off: what Pilot has, and the calculator with it filled in.
+  function handoff33(state, why) {
+    const said = why ? ` ${why}` : "";
+    if (!state || !state.sites.length) return `**I can't tell which figure that applies to, so I won't guess one.**${said} Tell me the locations and the fridges or freezers at each, or try the [price calculator](/pricing#calc-title).`;
+    const p = price33(state);
+    const amount = state.yearly ? `${usd(p.year)} a year` : `${usd(p.monthly)} a month`;
+    return [`**I'm not sure how that changes the estimate, so I won't guess a figure.**${said} What I have is ${where33(state)}: ${amount}${state.tax !== null ? ` before the ${state.tax}% tax` : ""}.`,
+      `Say what changes at which location ("the second has 13", "add a third with 5", "all with 12", "close the last one"), or put the figures into the [price calculator](${calcLink33(state)}).`].join("\n\n");
+  }
+  // The estate the account is on now, for a tax or a year asked about
+  // with no estimate yet: its own units and its real bill.
+  function own33() {
+    const dd = own();
+    const base = baseEstate();
+    if (!dd || !base || !base.length || !base.some((x) => x.count > 0)) return null;
+    const counts = base.map((x) => x.count);
+    const names = base.length > 1 ? base.map((x) => x.short || x.name) : [];
+    const pharmacy = Boolean(dd.subscription && Array.isArray(dd.subscription.line_items) && dd.subscription.line_items.length
+      && dd.subscription.line_items.every((x) => /pharmac/i.test(String((x && (x.vertical || x.description)) || ""))));
+    const s = state33(counts, { pharmacy, names, base: counts });
+    s.own = true;
+    const real = dd.subscription && Number(dd.subscription.monthly_total_usd);
+    s.bill = !onTrialNow() && real > 0 ? real : null;
+    return s;
+  }
+
+  // ---- reading a follow-up as edits to the estimate
+  const U33 = "(?:fridges?|freezers?|units?|sensors?|coolers?|chillers?|refrigerators?|cabinets?|walk-?ins?|appliances?)";
+  const P33 = "(?:locations?|sites?|restaurants?|caf[eé]s?|coffee shops?|shops?|stores?|branch(?:es)?|outlets?|venues?|pubs?|bars?|diners?|bakeries|bakery|delis?|bistros?|pizzerias?|kitchens?|places?|pharmac(?:y|ies)|trucks?|premises)";
+  // A number that counts something else: never a count of units or places.
+  const NOT_UNITS33 = "(?!\\s+(?:alerts?|alarms?|texts?|calls?|people|persons?|staff|users?|logins?|seats?|days?|hours?|hrs?|minutes?|mins?|degrees?|readings?|times?|months?|years?|weeks?|dollars?|bucks|euros?|pounds?|numbers?|phones?|contacts?|percent)\\b)";
+  const ORD33 = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
+  const NUM33 = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+    sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50 };
+  function plain33(text) {
+    let s = ` ${String(text || "").toLowerCase().replace(/[’`]/g, "'")} `;
+    s = s.replace(/\bw\/\s*/g, "with ").replace(/(^|\s)4\s+(?=(?:a|an|the|one|my|our|\d+)\s)/g, "$1for ").replace(/\$\s?\d[\d,]*(?:\.\d+)?/g, " _money ")
+      .replace(/(\d{1,2}(?:[.,]\d{1,3})?)\s*(?:%|percent\b|per ?cent\b|pct\b)/g, " _rate ")
+      .replace(/-?\d+(?:\.\d+)?\s*(?:°\s*[cf]?\b|°|degrees?\b|deg\b)|-?\b\d+(?:\.\d+)?[cf]\b/g, " _value ")
+      .replace(/\b\d+\s*(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?|am|pm|o'?clock)\b/g, " _time ")
+      .replace(/\b\d+\.\d+\b/g, " _value ")
+      .replace(/\bhalf a dozen\b/g, " 6 ").replace(/\b(?:a )?dozen\b/g, " 12 ").replace(/\ba (?:couple|pair) of\b/g, " 2 ")
+      .replace(/\b(\d+)(?:st|nd|rd|th)\b/g, " #$1 ")
+      .replace(/\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\b/g, (m) => ` #${ORD33[m]} `)
+      .replace(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)\b/g, (m) => ` ${NUM33[m]} `)
+      .replace(/\b(?:one|a single)\s+(?=(?:\w+\s+)?(?:locations?|sites?|restaurants?|cafes?|cafés?|shops?|stores?|branch(?:es)?|outlets?|venues?|pubs?|bars?|diners?|bakery|delis?|kitchens?|places?|pharmacy)\b)/g, "1 ")
+      .replace(/\bcafé/g, "cafe").replace(/[?!,;:()"]/g, " ").replace(/\.(?!\d)/g, " ").replace(/\s[-–—]+\s/g, " ").replace(/\+/g, " plus ");
+    return s.replace(/\s+/g, " ");
+  }
+  const YEAR33 = /\b(?:yearly|annual(?:ly)?|annum|a year|per year|the year|for the year|year up ?front|by the year|each year|every year|a yr|per yr|year's|for a year|12 months)\b/;
+  const MONTH33 = /\b(?:monthly|a month|per month|by the month|each month|every month|month to month|the month)\b/;
+  const LEAD33 = /^\s*(?:(?:ok(?:ay)?|so|right|cool|thanks|actually|hmm+|um+|oh|wait|and|or|but|no)\s+)*(?:and |or |but |plus |with |what about |how about |what if |and what if |and if |if |make |change |say |then |also |now )/;
+  const REF33 = /\b(?:that|it|this|those|them|these|the total|the bill|the price|the estimate|the figure|we|us|our|i|my|me)\b/;
+  const PRICE33 = /\bho?w much\b|\bcosts?\b|\bprices?\b|\bpay\b|\bpaid\b|\bpaying\b|\btotal\b|\bbill\b|\bcharged?\b|\bcome to\b|\bwork out\b|\bwould (?:that|it|we|i) be\b|\bwhat (?:would|will|do|does|did) (?:that|it|we|i|this|they)\b|\bupfront\b|\bup front\b|\bquote\b|\bfigure\b/;
+  const OTHER33 = /\b(?:on|in|during|for) (?:the |my |our |a )?(?:free )?trial\b|\btrial:|\bpast \d+\b|\bover \d+\b|#\d+ (?:fridge|freezer|unit|sensor|cooler)\b|\bper (?:fridge|freezer|unit|sensor)\b|\b(?:an? )?(?:extra|additional) (?:fridge|freezer|unit|sensor) (?:cost|past|over|beyond)\b|\bmore than \d+\b|\bfail\w*|\bclose anyway\b|\blimits?\b|\bthresholds?\b|\branges?\b|\bdefault\b|\btypical\b|\bfood\b|\bsafe\b|\bsays\b|\breads\b|\bwarm\w*|\bcold\w*|\bhot\b|\bopen(?:ing)? hours\b|\balerts?\b|\balarms?\b|\btexts?\b|\bsms\b|\bphone calls?\b|\bcalls?\b|\breadings?\b|\btemp\w*|\bbatter\w*|\btrial (?:end|over|length|days)\b|\brefund\w*|\bcancel\w*|\binvoices?\b|\breceipts?\b|\bcards?\b|\bhow many\b|\bsensors? (?:cost|price)\b|\bcost of (?:a |the )?sensors?\b|\bdiscount code\b|\bcoupon\b|\breferr\w*/;
+  // The edits a follow-up makes, or null when it is no follow-up about money.
+  function ops33(text, S) {
+    const s = plain33(text);
+    const spans = [];
+    const L = S.sites.length;
+    const used = (a, b) => spans.some(([x, y]) => a < y && b > x);
+    const out = { edits: [], period: null, tax: undefined, why: "", s };
+    const taken = (m, at = m.index) => { spans.push([at, at + m[0].length]); };
+    const each = (re, fn) => { const g = new RegExp(re.source, "g"); let m; while ((m = g.exec(s))) { if (used(m.index, m.index + m[0].length)) continue; if (fn(m) !== false) taken(m); } };
+    const equal = () => S.sites.every((x) => x.n !== null && x.n === S.sites[0].n) || S.sites.every((x) => x.n === null);
+    // Which one doesn't matter where every choice comes to the same price.
+    const sameAny = (edit) => {
+      if (equal()) return true;
+      const prices = S.sites.map((_, k) => { const t = copy33(S); edit(t, k); return t.sites.length ? price33(t).monthly : null; });
+      return prices.every((v) => v === prices[0]);
+    };
+    const idxOf = (w) => {
+      if (/^#\d+$/.test(w)) return Number(w.slice(1)) - 1;
+      if (w === "last" || w === "newest" || w === "latest") return L - 1;
+      if (w === "new") return S.focus !== null && S.focus !== undefined ? S.focus : L - 1;
+      if (w === "other") return L === 2 ? (S.focus === 1 ? 0 : 1) : -1;
+      if (w === "middle") return L === 3 ? 1 : -1;
+      return -1;
+    };
+    const nameIdx = (w) => S.names.findIndex((nm) => nm && words(nm).toLowerCase() === w);
+    const NAMES = S.names.filter(Boolean).map((nm) => words(nm).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const NAME = NAMES.length ? `(${NAMES.sort((a, b) => b.length - a.length).join("|")})` : null;
+    const focusIdx = () => (S.focus !== null && S.focus !== undefined && S.focus < L ? S.focus : L === 1 ? 0 : -1);
+    const fail = (why) => { if (out.fail === undefined || (!out.fail && why)) out.fail = why; return false; };
+    // Tax: a rate given, or tax taken off.
+    if (TAX_WORD.test(s) || /_rate/.test(s)) {
+      const rate = taxRateIn(String(text || ""));
+      if (rate !== null && TAX_WORD.test(String(text || ""))) { out.tax = rate; each(/(?:plus |with |add(?:ing)? |incl\w* |inc |at |and |\+ )*(?:a |the )?_rate(?: (?:sales tax|tax|vat|gst|hst|pst|mwst|btw|iva|tva|moms|ust))?/, () => true); }
+      else if (/\b(?:without|before|excl\w*|ex|no|minus|net of) (?:the |any )?(?:tax|vat|gst|hst|sales tax)\b/.test(s)) out.tax = null;
+      else return null;
+    }
+    // Monthly or yearly.
+    if (YEAR33.test(s)) out.period = "year";
+    else if (MONTH33.test(s)) out.period = "month";
+    const N = `(?<!#)(\\d{1,4})\\b${NOT_UNITS33}`;
+    const UNITS = `(?:\\s+(?:\\w+\\s+)?${U33})?`;
+    // Close a location: by its place in the list, by name, or one of equal ones.
+    each(new RegExp(`\\b(?:close|closed|closing|shut|shutting|drop|dropped|dropping|lose|losing|lost|sell|selling|sold|remove|removing|without|minus|get rid of)\\s+(?:the\\s+)?(#\\d+|last|new|newest)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?`), (m) => {
+      const k = idxOf(m[1]); if (k < 0 || k >= L) return fail("");
+      out.edits.push({ op: "remove", k });
+    });
+    if (NAME) each(new RegExp(`\\b(?:close|closed|closing|shut|shutting|drop|dropped|dropping|lose|losing|lost|sell|selling|sold|remove|removing|without|minus|get rid of)\\s+(?:the\\s+)?${NAME}(?:\\s+(?:${P33}|one))?`), (m) => {
+      const k = nameIdx(m[1]); if (k < 0) return fail(""); out.edits.push({ op: "remove", k });
+    });
+    each(new RegExp(`\\b(?:close|closed|closing|shut|shutting|drop|dropped|dropping|lose|losing|sell|selling|remove|removing)\\s+(?:1|one|a|an)(?:\\s+of\\s+(?:them|those|the\\s+(?:\\w+\\s+)?${P33}|our\\s+(?:\\w+\\s+)?${P33}|my\\s+(?:\\w+\\s+)?${P33}))?(?:\\s+(?:\\w+\\s+)?${P33})?`), () => {
+      if (!sameAny((t, k) => t.sites.splice(k, 1))) return fail("They don't all have the same count, so I can't tell which one closes.");
+      out.edits.push({ op: "remove", k: L - 1 });
+    });
+    // Units more or fewer at one location.
+    each(new RegExp(`\\b${N}\\s+(more|extra|additional|fewer|less)${UNITS}\\s+(?:at|in|to|for|from)\\s+(?:the\\s+)?(#\\d+|other|last|new)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?(?:\\s+one)?`), (m) => {
+      const k = idxOf(m[3]); if (k < 0 || k >= L) return fail("");
+      out.edits.push({ op: "addAt", k, n: (/fewer|less/.test(m[2]) ? -1 : 1) * Number(m[1]) });
+    });
+    if (NAME) each(new RegExp(`\\b${N}\\s+(?:(more|extra|additional|fewer|less)\\s+)?(?:(?:\\w+\\s+)?${U33}\\s+)?(?:at|in|to|for|from|into)\\s+(?:the\\s+)?${NAME}`), (m) => {
+      const k = nameIdx(m[3]); if (k < 0) return fail("");
+      if (!m[2] && !new RegExp(U33).test(m[0])) return false;
+      const more = Boolean(m[2]) || /\b(?:add\w*|put|putting|install\w*|another|new|plus|extra)\b/.test(s);
+      if (more) out.edits.push({ op: "addAt", k, n: (/fewer|less/.test(m[2] || "") ? -1 : 1) * Number(m[1]) }); else out.edits.push({ op: "set", k, n: Number(m[1]) });
+    });
+    if (NAME) each(new RegExp(`\\b${NAME}(?:\\s+(?:${P33}))?\\s+(?:(?:had|has|got|gets|getting|with|needs?|needed|added|adds)\\s+)?${N}\\s+(more|extra|additional|fewer|less)${UNITS}`), (m) => {
+      const k = nameIdx(m[1]); if (k < 0) return fail("");
+      out.edits.push({ op: "addAt", k, n: (/fewer|less/.test(m[3]) ? -1 : 1) * Number(m[2]) });
+    });
+    each(new RegExp(`\\b${N}\\s+(more|extra|additional|fewer|less)${UNITS}\\s+(?:there|at that one|in that one|at it)\\b`), (m) => {
+      const k = focusIdx(); if (k < 0) return fail("");
+      out.edits.push({ op: "addAt", k, n: (/fewer|less/.test(m[2]) ? -1 : 1) * Number(m[1]) });
+    });
+    // "if the second had 2 more": units added there.
+    each(new RegExp(`(?<![\\w#])(?:the\\s+|that\\s+)?(#\\d+|last|middle|new|other)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?(?:\\s+one)?\\s+(?:had|has|got|gets|with|needs?|needed)\\s+${N}\\s+(more|extra|additional|fewer|less)${UNITS}`), (m) => {
+      const k = idxOf(m[1]); if (k < 0 || k >= L) return fail("");
+      out.edits.push({ op: "addAt", k, n: (/fewer|less/.test(m[3]) ? -1 : 1) * Number(m[2]) });
+    });
+    // Locations added, with or without a count at each.
+    const ADDV = "(?:add(?:ing|ed)?|open(?:ing|ed)?|plus|buy(?:ing)?|get(?:ting)?|build(?:ing)?|take on|taking on)";
+    const WHEN = "(?:(?:opening|coming|planned|due|starting)(?:\\s+(?:in|next|this|at|by|around))?(?:\\s+(?:the\\s+)?(?:spring|summer|autumn|fall|winter|january|february|march|april|may|june|july|august|september|october|november|december|year|month|week|soon))?\\s+|(?:next|this|later this|in the)\\s+(?:spring|summer|autumn|fall|winter|year|month|week)\\s+|(?:soon|later)\\s+)?";
+    const HAS = "(?:with|having|that has|that will have|which has|which will have|of|each with|holding)";
+    const addLead = (m) => /\b(?:add(?:ing|ed)?|open(?:ing|ed)?|plus|another|more|new|extra|additional|further|buy(?:ing)?|get(?:ting)?|too|also|as well|on top)\b/.test(m[0]) || /^\s*(?:(?:ok(?:ay)?|so|right|actually)\s+)*(?:and|plus|also)\b/.test(s);
+    each(new RegExp(`(?:\\b${ADDV}\\s+|\\band\\s+|\\balso\\s+)?(?:\\b(?:a|an|1|one|another)\\s+)(?:(?:more|new|extra|additional|further)\\s+)?(?:(#\\d+)\\s+)?(?:(?:\\w+\\s+)?(?:${P33}|one)\\s+)?${WHEN}${HAS}\\s+(?:about\\s+|around\\s+|just\\s+|only\\s+)?${N}${UNITS}(?:\\s+(?:too|as well|also|on top))?`), (m) => {
+      if (!addLead(m)) return false;
+      if (m[1] && Number(m[1].slice(1)) !== L + 1) return fail(Number(m[1].slice(1)) <= L ? "" : `There are ${L} now, so I can't tell what the ${m[1].slice(1)}th one adds.`);
+      out.edits.push({ op: "add", k: 1, n: Number(m[2]) });
+    });
+    each(new RegExp(`(?:\\b${ADDV}\\s+|\\band\\s+)?\\b${N}\\s+(?:more|new|extra|additional|further)(?:\\s+(?:\\w+\\s+)?(?:${P33}|ones))?\\s+${WHEN}(?:each\\s+(?:new\\s+)?(?:one\\s+|${P33}\\s+)?(?:with|having|has|of)|${HAS}|each having|all with)\\s+(?:about\\s+|around\\s+)?${N}${UNITS}(?:\\s+(?:each|apiece|at each|in each|per (?:${P33})))?`), (m) => {
+      out.edits.push({ op: "add", k: Number(m[1]), n: Number(m[2]) });
+    });
+    // "a 4th and 5th site": two more locations.
+    each(new RegExp(`\\b(?:a|the)\\s+#(\\d+)\\s+(?:and|&)\\s+(?:a\\s+)?#(\\d+)(?:\\s+(?:\\w+\\s+)?(?:${P33}|ones?))?`), (m) => {
+      const a = Number(m[1]), b2 = Number(m[2]);
+      if (a !== L + 1 || b2 !== a + 1) return fail("");
+      out.edits.push({ op: "add", k: 2, n: equal() && S.sites.length && !S.base ? S.sites[0].n : null });
+    });
+    // "and a third cafe", "2 more sites", "another location": the same count as the others.
+    each(new RegExp(`(?:\\b${ADDV}\\s+|\\band\\s+)?\\b(?:(a|an|1|one|another)\\s+(?:(?:more|new|extra|additional|further)\\s+)?(#\\d+\\s+)?|(\\d{1,3})\\s+(?:more|new|extra|additional|further)\\s+)(?:\\w+\\s+)?(${P33}|ones|one)\\b(?!\\s+(?:${HAS}|each|had|has)\\b)`), (m) => {
+      if (/^ones?$/.test(m[4]) && !m[2] && !m[3]) return false;
+      if (m[1] && !m[2] && !addLead(m) && !/\b(?:another|more|new|extra|additional)\b/.test(m[0])) return false;
+      if (m[2] && Number(m[2].trim().slice(1)) !== L + 1) return fail("");
+      const k = m[3] ? Number(m[3]) : 1;
+      // Like the others where they are all alike; else within a location's allowance, said so.
+      out.edits.push({ op: "add", k, n: equal() && S.sites.length && !S.base ? S.sites[0].n : null });
+    });
+    each(new RegExp(`\\b${N}\\s+more\\b(?!\\s+(?:\\w+\\s+)?${U33})(?!\\s+(?:at|in|to|there)\\b)`), (m) => {
+      // "and 2 more": units where the estimate is one location with a count; locations where it counts only those.
+      if (L === 1 && S.sites[0].n !== null) { out.edits.push({ op: "addAt", k: 0, n: Number(m[1]) }); return true; }
+      if (S.sites.some((x) => x.n !== null) && !(equal() && !S.base)) return fail("I can't tell whether that is locations or fridges.");
+      if (S.sites.some((x) => x.n !== null)) { out.edits.push({ op: "add", k: Number(m[1]), n: S.sites[0].n }); return true; }
+      out.edits.push({ op: "add", k: Number(m[1]), n: null });
+    });
+    // One location changed: by its place in the list or by name.
+    const SETV = "(?:had|has|have|having|with|gets?|got|was|is|were|needs?|went\\s+to|goes\\s+to|becomes?|became|at|to)";
+    each(new RegExp(`(?<!\\beach\\s)(?<![\\w#])(?:the\\s+|that\\s+|our\\s+|my\\s+)?(#\\d+|last|middle|new|newest|other)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?(?:\\s+one)?\\s+(?:only\\s+|just\\s+|now\\s+|instead\\s+|actually\\s+)?${SETV}\\s+(?:only\\s+|just\\s+|about\\s+|around\\s+)?${N}(?!\\s+(?:more|extra|fewer|less)\\b)${UNITS}(?:\\s+instead)?`), (m) => {
+      const k = idxOf(m[1]); if (k < 0 || k >= L) return fail(m[1] === "other" ? "" : `There ${L === 1 ? "is 1 location" : `are ${L} locations`} in the estimate.`);
+      out.edits.push({ op: "set", k, n: Number(m[2]) });
+    });
+    each(new RegExp(`\\bthe\\s+(#\\d+|last|middle|other|new)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?(?:\\s+one)?\\s+(?:to\\s+|at\\s+)?${N}(?!\\s+(?:more|extra|fewer|less)\\b)${UNITS}(?:\\s+(?:too|as well|instead))?`), (m) => {
+      if (!LEAD33.test(s) && !/\b(?:too|as well|instead)\b/.test(s)) return false;
+      const k = idxOf(m[1]); if (k < 0 || k >= L) return fail(""); out.edits.push({ op: "set", k, n: Number(m[2]) });
+    });
+    each(new RegExp(`\\b(?:make|change|set|put)\\s+(?:the\\s+)?(#\\d+|last|middle|new|other)(?:\\s+(?:\\w+\\s+)?(?:${P33}|one))?(?:\\s+one)?\\s+(?:into\\s+|to\\s+|have\\s+|at\\s+|)${N}${UNITS}(?:\\s+instead)?`), (m) => {
+      const k = idxOf(m[1]); if (k < 0 || k >= L) return fail(""); out.edits.push({ op: "set", k, n: Number(m[2]) });
+    });
+    if (NAME) each(new RegExp(`\\b${NAME}(?:\\s+(?:${P33}))?\\s+(?:only\\s+|just\\s+|now\\s+)?${SETV}\\s+(?:only\\s+|just\\s+|about\\s+)?${N}(?!\\s+(?:more|extra|fewer|less)\\b)${UNITS}(?:\\s+instead)?`), (m) => {
+      const k = nameIdx(m[1]); if (k < 0) return fail(""); out.edits.push({ op: "set", k, n: Number(m[2]) });
+    });
+    // The location last added or changed: "make that 15 instead", "if it had 13".
+    each(new RegExp(`\\b(?:make|change|set|put|bump|take)\\s+(?:that|it|this|the\\s+new\\s+(?:one|${P33}))(?:\\s+one)?\\s+(?:up\\s+|down\\s+)?(?:to\\s+|into\\s+|have\\s+|at\\s+)?${N}(?!\\s+(?:\\w+\\s+)?(?!ones?\\b)${P33}\\b|\\s+of\\s+them)${UNITS}(?:\\s+instead)?`), (m) => {
+      const k = focusIdx(); if (k < 0) return fail("I can't tell which location that is."); out.edits.push({ op: "set", k, n: Number(m[1]) });
+    });
+    each(new RegExp(`\\b(?:it|that one|that site|that location|that place|that shop|that cafe|that restaurant|the new one|the new (?:${P33})|that (?:${P33}))\\s+(?:only\\s+|just\\s+|instead\\s+)?${SETV}\\s+(?:only\\s+|just\\s+|about\\s+)?${N}(?!\\s+(?:more|extra|fewer|less)\\b)(?!\\s+(?:\\w+\\s+)?(?!ones?\\b)${P33}\\b|\\s+of\\s+them)${UNITS}(?:\\s+instead)?`), (m) => {
+      const k = focusIdx(); if (k < 0) return fail("I can't tell which location that is."); out.edits.push({ op: "set", k, n: Number(m[1]) });
+    });
+    each(new RegExp(`^\\s*(?:(?:ok(?:ay)?|so|actually|no|sorry|hmm+|oh|wait)\\s+)*(?:and\\s+|or\\s+|but\\s+)?(?:say\\s+|make it\\s+|make that\\s+)?${N}${UNITS}\\s+instead\\b`), (m) => {
+      const k = focusIdx(); if (k < 0) return fail("I can't tell which location that is."); out.edits.push({ op: "set", k, n: Number(m[1]) });
+    });
+    // One of them, where they are all alike.
+    each(new RegExp(`\\b(?:1|one|a)\\s+of\\s+(?:them|those|these|the\\s+(?:\\w+\\s+)?${P33}|our\\s+(?:\\w+\\s+)?${P33}|my\\s+(?:\\w+\\s+)?${P33})\\s+(?:only\\s+|just\\s+|instead\\s+)?${SETV}\\s+(?:only\\s+|just\\s+|about\\s+)?${N}(?!\\s+(?:more|extra|fewer|less)\\b)${UNITS}(?:\\s+instead)?`), (m) => {
+      const v = Number(m[1]);
+      if (!sameAny((t, k) => { t.sites[k].n = v; })) return fail("They don't all have the same count, so I can't tell which one that is.");
+      out.edits.push({ op: "set", k: L - 1, n: v });
+    });
+    // All of them.
+    each(new RegExp(`\\b(?:with\\s+|at\\s+|and\\s+)?${N}${UNITS}\\s+(?:each|apiece|at each|in each|per (?:${P33})|at every one|everywhere)\\b`), (m) => { out.edits.push({ op: "all", n: Number(m[1]) }); });
+    each(new RegExp(`\\b(?:they|both|all|every(?:\\s+(?:one|${P33}))?|each(?:\\s+(?:one|new one|${P33}))?|all\\s+of\\s+them|each\\s+of\\s+them|both\\s+of\\s+them|all\\s+\\d+(?:\\s+(?:of\\s+them|${P33}))?)(?:\\s+(?:all|each|both))?\\s+(?:only\\s+|just\\s+)?(?:had|has|have|with|got|at|was|were|needs?|need)\\s+(?:only\\s+|just\\s+|about\\s+)?${N}${UNITS}(?:\\s+(?:each|apiece|instead))?`), (m) => {
+      // "if each new one had 10": the locations just added.
+      if (/\beach new one\b/.test(m[0]) && S.base && L > S.base.length) { for (let k = S.base.length; k < L; k += 1) out.edits.push({ op: "set", k, n: Number(m[1]) }); return true; }
+      const all = /\ball\s+(\d+)/.exec(m[0]);
+      if (all && Number(all[1]) !== L) return fail("");
+      out.edits.push({ op: "all", n: Number(m[1]) });
+    });
+    // A count of locations: "what about 5 of them", "and for 7 sites".
+    each(new RegExp(`\\b${N}\\s+(?:of\\s+them|(?:\\w+\\s+)?(?:${P33}))(?:\\s+instead)?\\b(?!\\s+(?:with|having|each|and|that|which)\\b)`), (m) => {
+      const before = s.slice(0, m.index);
+      if (!(/^\s*(?:(?:ok(?:ay)?|so|actually|and|or|but)\s+)*(?:(?:what about|how about|for|with|make (?:it|that)|say|if (?:we|i) had|what if (?:we|i|there) (?:had|were|was)|what if (?:it|that) was|only|just|(?:drop|cut|go|bring|take|scale|change|reduce|increase|grow|expand)(?: it| that)?(?: down| up| back)? to|down to|up to)\s+)*$/.test(before) || /of them|instead/.test(m[0]))) return false;
+      const n = Number(m[1]);
+      if (n === L) { out.edits.push({ op: "none" }); return true; }
+      if (!equal()) return fail("The locations have different counts, so I can't tell which ones that means.");
+      out.edits.push({ op: "count", n });
+    });
+    // One location with more or fewer units.
+    each(new RegExp(`\\b(?:(\\d{1,4})|(a|an|1|one|another))\\s+(?:(more|extra|additional|fewer|less)\\s+)?(?:\\w+\\s+)?(${U33})\\b(?!\\s+(?:each|apiece|at|in|to|there)\\b)`), (m) => {
+      if (m[2] && !m[3] && !/^(?:another)$/.test(m[2]) && !/\b(?:too|as well|also|on top|plus|extra|more|add\w*)\b|^\s*(?:and|plus|with)\b/.test(s)) return false;
+      if (!LEAD33.test(s) && !/\b(?:add\w*|put|install\w*|another|more|extra|fewer|less|too|also|as well|instead|that|it|we|i|our|my)\b/.test(s)) return false;
+      if (L !== 1) return /^\s*(?:(?:ok(?:ay)?|so|actually)\s+)*(?:and|plus|also|with|what about|how about|make|say)\b|\b(?:too|as well|instead|that|it|them)\b/.test(s) ? fail("There is more than one location, so I can't tell where those go.") : false;
+      const n = m[1] ? Number(m[1]) : 1;
+      const more = Boolean(m[3]) || (Boolean(m[2]) && /^\s*(?:and|plus|with|also)\b|\banother\b/.test(s)) || /\b(?:too|as well|also|on top|another|plus|add\w*|put|putting|install\w*)\b/.test(s);
+      if (/fewer|less/.test(m[3] || "")) out.edits.push({ op: "addAt", k: 0, n: -n });
+      else out.edits.push(more ? { op: "addAt", k: 0, n } : { op: "set", k: 0, n });
+    });
+    // The trade: "what if they were pharmacies".
+    each(/\b(?:were|was|are|as|if they're|for)\s+(?:all\s+)?(?:a\s+)?(pharmac(?:y|ies)|restaurants?|cafes?|shops?)\b/, (m) => {
+      if (!/\bwhat if\b|\bif\b|\binstead\b|\bas\b/.test(s)) return false;
+      out.edits.push({ op: "kind", kind: /pharmac/.test(m[1]) ? PHARM33 : FOOD33 });
+    });
+    // A bare number ("and for 5", "what about 6?"): locations where the estimate counts only those.
+    each(/^\s*(?:(?:ok(?:ay)?|so|and|or|but|then)\s+)*(?:(?:what|how) about\s+|for\s+|with\s+|say\s+)*(\d{1,4})\s*(?:then|instead|now)?\s*$/, (m) => {
+      if (S.sites.every((x) => x.n === null)) { out.edits.push({ op: "count", n: Number(m[1]) }); return true; }
+      return fail(`I can't tell whether ${m[1]} is locations or fridges.`);
+    });
+    // Every number and place in the list placed, or nothing is.
+    const left = [];
+    const g = /#?\d{1,4}\b/g;
+    let m;
+    while ((m = g.exec(s))) { if (!used(m.index, m.index + m[0].length)) left.push(m[0]); }
+    out.left = left;
+    return out;
+  }
+  function apply33(S, ops) {
+    const n = copy33(S);
+    let focus = S.focus;
+    const sameN = () => (n.sites.length ? n.sites[0].n : null);
+    for (const e of ops.edits) {
+      const L = n.sites.length;
+      if (e.op === "remove") { if (e.k >= L) return null; n.sites.splice(e.k, 1); if (n.names.length > e.k) n.names.splice(e.k, 1); if (n.base) n.base = n.base; focus = null; }
+      else if (e.op === "addAt") { if (e.k >= L) return null; const v = (n.sites[e.k].n === null ? 0 : n.sites[e.k].n) + e.n; if (v < 0) return null; n.sites[e.k].n = v; focus = e.k; }
+      else if (e.op === "set") { if (e.k >= L) return null; n.sites[e.k].n = e.n; focus = e.k; }
+      else if (e.op === "add") { const kind = n.sites.length ? n.sites[n.sites.length - 1].kind : FOOD33; for (let i = 0; i < e.k; i += 1) n.sites.push({ n: e.n, kind }); focus = n.sites.length - 1; }
+      else if (e.op === "all") { n.sites.forEach((x) => { x.n = e.n; }); focus = null; }
+      else if (e.op === "count") { const v = sameN(); const kind = n.sites.length ? n.sites[0].kind : FOOD33; n.sites = Array.from({ length: e.n }, () => ({ n: v, kind })); n.names = n.names.slice(0, e.n); focus = null; }
+      else if (e.op === "kind") { n.sites.forEach((x) => { x.kind = e.kind; }); }
+    }
+    if (!n.sites.length) return null;
+    n.focus = focus;
+    return n;
+  }
+  // A new estate said whole ("3 cafes with 12 each", "2 shops, one has 3
+  // the other 12"): the readers that price a first question take it.
+  function fresh33(text) {
+    const s = plain33(text);
+    if (mixedTrades(text)) return true;
+    const H = new RegExp(`(?<!#)\\b(\\d{1,4})\\s+(?:(?:small|little|big|busy|separate|different|more|new|extra|additional)\\s+)?(?:\\w+\\s+)?(?!ones?\\b)${P33}\\b(?!\\s+of\\s+them)`, "g");
+    let header = false;
+    let hm;
+    while ((hm = H.exec(s))) {
+      const before = s.slice(0, hm.index).trim().split(" ").pop() || "";
+      if (/\b(?:more|new|extra|additional)\b/.test(hm[0]) || /^(?:add|adding|open|opening|another|plus|more|new|extra)$/.test(before)) continue;
+      header = true;
+    }
+    const unitsSaid = new RegExp(`\\b\\d{1,4}\\s+(?:\\w+\\s+)?${U33}\\b|\\b(?:with|has|have|having)\\s+\\d{1,4}\\b`).test(s);
+    if (header && unitsSaid && !/^\s*(?:(?:ok(?:ay)?|so|and|or|but)\s+)*(?:what about|how about|for|with|make (?:it|that)|say)?\s*\d{1,4}\s+(?:\w+\s+)?(?:of them|more|new)\b/.test(s)) return true;
+    if (LEAD33.test(s) && /\b(?:another|more|new|extra|additional|instead|of them|too|also|as well)\b|#\d+/.test(s)) return false;
+    if (/\bof them\b|\binstead\b|\b(?:that|it) (?:one )?(?:had|has|with)\b/.test(s)) return false;
+    if (header && !LEAD33.test(s) && !/\b(?:it|that|them|those|this)\b/.test(s)) return true;
+    // "4 fridges and a freezer, how much", "café with 3 fridges": a question of its own, unless it goes on from the last.
+    const goesOnHere = LEAD33.test(s) || /\b(?:it|that|them|those|instead|there|too|also|as well|another|more|extra|fewer|less|add|adding|open|opening|plus|throw in|additional|each|apiece|all|both|every)\b/.test(s);
+    if (!goesOnHere && new RegExp(`\\b\\d{1,4}\\s+(?:\\w+\\s+)?${U33}\\b|\\b(?:a|an|1)\\s+(?:\\w+\\s+)?${U33}\\b.*\\b(?:how much|cost|price|monthly|plan)\\b`).test(s)) return true;
+    let whole = null;
+    try { whole = est32(text); } catch (_) { whole = null; }
+    // Every location said with its count ("opening a second shop with 6 fridges, first has 3"): a whole estate.
+    if (whole && !whole.rel && whole.counts.length >= 2 && whole.counts.every((n) => n !== null) && !LEAD33.test(s)) return true;
+    if (/\b(?:add|adding|open|opening|plus|throw in|another|more|extra|additional)\b/.test(s)) return false;
+    if (whole && ((whole.header && !whole.add) || (whole.listed && !whole.rel && !whole.add))) return true;
+    // "a cafe with 4 fridges", "how much for 6 fridges" without a lead: a question of its own.
+    if (!LEAD33.test(s) && new RegExp(`^\\s*(?:(?:a|an|1|my|our)\\s+)?(?:\\w+\\s+)?(?:${P33}|butchers?|food trucks?|pizza places?|delis?)\\s+(?:with|w|that has|having|has)?\\s*(?:\\d|a\\s|an\\s)|\\b(?:a|an|one|1)\\s+(?:\\w+\\s+)?(?:${P33})\\s+(?:with|that has|having)\\s+\\d|\\bfor\\s+\\d{1,4}\\s+(?:\\w+\\s+)?${U33}\\b`).test(s)) return true;
+    return false;
+  }
+  // The estimate a follow-up edits: the one last quoted, else (for a tax
+  // or a year only) the account's own.
+  function guard33(text) {
+    const s = plain33(text);
+    if (/_money/.test(s)) return null;
+    // "can I add another site", "move us to yearly billing", "what do I press", "do we pay": how-tos and the bill as it is.
+    if (/^\s*(?:(?:so|ok|and|hi|hey)\s+)*(?:can|could|may|should) (?:i|we)\b(?![^?]*\b(?:how much|cost|price|pay|total|bill)\b)|\bhow (?:would|will|could) (?:i|we)\b|\b(?:press|button|click|tap)\b|\bbilling\b|\b(?:move|switch|change) (?:us|me|to|over)\b|\b(?:do|are|did) (?:we|i) (?:pay|paying)\b/.test(s) && !/\bwhat if\b|\bwould (?:that|it|we|i) (?:be|cost|pay)\b/.test(s)) return null;
+    // The trial's own questions, except a change priced after it.
+    if (/\btrial\b/.test(s) && !/\b(?:after|once|when) (?:the |my |our )?(?:free )?trial\b/.test(s)) return null;
+    if (/\btrial\b/.test(s) && !/\b(?:add|adding|put|another|more|extra|had|have|with)\b/.test(s) && !(/\b(?:we|our|us|i|my)\b/.test(s) && own33())) return null;
+    if (/\bhow (?:would|will|could|can|do|should) (?:i|we)\b/.test(s)) return null;
+    // A plan by name, a saving, a how-to or "monthly or yearly?": answers of their own.
+    if (/\b(?:starter|growth|enterprise)\b|\bsav(?:e|es|ed|ing|ings)\b|\bhow (?:do|can|should|to|does) (?:i |we |you )?|\bwhere (?:do|can) (?:i|we)\b|\b(?:monthly|month) or (?:yearly|annual\w*|year)\b|\b(?:yearly|annual\w*|year) or (?:monthly|month)\b/.test(s)) return null;
+    if (OTHER33.test(s) && !TAX_WORD.test(s)) return null;
+    // "how much do we pay a year": twelve of today's bills, which the bill's own answer says.
+    if (YEAR33.test(s) && /\bwe pay (?:a|per|each) year\b/.test(s) && !/\bwould\b|\bif\b/.test(s)) return null;
+    // "our yearly total if paid monthly": both, which the yearly answer says.
+    if (YEAR33.test(s) && MONTH33.test(s)) return null;
+    const own = own33();
+    // "my bill with 7% tax", "what we pay now": the account's own, whatever was asked before.
+    const ownSaid = Boolean(own) && /\b(?:my|our) (?:bill|invoice|plan|subscription|current (?:bill|plan|price)|monthly (?:bill|price|total))\b|\bwhat (?:we|i) (?:pay|are paying)(?: now| today| currently)?\b(?! (?:if|for|with))|\b(?:we|i) pay now\b|\bcurrently pay\b|\b(?:do|did|will|would) (?:we|i) pay\b(?! (?:if|for|with|when))|\b(?:my|our) (?:yearly|annual) (?:total|bill|price)\b/.test(s);
+    const namesHit = Boolean(own) && own.names.some((nm) => nm && new RegExp(`\\b${words(nm).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(s));
+    const ownRef = Boolean(own) && (/\b(?:we|our|us|my|i|i'm|we're|we've|i've)\b/.test(s) || namesHit);
+    const pointer = /\b(?:that|it|them|those|these|they|instead|there|too|also|as well|the new one|the (?:#\d+|last|other|middle))\b/.test(s) || new RegExp(`\\bthe new (?:${P33})\\b`).test(s);
+    const lead = LEAD33.test(s), price = PRICE33.test(s), short = s.trim().split(" ").length <= 5;
+    // The estimate a follow-up edits: the account's own when it is said to
+    // be ("our bill", "if we open a 4th site"), else the one last quoted.
+    const bases = [];
+    // A tax or a year alone is on the last figure quoted; a change is on the account's own unless it goes on from the last.
+    const probe = ops33(text, est33 || own || state33([]));
+    const edits = Boolean(probe && (probe.edits.length || probe.fail !== undefined));
+    const goesOnWords = pointer || /^\s*(?:(?:ok(?:ay)?|so|right|actually|hmm+|oh|wait|no)\s+)*(?:and|plus|also|then|or|but|with|what about|how about|make|change|say)\b/.test(s);
+    const goesOn = !edits || goesOnWords;
+    if (ownSaid) bases.push({ S: own, mine: true });
+    else {
+      if (own && !goesOn) bases.push({ S: own, mine: true });
+      if (est33) bases.push({ S: est33, mine: false });
+      if (own && !bases.some((b) => b.mine)) bases.push({ S: own, mine: true });
+    }
+    // The last estimate is followed up only while the talk is about money: an answer about a limit between is a new subject.
+    const onMoney = MONEY33.test(String(lastTopic || ""));
+    for (let k = bases.length - 1; k >= 0; k -= 1) if (!bases[k].mine && !onMoney) bases.splice(k, 1);
+    // Off the subject of money, a tax or a year is on the account's own bill; a change, only when the account is named.
+    if (!onMoney && own && !bases.some((b) => b.mine)) bases.push({ S: own, mine: true });
+    if (!onMoney && edits && !(ownRef || ownSaid)) bases.length = 0;
+    const figNow = onMoney ? fig33 : null;
+    if (!bases.length && !figNow) return null;
+    if (fresh33(text, bases.length ? bases[0].S : null)) return null;
+    let failed = null;
+    const tried = bases.length ? bases : [{ S: state33([]), mine: false, none: true }];
+    for (const b of tried) {
+      const ops = ops33(text, b.S);
+      if (!ops) return null;
+      const anything = ops.edits.length || ops.period || ops.tax !== undefined;
+      if (!anything && ops.fail === undefined) {
+        // Numbers about places or units in a follow-up that none of the edits placed.
+        if (!b.mine && !b.none && goesOnWords && ops.left.length && new RegExp(`${U33}|${P33}|\\bmore\\b|\\bfewer\\b|\\binstead\\b`).test(s)) {
+          failed = failed || { topic: "quote", text: handoff33(b.S, `I couldn't place "${ops.left.join(", ")}" on it.`), state: b.S, handoff: true };
+        }
+        continue;
+      }
+      // A change needs a follow-up's shape, a price asked, or the account's own named.
+      if (ops.edits.length && !(lead || pointer || price || ownRef || short || /^\s*(?:add|adding|open|opening|close|closing|drop|remove|throw in|include|put)\b/.test(s))) continue;
+      // A year alone needs a reason to be this estimate's: a pointer, a follow-up or a price asked.
+      if (!ops.edits.length && ops.tax === undefined && ops.period && !(lead || s.trim().split(" ").length <= 3 || /\b(?:that|this|those|them|these|the total|the bill|the price|the estimate|the figure|altogether|then|we|us|our|i|my|me)\b/.test(s) || (price && !/\bit\b/.test(s) && !b.mine))) continue;
+      // A place or a plan said that the estimate doesn't hold ("what would a pharmacy cost per year"): a question of its own.
+      if (!ops.edits.length && new RegExp(`\\b(?:a|an|1|\\d+)\\s+(?:\\w+\\s+)?(?:${P33})\\b`).test(s)) continue;
+      // The account's own bill by the month is the bill's own answer.
+      if (b.mine && !ops.edits.length && ops.tax === undefined && ops.period === "month") continue;
+      // An amount given with a tax ("149 + 10% gst"): the tax answer's.
+      if (ops.tax !== undefined && !ops.edits.length && ops.left.length) return null;
+      if (!ops.edits.length && ops.tax === undefined && ops.period && (/^\s*(?:(?:so|ok|and)\s+)?(?:can|could|do|does|is|are|will|may)\s+(?:i|we|you|there|it)\b|\bdiscount\b|\boption\b|\boffer\b|\bswitch\b/.test(s)) && !/\bho?w much\b|\bcosts?\b|\bprice\b|\btotal\b|\bcome to\b|\bwhat (?:would|will)\b|\bfigure\b|\bbill\b/.test(s)) continue;
+      if (ops.fail !== undefined || ops.left.length) {
+        failed = failed || { topic: ops.tax !== undefined && !ops.edits.length ? "tax" : "quote", text: handoff33(b.none ? null : b.S, ops.fail || (ops.left.length ? `I couldn't place "${ops.left.join(", ")}" on it.` : "")), state: b.none ? null : b.S, handoff: true };
+        continue;
+      }
+      // The last figure was one with no estate behind it ("Starter is $59 a month").
+      if (figNow && !ops.edits.length && !ownSaid) return fromFigure33(ops);
+      if (b.none) continue;
+      const next = apply33(b.S, ops);
+      if (!next) { failed = failed || { topic: "quote", text: handoff33(b.S, ""), state: b.S, handoff: true }; continue; }
+      if (ops.period) next.yearly = ops.period === "year";
+      if (ops.tax !== undefined) next.tax = ops.tax;
+      let text33;
+      if (b.mine && !ops.edits.length && next.bill !== null && next.bill !== undefined && Math.abs(next.bill - price33(next).monthly) > 0.005) {
+        // The account's real bill, where it is not the rate card's sum (a deal, say).
+        const r = priceRules();
+        const amount = next.yearly ? round2(next.bill * r.yearlyMonths) : next.bill;
+        const per = next.yearly ? "a year" : "a month";
+        const tax = next.tax !== null ? taxOn33(amount, next.tax) : 0;
+        text33 = next.tax !== null ? `**Your bill, ${usd(amount)} ${per}, plus ${next.tax}% tax is ${usd(round2(amount + tax))} ${per}**, ${usd(tax)} of it tax.` : `**Your bill paid yearly: ${usd(amount)} a year**, ${r.yearlyMonths} months of your ${usd(next.bill)} a month.`;
+      } else text33 = render33(next, { prev: b.S, own: b.mine && !ops.edits.length });
+      return { topic: next.tax !== null && ops.tax !== undefined ? "tax" : "quote", text: text33, state: next };
+    }
+    return failed;
+  }
+  function fromFigure33(ops) {
+    if (fig33.many) return { topic: ops.tax !== undefined ? "tax" : "quote", text: handoff33(null, "The last answer gave more than one figure."), state: null, handoff: true };
+    const yearly = ops.period ? ops.period === "year" : fig33.per === "year";
+    if (fig33.per === "year" && !yearly) return { topic: "quote", text: handoff33(null, "The last figure was a year's."), state: null, handoff: true };
+    const amount = round2(fig33.per === "year" ? fig33.usd : fig33.usd * (yearly ? priceRules().yearlyMonths : 1));
+    const per = yearly ? "a year" : "a month";
+    if (ops.tax === undefined || ops.tax === null) return { topic: "quote", text: fig33.per === "year" ? `**That is ${usd(amount)} a year: the figure just given.**` : `**${usd(fig33.usd)} a month paid yearly is ${usd(amount)} a year** (12 months for the price of ${priceRules().yearlyMonths}): the figure just given.`, figure: { usd: amount, per: "year" } };
+    const tax = taxOn33(amount, ops.tax);
+    return { topic: "tax", text: [`**${usd(amount)} ${per} plus ${ops.tax}% tax is ${usd(round2(amount + tax))} ${per}**, ${usd(tax)} of it tax: the figure just given.`,
+      `The ${ops.tax}% is the rate you gave: prices are in US dollars, before any tax, and Pilot can't say which tax or rate applies to your business; your local rules decide.`].join("\n\n"), figure: { usd: round2(amount + tax), per: yearly ? "year" : "month" } };
+  }
+  // "growth or starter, which is less money for my two shops": Starter is
+  // one location, so two or more is Growth, said with its price.
+  function planPlaces33Count(t) {
+    const s = plain33(t);
+    if (!/\bstarter\b/.test(s) || !/\bgrowth\b|\bwhich plan\b|\bwhat plan\b|\bcheap(?:er|est)\b|\bless\b|\blower\b|\bbetter\b/.test(s)) return null;
+    if (!/\bcheap(?:er|est)\b|\bless\b|\blower\b|\bbetter\b|\bwhich\b|\bor\b|\bvs\b|\bsave\b/.test(s)) return null;
+    if (new RegExp(`\\b\\d{1,4}\\s+(?:\\w+\\s+)?${U33}\\b`).test(s)) return null;
+    const m = new RegExp(`\\b(\\d{1,3}|both)\\s+(?:(?:of\\s+)?(?:my|our|the)\\s+)?(?:\\w+\\s+)?(?!ones?\\b)${P33}\\b`).exec(s) || /\b(?:my|our) (\d{1,3}) /.exec(s);
+    if (!m) return null;
+    const n = m[1] === "both" ? 2 : Number(m[1]);
+    return n >= 2 ? n : null;
+  }
+  const planPlacesAsked33 = (t) => Boolean(planPlaces33Count(t));
+  function planPlaces33(ctx) {
+    const n = planPlaces33Count(said(ctx));
+    if (!n) return "";
+    const r = priceRules();
+    const state = state33(Array(n).fill(null));
+    const p = price33(state);
+    note33(state);
+    return [`**Growth: Starter takes one location only, so for ${n} locations Growth is the plan, ${usd(p.monthly)} a month** (${usd(r.growth)} a location, up to ${r.allowance} fridges or freezers at each; each past that is ${usd(r.extra)} a month).`,
+      `Starter is ${usd(r.starter)} a month for one location with up to ${r.starterUnits} fridges or freezers, texts only. ${p.percent ? `From ${r.tiers[0][0]} locations the chain discount comes off.` : `The chain discount starts at ${r.tiers[0][0]} locations.`} ${checkLine33(state)}`].join("\n\n");
+  }
+  // A unit that runs warm (3.56.0): a proofing cabinet at 27°C was told
+  // "Yes" with a fridge's 41°F limit, which would alarm at once. It needs
+  // a range of its own: the highest by Change limit, the lowest through
+  // the API's thresholds call (danger_below), as the console and the API have it.
+  const WARM33 = /\bproof(?:ing|er)s?\b(?!\s+(?:reports?|links?|of\b))|\bdough (?:proofers?|cabinets?|retarders?|rooms?)\b|\bhot[- ]?hold(?:ing)?\b|\bwarming (?:cabinets?|drawers?|ovens?|cupboards?)\b|\bheated (?:cabinets?|displays?|holding)\b|\bbain[- ]?maries?\b|\bincubators?\b|\bhot (?:cupboards?|displays?|food (?:display|cabinet)s?)\b|\bholding cabinets?\b|\byogh?urt (?:makers?|incubators?)\b/i;
+  const warmAsked33 = (t) => WARM33.test(String(t || "")) && !/\bho?w much\b|\bprice\b|\bcost\b|\bproof report\b/i.test(String(t || ""));
+  function warmAnswer33(ctx) {
+    const typed = said(ctx);
+    const m = WARM33.exec(typed);
+    const word = m ? m[0].toLowerCase() : "warm unit";
+    const what = /proof|dough/.test(word) ? "a proofing cabinet" : /hot[- ]?hold|holding|hot /.test(word) ? "a hot-holding cabinet" : /bain/.test(word) ? "a bain-marie" : /incubat|yog/.test(word) ? "an incubator" : "a warming cabinet";
+    const cs = scaleNow() === "C" || /°\s?c\b|\bcelsius\b|\b\d+(?:\.\d+)?\s?c\b/i.test(typed);
+    const lim = fig(F.fridgeLimit, "41");
+    const start = cs ? `${toC(lim)}°C (${lim}°F)` : `${lim}°F (${toC(lim)}°C)`;
+    const t = /(-?\d+(?:\.\d+)?)\s*(?:°\s*|degrees?\s*)?(c|f|celsius|fahrenheit)\b/i.exec(typed);
+    let at = "";
+    let overF = null;
+    if (t) {
+      const v = Number(t[1]);
+      const f = /^c/i.test(t[2]) ? Math.round((v * 9 / 5 + 32) * 10) / 10 : v;
+      at = /^c/i.test(t[2]) ? `${v}°C (${f}°F)` : `${v}°F (${toC(v)}°C)`;
+      overF = f - Number(lim);
+    }
+    const once = Number(fig(F.alertAtOnceDegrees, "15"));
+    const alarm = at ? (overF > 0 ? `, so ${what.replace(/^an /, "a ")} at ${at} would alarm${overF >= once ? ` at once (${once}°F or more past a limit skips the wait)` : ` once it had stayed over for ${fig(F.alertAfterFridge, "20")} minutes`}` : "") : ", so a warm cabinet would alarm as soon as it is running";
+    const yes = yesNoAsked(typed) ? "Yes, with a range of its own: " : "";
+    const bakery = /\bbaker(?:y|ies|s)?\b|\bpatisserie\b|\bbread\b/i.test(typed);
+    return [`**${yes}${yes ? what : capital(what)} runs warm, so it needs its own low and high limits; the default fridge limit would alarm.**`,
+      `A new unit starts on a food fridge's limit, alert over ${start}${alarm}. Set its range before it goes in:`,
+      [`- **The highest**: press **Change limit** on its card${onConsole ? "" : " in the console"} and type the warmest it may reach, a little above its working temperature.`,
+        "- **The lowest**: for a warm unit the fault to catch is it cooling down. Set that as `danger_below` with the API's thresholds call ([the API reference](/developers)); the console's box sets the highest only.",
+        "- **Alert wait** on its card sets how long it may stay out of range before anybody is texted."].join("\n"),
+      bakery ? `A bakery signs up as a restaurant or café: Starter, $${fig(F.starterPrice, fig(F.fromPrice, "59"))} a month for one location with up to ${fig(F.starterUnits, "3")} units, or Growth, $${fig(F.restaurantPrice, "149")} a month a location.${ownPage && signedIn() ? "" : " [See prices](/pricing)"}` : "",
+    ].filter(Boolean).join("\n\n");
+  }
+  // ---- the account's own, and honest misses (3.56.0)
+  //
+  // Two units compared ("is the old mill bar fridge warmer than the
+  // harbourside bar fridge", "which is colder, X or Y"): both readings,
+  // from the page, and which is warmer or colder.
+  function compareUnits33(text) {
+    const dd = own();
+    if (!dd) return null;
+    const t = String(text || "");
+    if (!/\b(?:warmer|colder|hotter|cooler|chillier|higher|lower)\b/i.test(t)) return null;
+    const parts = t.split(/\bthan\b|\bvs\.?\b|\bversus\b|\bor\b|\bcompared (?:to|with)\b/i);
+    if (parts.length !== 2) return null;
+    const a = unitsIn(parts[0]), b = unitsIn(parts[1]);
+    if (a.length !== 1 || b.length !== 1 || a[0].sensor_id === b[0].sensor_id) return null;
+    return [a[0], b[0]];
+  }
+  const compareAsked33 = (t) => ownPage && signedIn() && Boolean(compareUnits33(t));
+  function compare33(text) {
+    const pair = compareUnits33(text);
+    if (!pair) return "";
+    const dd = own();
+    const [a, b] = pair;
+    const ra = Number(a.last_temperature_display), rb = Number(b.last_temperature_display);
+    if (!Number.isFinite(ra) || !Number.isFinite(rb) || a.last_temperature_display === null || b.last_temperature_display === null) {
+      const missing = [a, b].filter((u) => u.last_temperature_display === null || u.last_temperature_display === undefined).map((u) => `**${unitName(u)}**`);
+      return `**I can't compare them yet: ${listed(missing)} ${missing.length === 1 ? "has" : "have"} no reading.** Its card shows the first one as soon as it arrives.`;
+    }
+    const colder = /\b(?:colder|cooler|chillier|lower)\b/i.test(String(text || ""));
+    const [hi, lo] = ra >= rb ? [a, b] : [b, a];
+    const lead = ra === rb ? `**They read the same: ${degrees(ra, a, dd)}.**`
+      : colder ? `**${unitName(lo)} is colder: ${degrees(lo.last_temperature_display, lo, dd)}, against ${degrees(hi.last_temperature_display, hi, dd)} at ${unitName(hi)}.**`
+        : `**${unitName(hi)} is warmer: ${degrees(hi.last_temperature_display, hi, dd)}, against ${degrees(lo.last_temperature_display, lo, dd)} at ${unitName(lo)}.**`;
+    const lim = (u) => (u.danger_above_display !== null && u.danger_above_display !== undefined ? `${unitName(u)}'s limit is ${limitDegrees(u.danger_above_display, u, dd)}` : "");
+    const limits = [lim(a), lim(b)].filter(Boolean);
+    return [lead, `${limits.length ? `${limits.join("; ")}. ` : ""}These are the last readings on the page; each card's **History** shows the day.`].join("\n\n");
+  }
+  const tattoo33 = (t) => /\btattoo\w*/i.test(String(t || "")) && !/\bho?w much\b|\bprice\b|\bcost\b/i.test(String(t || ""));
+  // The food-kept estimate, in any words ("what was the food saved estimate").
+  const savedAsked33 = (t) => /\bfood saved\b|\bsaved estimate\b|\bsavings? estimate\b|\bestimated? (?:food |savings? )?(?:saved|kept)\b|\bfood (?:kept|saved) (?:estimate|figure|number|amount|total)\b|\bloss avoided\b/i.test(String(t || ""))
+    && !/\balerts?\b|\bafter\b|\b(?:was|were|is) the food (?:kept|thrown|ok|okay|safe|binned)\b|\bthrown\b/i.test(String(t || ""));
+  // "What counts as one sensor": one unit watched, as the plans count them.
+  const sensorCount33 = (t) => /\bwhat (?:counts|is counted|does it count) as (?:a |one |an? single )?(?:sensor|unit)\b|\b(?:does|is) (?:a|one|each) (?:walk-?in|freezer|fridge|display|cabinet)\b[^?]*\bcount as (?:one|a|1)\b|\bhow (?:are|do you count|do they count) (?:sensors|units) counted\b|\bwhat is (?:a|one) unit\b/i.test(String(t || ""));
+  function sensorCountAnswer33() {
+    const r = priceRules();
+    return [`**One sensor is one unit: each fridge, freezer, walk-in or cabinet you watch has its own sensor and counts once.** The plans count those units at each location.`,
+      `Starter takes up to ${r.starterUnits} at one location for ${usd(r.starter)} a month. Growth is ${usd(r.growth)} a month a location for up to ${r.allowance} there, and each past that is ${usd(r.extra)} a month. Sensors are bought separately, from their makers.${ownPage && signedIn() ? "" : " [See prices](/pricing)"}`].join("\n\n");
+  }
+  // "Call my landline instead of my mobile": one number a person, for both.
+  const landline33 = (t) => /\blandlines?\b|\bdesk phone\b|\boffice phone\b|\bhome phone\b|\bfixed line\b/i.test(String(t || "")) && /\binstead\b|\brather than\b|\bnot (?:my |the )?(?:mobile|cell)\b|\b(?:switch|change|swap|move)\b/i.test(String(t || ""));
+  function landlineAnswer33() {
+    return [`**Each person on Who gets alerts has one number, and it gets both the texts and the calls, so it needs to be a mobile.** A landline can't take the texts, and there is no separate number for the calls alone.`,
+      `To change the number, press **Change number** beside the name under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab, then **Send a test alert** to check it arrives.`].join("\n\n");
+  }
+  const guardFor33 = (t, id) => Boolean(asking && asking.guard33 && asking.guard33.topic === id && (sameLabel(t, asking.text) || sameLabel(t, politeStrip(asking.text))));
+  function guardNow33(ctx, id) {
+    const typed = said(ctx);
+    if (!asking || !asking.guard33 || asking.guard33.topic !== id || !(sameLabel(typed, asking.text) || sameLabel(typed, politeStrip(asking.text)))) return null;
+    const g = asking.guard33;
+    if (g.state && !g.handoff) note33({ ...g.state, fromGuard: true });
+    if (g.figure) fig33Next = g.figure;
+    if (g.handoff) handed33 = true;
+    return g.text;
+  }
+  let fig33Next = null;
+  let handed33 = false;
+  // Every number a first question says, placed on the estate it was read
+  // as, or the reading is not trusted: a count of units at a location, a
+  // count of locations, the units in all, how many locations have a
+  // count, or a location's place in the list.
+  function placed33(text, state) {
+    const s = plain33(text);
+    const nums = (s.match(/(?:^|\s)#?\d{1,4}(?=\s)/g) || []).map((x) => x.trim()).filter((x) => Number(x.replace("#", "")) < 1000);
+    if (!nums.length) return true;
+    const L = state.sites.length;
+    const ok = new Set([L, state.sites.reduce((a, x) => a + (x.n || 0), 0)]);
+    const groups = new Map();
+    state.sites.forEach((x) => { ok.add(x.n); const key = `${x.kind}:${x.n}`; groups.set(key, (groups.get(key) || 0) + 1); });
+    groups.forEach((v) => ok.add(v));
+    const kinds = new Map();
+    state.sites.forEach((x) => kinds.set(x.kind, (kinds.get(x.kind) || 0) + 1));
+    kinds.forEach((v) => ok.add(v));
+    if (state.base) { ok.add(state.base.length); ok.add(L - state.base.length); state.base.forEach((v) => ok.add(v)); ok.add(state.base.reduce((a, v) => a + v, 0)); }
+    // "the other two have 4 each": every run of equal counts.
+    for (let i = 0; i < L; i += 1) for (let j = i + 1; j <= L; j += 1) { const run = state.sites.slice(i, j); if (run.every((x) => x.n === run[0].n)) ok.add(j - i); }
+    // A count of units must be a location's count or the units in all; a count of places, a count of locations.
+    const unitN = new Set(state.sites.map((x) => x.n).concat([state.sites.reduce((a, x) => a + (x.n || 0), 0)]).concat(state.base ? state.base.concat([state.base.reduce((a, v) => a + v, 0)]) : []));
+    const placeN = new Set([...ok].filter((v) => !unitN.has(v) || v === L || [...groups.values()].includes(v) || [...kinds.values()].includes(v)));
+    placeN.add(L);
+    groups.forEach((v) => placeN.add(v));
+    if (state.base) { placeN.add(state.base.length); placeN.add(L - state.base.length); }
+    for (let i = 0; i < L; i += 1) for (let j = i + 1; j <= L; j += 1) { const run = state.sites.slice(i, j); if (run.every((x) => x.n === run[0].n)) placeN.add(j - i); }
+    const tokens = s.trim().split(" ");
+    return tokens.every((x, k) => {
+      if (!/^#?\d{1,4}$/.test(x) || Number(x.replace("#", "")) >= 1000) return true;
+      if (x[0] === "#") return Number(x.slice(1)) <= L + 1;
+      const v = Number(x);
+      const next = tokens.slice(k + 1, k + 3).join(" ");
+      if (new RegExp(`^(?:(?:\\w+\\s+)?${U33}\\b|each\\b|apiece\\b)`).test(next)) return unitN.has(v) || (state.sites.some((x) => x.n !== null) && v <= Math.max(...state.sites.map((x) => x.n || 0)));
+      if (new RegExp(`^(?:(?:\\w+\\s+)?(?!ones?\\b)${P33}\\b|more\\b|new\\b|of them\\b)`).test(next)) return placeN.has(v);
+      return ok.has(v) || (state.sites.some((x) => x.n !== null) && v <= state.sites.reduce((a, x) => a + (x.n || 0), 0));
+    });
+  }
+  // What `answered` does with an answer about money: the estate it priced
+  // becomes the estimate (or, read as something its numbers don't say,
+  // the honest hand-off instead), and a figure with no estate behind it is
+  // remembered as that.
+  const MONEY33 = /^(?:quote|price|plan|yearly|starter|cheapest|trialafter|pharmacy|bill|tax|chain)$/;
+  function after33(typed, topicId, got, wasFollow) {
+    const noted = noted33;
+    noted33 = null;
+    const figNext = fig33Next;
+    fig33Next = null;
+    const handed = handed33;
+    handed33 = false;
+    if (typeof got !== "string") return got;
+    if (handed) return got;
+    if (noted) {
+      const guarded = noted.fromGuard;
+      delete noted.fromGuard;
+      if (!guarded && !placed33(typed, noted)) return handoff33(noted, `I read that as ${where33(noted)}, and the numbers you gave don't all fit that reading.`);
+      est33 = noted;
+      fig33 = null;
+      // The figure an older reader led with is held to the estate it read: worked out again where they differ.
+      if (!guarded && topicId === "quote") {
+        const head = String(got).split("\n\n")[0];
+        const first = /\*\*[^*]*?(\$\d[\d,]*(?:\.\d+)?)/.exec(head);
+        const p = price33(noted);
+        const want = usd(noted.yearly ? p.year : p.monthly);
+        const other = usd(noted.yearly ? p.monthly : p.year);
+        if (first && first[1] !== want && first[1] !== other) return render33(noted);
+      }
+      return got;
+    }
+    if (figNext) { fig33 = figNext; return got; }
+    if (!MONEY33.test(String(topicId))) return got;
+    const lead = String(got).split("\n\n")[0];
+    const bold = (/^\*\*([^*]+)\*\*/.exec(lead) || [])[1] || "";
+    const figs = bold.match(/\$\d[\d,]*(?:\.\d+)?(?: a (?:month|year))?/g) || [];
+    if (!figs.length) return got;
+    if (figs.length === 1 && / a (?:month|year)$/.test(figs[0]) && !/\ba location\b|\beach\b|\ba pharmacy\b/.test(bold)) {
+      const m = /\$(\d[\d,]*(?:\.\d+)?) a (month|year)/.exec(figs[0]);
+      fig33 = { usd: Number(m[1].replace(/,/g, "")), per: m[2] };
+    } else fig33 = { many: true };
+    return got;
+  }
 
   // Round 32's routes (3.55.0), first of all: [test, answer id], each its answer's fit too.
   const estAsked32 = (t) => Boolean(est32(t)) && !taxMaths31(t) && !/\bhow many\b|\btrial\b[^?]*\b(?:take|allow|cover|hold)\b/i.test(String(t || ""));
@@ -8211,6 +9078,16 @@
     [(t) => /\b(?:fridge|freezer)s? limits?\b|\blimits? (?:do you|does it) start\b|\bstart(?:ing)? limits?\b/i.test(t) && /\bin (?:celsius|c|°c|fahrenheit|f)\b|\bcelsius\b/i.test(t) && !namedNow(t), "limits"],
   ];
   const PHRASES = [
+    // 3.56.0, first of all: a follow-up the estimate takes (guard33).
+    [{ test: (t) => guardFor33(t, "quote") }, "quote"],
+    [{ test: (t) => guardFor33(t, "tax") }, "tax"],
+    [{ test: planPlacesAsked33 }, "plan"],
+    [{ test: warmAsked33 }, "nonfridge"],
+    [{ test: compareAsked33 }, "warmest"],
+    [{ test: tattoo33 }, "nonfridge"],
+    [{ test: savedAsked33 }, "saved"],
+    [{ test: sensorCount33 }, "sensors"],
+    [{ test: landline33 }, "anyphone"],
     // 3.54.0, first of all: round 31's concepts (R31_PHRASES above).
     // 3.55.0, before them: round 32's (R32_PHRASES above).
     ...R32_PHRASES.map(([test, id]) => [{ test }, id]),
@@ -8887,6 +9764,8 @@
   R31_PHRASES.forEach(([f, id]) => { const g = FITS[id]; FITS[id] = (t) => Boolean(g && g(t)) || Boolean(f(t)); });
   // 3.55.0: and round 32's.
   R32_PHRASES.forEach(([f, id]) => { const g = FITS[id]; FITS[id] = (t) => Boolean(g && g(t)) || Boolean(f(t)); });
+  // 3.56.0: and the estimate's follow-ups.
+  [["quote", (t) => guardFor33(t, "quote")], ["tax", (t) => guardFor33(t, "tax")], ["plan", planPlacesAsked33], ["nonfridge", warmAsked33], ["warmest", compareAsked33], ["nonfridge", tattoo33], ["saved", savedAsked33], ["sensors", sensorCount33], ["anyphone", landline33]].forEach(([id, f]) => { const g = FITS[id]; FITS[id] = (t) => Boolean(g && g(t)) || Boolean(f(t)); });
   [["country", abroadPhoneAsked], ["tax", taxAsked], ["fees", alertCostAsked], ["simreal", simRealAsked],
     ["onit", onItAsked], ["teamcount", teamSizeAsked], ["team", alertListAsked], ["pastalert", pastAsked30], ["human", callbackAsked],
     ["noreadings", offlineStepsAsked], ["online", onlineBatteryAsked], ["status", bareNameAsked], ["trialunits", roomAsked], ["usage", roomAsked],
@@ -9009,6 +9888,11 @@
         try { follow = followUp(plain); } catch (_) { follow = null; }
         asking = { text: follow ? fixTypos(follow.text) : plain, raw: text, route: undefined,
           follow: follow && follow.calc ? { calc: follow.calc } : null, forced: follow && follow.calc ? "quote" : null };
+        // 3.56.0: a follow-up about money is the estimate's (guard33), read as typed.
+        let g33 = null;
+        try { g33 = guard33(plain); } catch (_) { g33 = null; }
+        if (g33) Object.assign(asking, { text: plain, follow: null, forced: null, guard33: g33 });
+        try { asking.fresh33 = Boolean(est33) && fresh33(plain, est33); } catch (_) { asking.fresh33 = false; }
         setTimeout(() => { asking = null; }, 0);
       }, true);
     }
@@ -9212,14 +10096,20 @@
     lastMiss = null;
     quietLead();
     let got;
+    noted33 = null; fig33Next = null; handed33 = false;
+    const wasFollow33 = Boolean(asking && asking.forced === "quote" && !asking.fresh33);
     try { got = fn(ctx); } finally { priorMiss = null; }
     const typed = ctx && typeof ctx.label === "string" ? ctx.label : "";
+    // 3.56.0: the estate an answer priced is the estimate now (after33).
+    try { got = after33(typed, lastTopic, got, wasFollow33); } catch (_) { /* never in an answer's way */ }
     // 3.53.0: what this question was about, for a follow-up to it.
     try { remember(asking && sameLabel(asking.raw, typed) ? asking.text : fixTypos(normalise(typed)), lastTopic, typeof got === "string" ? got : ""); } catch (_) { /* never in an answer's way */ }
     // 3.53.0: a number abroad is "Yes: pick ..." on every page, however asked.
     const keepYes = lastTopic === "country" && abroadPhoneAsked(typed) && !/^\s*(?:how|what|where|which|when|why|who)\b/i.test(typed);
     const start = (x) => (keepYes ? x : plainStart(typed, x));
-    return got && typeof got.then === "function" ? got.then((x) => inScale(noPitch(start(x)), typed)) : inScale(noPitch(start(got)), typed);
+    // 3.56.0: the scale asked for as the question was read ("convert that to celsius" after a unit is that unit in °C).
+    const readAs = asking && sameLabel(asking.raw, typed) && /\bin (?:celsius|centigrade|c|°c|degrees c|fahrenheit|f|°f|degrees f)\b/i.test(asking.text) ? asking.text : typed;
+    return got && typeof got.then === "function" ? got.then((x) => inScale(noPitch(start(x)), readAs)) : inScale(noPitch(start(got)), readAs);
   };
   // Nobody signed in is told to start the free trial or sign up (3.49.0):
   // a paying owner on /pricing or /help was. Every answer passes here.
@@ -9917,6 +10807,9 @@
     // The what-if bill's pricing (3.52.0), for tests/test_pilot_calculator.py,
     // which holds it to the server's pricing.quote_monthly.
     priceFor: (estate) => priceFor(estate || {}),
+    // 3.56.0: the estimate the conversation is on, and how a follow-up edits it, for the tests.
+    estimate: () => (est33 ? JSON.parse(JSON.stringify(est33)) : null),
+    editsOf: (text) => { const o = ops33(fixTypos(normalise(text)), est33 || own33() || state33([])); return o ? { edits: o.edits, period: o.period, tax: o.tax, fail: o.fail, left: o.left } : null; },
     taskPrompt: () => ((onConsole || onToday) && signedIn() ? TASKS.live : TASKS[path] || "Help me get started on this page."),
     facts: F,
   });

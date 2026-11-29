@@ -6,6 +6,87 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.56.0 — 2026-11-29
+
+Pilot keeps one estimate and never guesses a figure. A reviewer found
+five confidently wrong bills, every one from a follow-up: "plus 20% VAT
+on that?" after two cafés at $313 a month priced Starter's $590 a year;
+"make that 15 fridges instead" repeated the last figure; "what if one of
+them only had 9" priced one location; the owner's "what would we pay
+yearly" got general words and then a tax on $590; and "3 restaurants now
+with 6 fridges each and opening 2 more, each new one with 8" was 6
+locations. Each follow-up had been read by a parser of its own. Now there
+is one estimate, every follow-up edits it, every figure is worked out
+again from the whole of it, and what can't be placed on it is handed off
+honestly. No price, brand, sector or currency has changed, and the
+agreement's text is unchanged.
+
+- **One estimate (est33).** The conversation's estimate is a list of
+  locations, each with its trade and its count of units, monthly or
+  yearly, and the tax rate given. Every reader that prices an estate
+  notes the estate it priced; a follow-up edits it (one location changed
+  by its place, its name or as "that one"; locations added, with or
+  without a count; one closed; all of them; a count of locations; yearly;
+  a tax rate) and the figure is priced again from the whole estate with
+  pricing.quote_monthly's sums (price33). A tax or a year applies to the
+  last figure actually quoted; for an owner with no what-if yet, to the
+  account's own bill, never to a plan's price.
+- **Precision first.** A follow-up whose every number and every "the
+  4th" can't be placed on the estimate gets "I'm not sure how that
+  changes the estimate, so I won't guess a figure", what Pilot has ("What
+  I have is 3 locations (12, 12 and 9 fridges or freezers): $5,070 a
+  year") and the price calculator with the figures filled in
+  (/pricing?calc=12,12,9&pay=yearly). A first question's numbers must all
+  fit the estate it was read as, or it is handed off the same way. Every
+  figure says the sites it is for ("That is for 4 and 11 fridges or
+  freezers at the 2 locations").
+- **The calculator fills itself in** from ?calc= (the units at each
+  location), &trade=pharmacy and &pay=yearly.
+- **"Growth or Starter, which is less money for my two shops"** says
+  Growth: Starter takes one location only.
+- **Held to pricing.quote_monthly.** tests/test_round33_estimate_chains.py
+  generates 460 chains (a start, a change, a year, a tax) on a visitor's,
+  a trial's and the demo owner's pages, 1,824 figures, each held to
+  pricing.quote_monthly; and a batch of 107 follow-up wordings written
+  before they were scored (scored once: 94 right, 12 honest hand-offs, 1
+  wrong figure; now 107 right, none wrong).
+- **The export said exactly.** "Can I export my data to Excel" said Yes;
+  Download everything is one JSON file. It now says so, and names the one
+  spreadsheet export: **Export CSV** under What runs by itself (the last
+  7 days, one row per sensor).
+- **A unit that runs warm** (a proofing cabinet at 27°C, a hot-holding
+  cabinet, a bain-marie) is told it needs its own low and high limits and
+  that the default fridge limit would alarm, at once at 27°C: Change
+  limit for the highest, the API's danger_below for the lowest.
+- **"Not the beer itself"** was said of a fishmonger's fish, a doggy
+  daycare's raw food and kombucha; the answer now names what was asked
+  about.
+- **The Money tab** no longer shows "Move down at renewal" over "Starter
+  doesn't fit this account" when there is nothing to move down to.
+- **Phone numbers as they are written at home.** The "We'll text …" line
+  groups each country's numbers in its common national format where it
+  is cheap to know: +33 6 12 34 56 78, +353 85 123 4567, +91 98765 43210,
+  +49 30 1234567 (and Australia, New Zealand, the Netherlands, Belgium,
+  Switzerland, Sweden, Norway, Denmark, Finland, Mexico, Brazil, South
+  Africa, Israel, Japan and Austria). Numbers are kept and sent compact
+  (E.164) as before; Pilot spaces them the same way.
+- **Narrow phones.** On the Team tab at 320px a rotation's name and turns
+  take the whole row, with Change and Stop under them, and a new person's
+  country and mobile number each take a row. A trial's account bar at
+  375px is two rows, not three: the logo without its name and the days
+  left without the date on a phone.
+- **The account's own, and honest misses.** "whch site has the most
+  units", "convert that to celsius" after the warmest fridge (that unit
+  in °C), two units compared ("is the old mill bar fridge warmer than the
+  harbourside bar fridge", "which is colder, X or Y"), "can our operator
+  see the money tab", "what was the food saved estimate", "what counts as
+  one sensor", "call my landline instead of my mobile" (one number a
+  person, for the texts and the calls), a tattoo studio's inks (Other /
+  not listed, by quote) and a sushi fish fridge under 4°C.
+- **The public demo** (docs/index.html, docs/console.html, docs/help.html)
+  is rebuilt from 3.56.0.
+
+
 ## 3.55.0 — 2026-11-29
 
 Pilot reads an estate whole. The reviewer's top problem was wrong site

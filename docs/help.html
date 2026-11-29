@@ -457,7 +457,24 @@ a { color: var(--accent); }
 }
 /* The company chip doubles as the business switcher. */
 .chip-btn { cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+/* 3.53.0: the free trial's days left, on a trial only; kept on a phone. */
+.chip-trial { color: var(--ink); border-color: var(--accent); white-space: nowrap; }
+.chip-trial[hidden] { display: none; }
+/* 3.56.0: on a phone, a trial's bar in two rows, not three: the logo
+   without its name, the days left without the date, then the business;
+   °F, Simple view, Help and Sign out under them. */
+@media (max-width: 480px) {
+  body.on-trial .nav .brand-name { display: none; }
+  .chip-trial-end { display: none; }
+}
+@media screen and (max-width: 360px) {
+  body.on-trial .nav { gap: 6px; padding: 10px; }
+  body.on-trial #chip-company { max-width: 7.5em; }
+  body.on-trial .nav .btn-sm { padding: 6px 8px; }
+}
 .chip-btn:hover { border-color: var(--border-lit); background: var(--accent-dim); }
+#chip-company .chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chip-company .chip-caret { flex: none; }
 .biz-badge {
   margin-left: -12px; align-self: flex-start; min-width: 18px; height: 18px;
   padding: 0 5px; border-radius: 999px; background: var(--critical); color: #1a0702;
@@ -500,7 +517,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 }
 .modules {
   display: grid; gap: 22px; margin-bottom: 0;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
 }
 .modules > .card { margin-bottom: 22px; display: flex; flex-direction: column; }
 /* Fields sit under the description; only the action drops to the foot, so
@@ -509,7 +526,7 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
 .modules > .card form .btn-primary { margin-top: auto; }
 /* auto-fit (3.26.0): when a tab shows only one of the two, it takes the
    row instead of half of it beside a gap. */
-.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 22px; }
 .pair > .card { margin-bottom: 22px; }
 @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
 
@@ -567,6 +584,9 @@ main { padding: 34px 30px; max-width: 1520px; margin: 0 auto; }
   display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 22px;
 }
 .tiles > .tile { flex: 1 1 168px; }
+/* The console sets --per-row so its rows come out even (3.38.0): seven
+   tiles on a screen with room for six read 4 + 3, not 6 + 1. */
+#tiles > .tile { flex-basis: max(168px, calc((100% - (var(--per-row, 12) - 1) * 14px) / var(--per-row, 12) - 1px)); }
 .tile {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 20px 22px 18px;
@@ -768,6 +788,25 @@ pre.snippet {
   padding: 0;
 }
 
+/* The notices line (3.37.0): who you are signed in as, texts switched
+   off, agreements to accept, in one quiet line with Details and a cross,
+   in place of up to three boxes on a phone's first screen. */
+.notice-line {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 12px;
+  padding: 7px 8px 7px 13px; border-radius: 10px; font-size: 13px;
+  border: 1px solid rgba(224,179,65,0.28); background: rgba(224,179,65,0.05); color: #8FC4F5;
+}
+.notice-line[hidden], .notices[hidden] { display: none; }
+.notice-words { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.notice-more { flex: none; font-size: 13px; }
+.notice-close {
+  flex: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: inherit;
+  font: inherit; font-size: 20px; line-height: 1;
+}
+.notice-close:hover { border-color: var(--border-lit); }
+.notices.folded > .banner { display: none; }
+
 /* ---------- contract ---------- */
 .term-table { width: 100%; border-collapse: collapse; font-size: 13.5px;
               margin-top: 10px; }
@@ -778,36 +817,52 @@ pre.snippet {
 .term-table th:first-child, .term-table td:first-child { text-align: left; }
 .term-table th { color: var(--ink); font-weight: 600; }
 .term-table tr.now td { color: var(--ink); }
+/* Inside its card at 320px (3.40.0): the table ran 23px past the card's
+   edge. Tighter on a phone, and it scrolls inside the card, never the
+   page, if a figure is still too wide. */
+.term-scroll { max-width: 100%; overflow-x: auto; }
+@media (max-width: 420px) {
+  .term-table { font-size: 12.5px; }
+  .term-table th, .term-table td { padding: 6px 3px; }
+}
 .opp { display: flex; align-items: baseline; gap: 9px; padding: 7px 0;
        border-bottom: 1px solid var(--border); font-size: 13.5px; }
 .opp .grow { color: var(--muted); }
 .opp b { color: var(--ink); font-weight: 600; }
 
 /* ---------- toast ---------- */
+/* Recent activity (3.44.0): the console's own type and plain timestamped
+   rows, like every other card. It was a terminal: monospace, "> " before
+   each line and an upper-case title. */
 #terminal {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
   margin: 0; padding: 10px 22px;
-  border-radius: 0; border-left: 0; border-right: 0; border-bottom: 0;
   background: var(--sunken); border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-family: var(--mono); font-size: 12.5px;
+  border-left: 0; border-right: 0; border-bottom: 0;
+  border-radius: 0;
+  font-size: 13.5px;
   box-shadow: 0 -12px 34px rgba(0,0,0,.6);
 }
 /* Room for the drawer, so it never covers the last card. */
 body.has-terminal main { padding-bottom: 148px; }
-#terminal { border-top: 1px solid rgba(79,168,240,0.18); }
 .term-head {
-  display: flex; align-items: center; justify-content: space-between;
-  color: var(--muted); letter-spacing: .06em; text-transform: uppercase;
-  font-size: 11px; margin-bottom: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--ink); font-weight: 600; font-size: 14px; margin-bottom: 6px;
 }
-#term-body { max-height: 88px; overflow-y: auto; line-height: 1.7; }
-#term-body .t { color: var(--muted); margin-right: 8px; }
-#term-body .ok { color: var(--good); }
+#term-body { max-height: 88px; overflow-y: auto; line-height: 1.5; }
+#term-body .term-row { display: flex; gap: 10px; align-items: baseline; padding: 3px 0;
+  border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+#term-body .term-row:last-child { border-bottom: 0; }
+#term-body .t { color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }
+#term-body .ok { color: var(--ink); }
 #term-body .err { color: var(--critical); }
-#term-body .info { color: var(--accent); }
+#term-body .info { color: var(--ink-2, var(--ink)); }
+#term-body .term-empty .info { color: var(--muted); }
 
-#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px; }
+#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px;
+  /* A toast is words only: a tap goes through it to whatever is under it
+     ("Added you" sat on the "Add it" button on a phone, 3.48.0). */
+  pointer-events: none; }
 /* Off the sensor key and its instructions (console.js, placeToasts). */
 #toasts.toasts-top, #toasts.toasts-top-left { top: 76px; bottom: auto; }
 #toasts.toasts-left, #toasts.toasts-top-left { right: auto; left: 18px; }
@@ -832,6 +887,7 @@ body.has-terminal main { padding-bottom: 148px; }
 .food-ask { margin: 6px 0 4px; font-size: 13.5px; color: var(--ink-2, inherit); }
 .food-said { margin: 6px 0 4px; font-size: 13.5px; }
 .food-said .food-note, .food-saved .food-note { font-style: italic; color: var(--ink-2); overflow-wrap: anywhere; }
+.food-said .food-closed, .food-saved .food-closed { color: var(--ink-2); overflow-wrap: anywhere; }
 .food-risk p, .food-ask p { margin: 0; }
 .food-risk .sub, .food-ask .sub, .food-said .sub { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .food-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -1052,6 +1108,9 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   padding-left: 18px; border-left: 1px solid var(--accent-deep);
 }
 .doc-letter .quote-label { margin-bottom: 9px; }
+/* The summary in three short paragraphs (3.37.0), not one block. */
+.doc-letter p { margin: 0 0 10px; }
+.doc-letter p:last-child { margin-bottom: 0; }
 /* A small heading inside a section ("Change history", 3.33.0). */
 .doc-sub {
   font-size: 12.5px; color: var(--muted); margin: 14px 0 6px;
@@ -1145,6 +1204,11 @@ body.wall .sensor.is-breaching .sensor-temp { color: var(--critical); }
   .doc-it { background: #fff; border-color: #ccc; color: #444; break-inside: avoid; }
   /* The Recorded evidence box with its heading, on one page (3.36.0). */
   .doc-keep { break-inside: avoid; }
+  /* Every box of the pack whole on one page (3.37.0): the Insured box
+     printed split across two, its heading on one and its rows on the
+     next. The summary's paragraphs and each timeline row too. */
+  .readout, .doc-letter p, .timeline li { break-inside: avoid; }
+  .doc-sub { break-after: avoid; }
   .doc-it-head, .doc-sub, .doc-issued-by { color: #555; }
   .doc-it a { color: #111; }
   .readout, .digest { border-color: #ccc; background: #fff; }
@@ -1239,7 +1303,9 @@ body.acct-small .nav .status-line { display: none; }
   .nav .pulse { display: none; }
   .nav .brand { gap: 8px; }
   .nav .brand-mark img { width: 28px; height: 28px; }
-  #chip-company { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The name cut with "…", the ▾ kept (3.37.0): the ellipsis needs a
+     block of its own, which the flex chip itself is not. */
+  #chip-company { max-width: 10.5em; min-width: 0; }
   .nav .btn-sm { padding: 6px 10px; }
   .card { padding: 14px; }
   /* The seven summary tiles as a compact two-column grid: about a third
@@ -1275,6 +1341,13 @@ body.acct-small .nav .status-line { display: none; }
   .card-head { flex-wrap: wrap; row-gap: 8px; }
   #fleet-card .card-head .card-title { flex: 1 1 100%; }
   #fleet-card .card-head .nav-spacer { display: none; }
+}
+/* At 360px and under (3.45.0) a tile's few words go under its figure:
+   beside it, "32" left "out of range" a column one word wide, so it read
+   "32 / out / of / range" down the tile. */
+@media (max-width: 360px) {
+  .tile { grid-template-columns: minmax(0, 1fr); }
+  .tile-foot { grid-column: 1 / -1; }
 }
 /* Simulate and Table view start where the title does (3.32.0): the empty
    note beside the title took a gap of its own, so on a phone the buttons
@@ -1596,6 +1669,10 @@ body[data-stale] #offline-banner {
 }
 .card form .row > input::placeholder, .card form.row > input::placeholder { color: var(--muted); }
 #password-form .row > input { flex: 1 1 180px; }
+/* Add who gets alerts (3.43.0): name and mobile side by side where both
+   fit, each on its own line on a 320px phone, so the mobile's hint is
+   never cut off. */
+#contact-form .row > input { flex: 1 1 150px; }
 @media (max-width: 720px) {
   .finder { padding: 9px 0; gap: 6px; }
   .f-tab { padding: 8px 11px; font-size: 13px; min-height: 36px; }
@@ -1663,6 +1740,16 @@ body[data-stale] #offline-banner {
 .checklist .btn { flex: none; min-height: 36px; }
 .checklist-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
 .checklist-out { margin-top: 6px; }
+/* Readings arriving, a step or two left (3.37.0): one line, "Getting
+   started · 3 of 4 done · next: Send a test alert", and Show the steps. */
+.first-day .card-head { flex-wrap: wrap; row-gap: 4px; }
+.first-day-more { margin-left: auto; font-size: 13px; }
+.first-day-line { padding-top: 10px; padding-bottom: 10px; }
+#first-day.first-day-line .card-head { margin-bottom: 0; flex-wrap: nowrap; align-items: baseline; gap: 8px; }
+.first-day-line .card-title { font-size: 15px; flex: none; }
+.first-day-line .card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-day-line .first-day-more { flex: none; }
+.first-day-line .card-plain, .first-day-line .checklist, .first-day-line .checklist-out { display: none; }
 @media (max-width: 520px) {
   /* The buttons go under the words rather than squeezing them into a
      column three words wide. */
@@ -1695,6 +1782,9 @@ body[data-stale] #offline-banner {
 .test-result .sub { color: var(--muted); }
 .sim-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-lit); }
 .sim-head { margin-bottom: 6px; }
+/* 3.55.0: "1 of 3" wrapped onto three lines beside SIMULATED at 375px:
+   it keeps its own width, and the buttons go under it instead. */
+.sim-head #sim-note { flex: 1 0 auto; white-space: nowrap; }
 .sim-notice { margin: 0 0 12px; }
 /* A pretend unit is dashed, stamped, and never mistaken for a real one,
    even cropped out of a screenshot. */
@@ -1821,6 +1911,10 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
 /* Pause or cancel (retention.py): the offers first, cancel right below. */
 .pause-options { display: grid; gap: 8px; margin: 10px 0 4px; }
 .pause-options .btn { justify-content: space-between; text-align: left; }
+/* "Pause for 3 months" and "back on 28 February 2027" wrap onto two lines
+   on a narrow phone (3.39.0): at 320px the Money tab scrolled 52px
+   sideways (.btn never wraps its words). */
+.pause-options .btn { flex-wrap: wrap; white-space: normal; max-width: 100%; column-gap: 10px; height: auto; }
 .stay-offer { margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px;
               border: 1px solid var(--border-lit); background: var(--surface);
               font-size: 13.5px; color: var(--ink-2); }
@@ -1914,6 +2008,16 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
   .needs-bar .btn { min-height: 40px; flex: 1 1 auto; }
   .needs-bar-acts { width: 100%; }
   .finder { top: auto; }
+}
+/* On a small phone (3.42.0) the pinned bar took 164px of a 320px screen:
+   the unit and its reading in one tighter line, the buttons shorter, and
+   who has it (or nobody) left to the alert's own card just below. */
+@media (max-width: 480px) {
+  .needs-bar-in { padding: 6px 12px; gap: 3px 8px; }
+  .needs-bar-kicker { font-size: 10px; }
+  .needs-bar-what { font-size: 13px; line-height: 1.35; }
+  .needs-bar-who { display: none; }
+  .needs-bar .btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
 }
 
 /* Calm states in sentence case: "Waiting for its first reading",
@@ -2104,6 +2208,72 @@ html .pilot-handle-r .pilot-handle-robot { left: 1px; width: 42px; }
 html .pilot-handle-l .pilot-handle-robot { right: 1px; left: auto; width: 42px; }
 html .pilot-handle-r::before { left: 2px; }
 html .pilot-handle-l::before { right: 2px; }
+
+/* Pilot's chat box on a 320px phone (3.41.0): the box sits in a flex row
+   and kept the width of its text area's default 20 columns, so the send
+   button was clipped at the panel's edge. The shared core's own files are
+   not this app's to edit; this lets the box shrink to the panel. */
+html .pilot-foot > .pilot-compose { min-width: 0; }
+
+/* A 320px phone (3.46.0). The Slack or Teams row kept its address box
+   69px wide beside the kind and Add, and the insurance-pack rows on Proof
+   and the location rows on Setup squeezed each name to about 75px beside
+   their buttons: a box or a name that grows from nothing never wraps. Under
+   360px the box takes the full width on its own line, and the buttons go
+   under the name. */
+@media (max-width: 359px) {
+  #hook-form .row > #hook-target { flex: 1 1 100%; }
+  /* The pack address's Save sat 3px past the card at 320px (3.47.0). */
+  .addr-form .row > .grow { flex: 1 1 100%; }
+  .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
+  .site-row { flex-wrap: wrap; }
+}
+
+/* A 320px phone (3.48.0). The pack address box (#claims-address) still
+   ran 3px past its card: the input's own width (20 characters) set the
+   row's, and the row, a grid item in its form, grew past the form. A row
+   is never wider than what holds it, and no box in a row is wider than
+   the row. */
+.row { min-width: 0; }
+.row input, .row select, .row textarea { min-width: 0; max-width: 100%; }
+
+/* The Money tab's add-ons, folded (3.48.0): a quiet line under the
+   agreement, opened when wanted. */
+details.addons > summary { cursor: pointer; list-style: revert; }
+details.addons[open] > summary { margin-bottom: 4px; }
+
+/* The country beside a new number on Who gets alerts (3.49.0): the code
+   shows first, and the pair wraps under the name on a narrow phone. */
+.ct-phone-row { flex: 1 1 230px; flex-wrap: nowrap; min-width: 0; }
+.ct-phone-row select { flex: 0 1 auto; max-width: 45%; min-width: 0; }
+.ct-phone-row input { flex: 1 1 auto; min-width: 0; }
+
+/* The Money tab's move down at renewal (3.49.0): its button wraps on a
+   320px phone rather than run past the card. */
+.move-down-btn { white-space: normal; text-align: left; max-width: 100%; }
+/* A unit's new name (3.49.0): a name, not a number, so the whole row. */
+.wait-row input.unit-name { width: 100%; max-width: 360px; flex: 1 1 auto; min-width: 0; }
+
+/* 3.50.0: "Your message is waiting in the box. It sends as soon as you add
+   a key." is not said to a visitor under a question Pilot can't answer
+   (pilot-kryozyn.js marks the page): the account holder adds the key. */
+html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
+/* 3.52.0: nor to anyone. Pilot answers every typed question under it
+   now, with the honest note when nothing fits; the core's own note is
+   left for the rare question with no words in it, and the line under it
+   read as a promise of an answer. */
+.pilot-nokey-row .pilot-waiting-line { display: none; }
+
+/* 3.56.0: the Team tab on a narrow phone. A rotation's name and its
+   turns take the whole row, with Change and Stop under them, instead of
+   a column a few words wide beside the buttons; and the country and the
+   mobile number of a new person each take a row of their own, instead
+   of "+1 Unite" and "Mobile numb" side by side. */
+@media (max-width: 480px) {
+  .rota-head > .grow { flex: 1 1 100%; }
+  .ct-phone-row { flex-wrap: wrap; flex-basis: 100%; }
+  .ct-phone-row select, .ct-phone-row input { flex: 1 1 100%; max-width: none; width: 100%; }
+}
 
 </style>
 <style>
@@ -2390,6 +2560,14 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
 /* Pricing's link to the sample insurance pack (3.35.0). */
 .starter-panel .sample-link { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
 
+/* The help page's contact form (3.52.0). The hidden field is for scripts
+   that fill in every box; people never see it. */
+.contact-panel textarea { min-height: 120px; resize: vertical; }
+.contact-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contact-said { margin: 10px 0 0; min-height: 1.4em; }
+.contact-said.contact-bad { color: var(--bad, #b42318); }
+#contact { scroll-margin-top: 84px; }
+
 </style>
 <meta name="brand" content="Kryozyn" data-short="Kryozyn" data-company="MTRX Horizyn" data-checklist="OmniArmor">
 </head>
@@ -2419,7 +2597,7 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
   <div class="help-links">
     <a class="btn btn-sm" href="#sensor-offline">A sensor is offline</a>
     <a class="btn btn-sm" href="#test-alert">Send a test alert</a>
-    <a class="btn btn-sm" href="#help">Get help</a>
+    <a class="btn btn-sm" href="#contact">Contact us</a>
     <a class="btn btn-sm" href="sensors.html">Set up a sensor</a>
     
   </div>
@@ -2428,12 +2606,12 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
   <details class="qa" id="trial"><summary>How long is the free trial, and do I need a card?</summary><div class="qa-body"><p>The trial lasts 14 days and covers up to 5 sensors. You do not give us a card to start it, and nothing is charged while it runs.</p><p>When it ends, your sensors are still watched for 14 more days. To keep going after that, the owner picks a paid plan under What you pay, in the Money tab.</p><p>Started with a friend's referral code? Your trial is 30 days. Your own code is under Bring a friend, in the Money tab (owners only): when a business that used it pays its first invoice, you get a month free on one location, up to 12 times a year.</p></div></details>
 <details class="qa" id="hardware"><summary>Do I need to buy sensors? Do you sell them?</summary><div class="qa-body"><p>We do not sell sensors. You buy a wireless temperature sensor for each fridge or freezer from a sensor maker, and set it to send its readings to us. <a href="sensors.html#what-you-need">What you need, roughly what it costs, and how to set it up</a>.</p></div></details>
 <details class="qa" id="price"><summary>What does it cost?</summary><div class="qa-body"><p>Restaurants: $149 a month per location; Pharmacies: $199 a month per pharmacy. Each price covers up to 10 fridges and freezers at that location; each one past 10 at the same location is $15 a month.</p><p>A small café or shop can take Starter instead: $59 a month for one location and up to 3 fridges or freezers.</p><p>Every other trade: custom pricing — ask for a quote. <a class="talk-link" href="help.html#help">Talk to us</a>.</p><p>Chain discounts for restaurants and pharmacies: 10% off each location from 5 locations, 20% off from 20. For example, 20 restaurants pay $119.20 each, $2,384 a month. It comes off automatically, on its own line of the invoice.</p><p>There is no setup fee. The published prices are on the pricing page, with a calculator that works out your monthly or yearly price.</p></div></details>
-<details class="qa" id="yearly"><summary>Can I pay yearly, and what if I cancel?</summary><div class="qa-body"><p>Yes. Paying yearly costs 10 times the monthly price and covers 12 months: 2 months free. It covers everything on the bill, after any chain discount. You get one invoice for the year and nothing until it renews, except a prorated charge for the rest of the year if you add a location or units.</p><p>We email 30 and 7 days before the year renews. You can switch between monthly and yearly at renewal: an owner changes it under Money, Contract, and the change starts when what you have paid for runs out.</p><p><b>Cancelling:</b> Cancel any time. Nothing more is billed after you cancel, and the service carries on to the end of the month or year you have already paid for. What you have already paid is not refunded, in part or in full.</p></div></details>
+<details class="qa" id="yearly"><summary>Can I pay yearly, and what if I cancel?</summary><div class="qa-body"><p>Yes. Paying yearly costs 10 times the monthly price and covers 12 months: 2 months free. It covers everything on the bill, after any chain discount. You get one invoice for the year and nothing until it renews, except a prorated charge for the rest of the year if you add a location or units.</p><p>We email 30 and 7 days before the year renews. You can switch between monthly and yearly at renewal: an owner changes it under Money, Contract, and the change starts when what you have paid for runs out.</p><p><b>Canceling:</b> Cancel any time. Nothing more is billed after you cancel, and the service carries on to the end of the month or year you have already paid for. What you have already paid is not refunded, in part or in full.</p></div></details>
 <details class="qa" id="extras"><summary>Are there extras, or a share of what you save me?</summary><div class="qa-body"><p>Never a share of savings. The optional extras are flat monthly fees: Certified Compliance Vault ($499 a month), Sector Benchmarks ($299 a month), Equipment Intelligence ($399 a month), Kitchen Safety Bundle ($29 a month per location).</p><p>The Kitchen Safety Bundle sends each day's fridge and freezer record to OmniArmor, which fills in its temperature-log checks, and includes OmniArmor Pro for that location. Connect it under Setup, OmniArmor connection. It is free during the trial and billed while it is connected.</p><p>Paying yearly makes the extras 2 months free too, like everything else on the bill.</p></div></details>
 <details class="qa" id="plans"><summary>What is the difference between the plans?</summary><div class="qa-body"><p>Plans set how many sensors you can run and whether we phone people. Trial: up to 5 sensors, with 5 phone calls to try. Starter: up to 3 sensors, text alerts only. Growth: up to 50 sensors, with phone calls. Enterprise: up to 1,000 sensors, with phone calls.</p><p>Starter is $59 a month for one location, with texts and the site-wide alert. A unit past 3, or a second location, asks you to move to Growth first; nothing is charged until you do, and then only from the day you move.</p></div></details>
 <details class="qa" id="alerts"><summary>What happens when a fridge goes out of range?</summary><div class="qa-body"><p>Every reading is checked against the safe range for your trade, or the one you set for that unit. A door opened for a minute does not alert anybody: a unit has to STAY out of range, 20 minutes for a food fridge, 30 for a freezer and 10 for a vaccine or lab fridge, before we open one problem for it and text everyone on call, within 60 seconds. A reading far past the limit (15°F or more over) is sent at once. More readings from the same fridge update that problem instead of sending more texts.</p><p>If it comes back to normal before anybody answers, the alert closes on its own with a note saying so, the people texted get a short all-clear, and nobody is phoned. You can change how long a unit waits on its card in the console.</p><p>If your team uses Slack, Teams or PagerDuty, a copy goes there as well.</p></div></details>
-<details class="qa" id="escalation"><summary>What if nobody answers the text?</summary><div class="qa-body"><p>If nobody acknowledges the problem within 10 minutes, we phone the people on call, in the order you set, until one of them answers and presses 1. Phone calls come with the Growth and Enterprise plans; the Starter plan sends texts only. The free trial includes 5 phone calls in all (about a minute each), so you can hear what an alert call sounds like.</p><p>If a text fails to send, we try it again 1, 5 and 15 minutes after the problem opened.</p></div></details>
-<details class="qa" id="test-alert"><summary>How do I check the alerts really reach us?</summary><div class="qa-body"><p>Send a test alert. In the console, open the Team tab, find Who gets called and press Send a test alert. Everyone on the list gets a text that starts “TEST” and says nothing is wrong. On a plan with phone calls, or with one of the trial's few calls, you can also ring the first person. It is also the last step of Getting started, at the top of the console.</p><p>A test opens no problem and chases nobody. Owners and operators can send one every 10 minutes, up to 5 a day.</p></div></details>
+<details class="qa" id="escalation"><summary>What if nobody answers the text?</summary><div class="qa-body"><p>If nobody acknowledges the problem within 10 minutes, we phone the people on call, in the order you set, until one of them answers and presses 1. Phone calls come with the Growth and Enterprise plans; the Starter plan sends texts only. The free Trial includes 5 phone calls in all (about a minute each), so you can hear what an alert call sounds like.</p><p>If a text fails to send, we try it again 1, 5 and 15 minutes after the problem opened.</p></div></details>
+<details class="qa" id="test-alert"><summary>How do I check the alerts really reach us?</summary><div class="qa-body"><p>Send a test alert. In the console, open the Team tab, find Who gets called and press Send a test alert. Everyone on the list gets a text that starts “TEST” and says nothing is wrong. On a plan with phone calls, or with one of the trial's few calls, tick the box “and ring the first person” next to Send a test alert to hear a call too. It is also the last step of Getting started, at the top of the console.</p><p>A test opens no problem and chases nobody. Owners and operators can send one every 10 minutes, up to 5 a day.</p></div></details>
 <details class="qa" id="offline"><summary>A sensor says offline. What do I do?</summary><div class="qa-body"><p>We have not heard from it for 30 minutes. Follow the <a href="#sensor-offline">steps below</a>: power, gateway, signal, key, and account.</p></div></details>
 <details class="qa" id="defrost"><summary>My freezer warmed up during defrost. Why no alert?</summary><div class="qa-body"><p>Freezers warm up for a while on a timer to defrost. Once we have seen a unit do this regularly, a warm spell that comes on time and is no warmer than usual is recorded but does not wake anybody. If it lasts much longer than its usual defrosts, or longer than 45 minutes at all, or gets warmer than usual, the alert goes out as normal: a defrost stretched on purpose, by someone who has taken over the fridge controls, still alerts.</p></div></details>
 <details class="qa" id="site-wide"><summary>What if many fridges warm up at once?</summary><div class="qa-body"><p>When several units at one site start warming at about the same time (by default 3 or more, or half of the site's units, within 20 minutes, and 2 at night), or units at several of your sites do, we send one urgent site-wide alert on top of each unit's own. It can mean a power cut, a door left open, or someone tampering with the fridge controls.</p><p>It goes straight away to everyone on call for that site and to the business's own number, quiet hours or not, and on a plan with calls we phone every one of them straight away rather than after the usual 10 minutes. Reply 1 or press Acknowledge to stop it.</p><p>We read separate sensors (ones you buy from a sensor maker), not the fridge's own controls, and never control a fridge, so we still see the warming if the fridge's own controls have been taken over, and nobody can use us to change one. We find out in minutes and call your team; we cannot stop an attack.</p></div></details>
@@ -2441,11 +2619,20 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
 <details class="qa" id="export"><summary>How do I download our data?</summary><div class="qa-body"><p>An owner opens the Setup tab, finds Download or delete everything, and presses Download everything. You get one file with every record we keep for the business. Passwords and keys are never included.</p><p>We keep every reading for 30 days, then each hour's lowest, highest and average reading, until it is 13 months old. The readings around every alert are kept in full with the alert. The download holds all of it.</p></div></details>
 <details class="qa" id="delete"><summary>How do I delete our account and data?</summary><div class="qa-body"><p>An owner opens the Setup tab, finds Download or delete everything, types the business's name and their password, and presses Delete everything. It happens straight away and cannot be undone, so download a copy first.</p><p>Anything owed must be paid first. We keep only the bills already sent, because the law says we must.</p></div></details>
 <details class="qa" id="password"><summary>I forgot my password.</summary><div class="qa-body"><p>On the sign-in screen, choose “Forgotten your password?”, or go to the reset page. We email you a link to set a new one. An owner can also send you a reset link from the Team tab.</p></div></details>
-<details class="qa" id="help"><summary>How do I get help?</summary><div class="qa-body"><p>Write to us at the address on your latest invoice or agreement. Say which business you are, and if it is about a sensor, its name.</p><p>If a page showed an error with a reference code, include the code: it lets us find exactly what went wrong.</p></div></details>
+<details class="qa" id="help"><summary>How do I get help?</summary><div class="qa-body"><p>Use <a href="#contact">the contact form</a> below: a person reads every message and replies by email. A customer can also write to the address on their latest invoice or agreement. Say which business you are, and if it is about a sensor, its name.</p><p>If a page showed an error with a reference code, include the code: it lets us find exactly what went wrong.</p></div></details>
 
   <h2 id="sensor-offline">A sensor is offline: what to check</h2>
   <div class="panel">
-    <p>A sensor shows as offline when we have heard nothing from it for 30 minutes. We text everyone on call once when that happens, because a sensor that cannot report cannot warn you. As soon as it sends a reading again, it shows as online.</p><ol class="steps"><li><strong>Check it has power.</strong> Look at the sensor itself. Is it plugged in, or are its batteries in and charged? The sensor&#x27;s card shows its battery level when it sends one; at 20% or less it says to replace it. Power cuts take sensors and fridges down together, so check the fridge too.</li><li><strong>Check the gateway or Wi-Fi.</strong> Most sensors talk through a small hub (a gateway) or your Wi-Fi. If several sensors at one place went quiet at the same time, it is almost always this. Make sure the gateway and the router have power and their lights are on. Turn them off and on again if they are not.</li><li><strong>Check the signal.</strong> The card shows signal strength when the sensor sends it. A walk-in&#x27;s metal walls block radio. Move the gateway closer, or out of a metal cupboard, and keep the walk-in door shut while you test.</li><li><strong>Did you make a new key for it?</strong> Pressing New key on a sensor&#x27;s card stops the old key working straight away. The sensor needs the new key put into its settings before it can report again.</li><li><strong>Sensors from another maker.</strong> If the sensor sends through its maker&#x27;s app or cloud, open that app and check the sensor shows there. In the console, the card Fetch from a sensor cloud says if we could not reach the maker&#x27;s service, and why.</li><li><strong>Check the account is paid up.</strong> When a trial or a paid term ends, the sensors are still watched for a grace period. After that, readings are turned away until the account moves to a paid plan, and every sensor shows as offline. A banner at the top of the console says when this is the case.</li><li><strong>Still offline?</strong> Until it reports again, nobody is watching what is inside that fridge. Check it by hand with a thermometer and write the reading down. Then get in touch and give the sensor&#x27;s name: the help page says how.</li></ol>
+    <p>A sensor shows as offline when we have heard nothing from it for 30 minutes. We text everyone on call once when that happens, because a sensor that cannot report cannot warn you. As soon as it sends a reading again, it shows as online.</p><ol class="steps"><li><strong>Check it has power.</strong> Look at the sensor itself. Is it plugged in, or are its batteries in and charged? The sensor&#x27;s card shows its battery level when it sends one; at 20% or less it says to replace it. Power cuts take sensors and fridges down together, so check the fridge too.</li><li><strong>Check the gateway or Wi-Fi.</strong> Most sensors talk through a small hub (a gateway) or your Wi-Fi. If several sensors at one place went quiet at the same time, it is almost always this. Make sure the gateway and the router have power and their lights are on. Turn them off and on again if they are not.</li><li><strong>Check the signal.</strong> The card shows signal strength when the sensor sends it. A walk-in&#x27;s metal walls block radio. Move the gateway closer, or out of a metal cupboard, and keep the walk-in door shut while you test.</li><li><strong>Did you make a new key for it?</strong> Pressing New key on a sensor&#x27;s card stops the old key working straight away. The sensor needs the new key put into its settings before it can report again.</li><li><strong>Sensors from another maker.</strong> If the sensor sends through its maker&#x27;s app or cloud, open that app and check the sensor shows there. In the console, the card Sensor maker&#x27;s cloud says if we could not reach the maker&#x27;s service, and why.</li><li><strong>Check the account is paid up.</strong> When a trial or a paid term ends, the sensors are still watched for a grace period. After that, readings are turned away until the account moves to a paid plan, and every sensor shows as offline. A banner at the top of the console says when this is the case.</li><li><strong>Still offline?</strong> Until it reports again, nobody is watching what is inside that fridge. Check it by hand with a thermometer and write the reading down. Then get in touch and give the sensor&#x27;s name: the help page says how.</li></ol>
+  </div>
+
+  <!-- The contact form (contactform.py): anyone can reach a person. Kept,
+       and mailed to the operator inbox when one is set. -->
+  <h2 id="contact">Write to a person</h2>
+  <div class="panel contact-panel">
+    <p>Pilot answers from the product itself; for anything else, write here.
+      A person reads every message and replies by email.</p>
+    <p class="small">This is a copy of the help page: the form to write to a person is on the real one.</p>
   </div>
 </main>
 
@@ -2456,6 +2643,7 @@ details.calc-fold > summary { cursor: pointer; color: var(--accent); margin: 10p
     <nav aria-label="Footer">
       <a href="index.html">Home</a>
       
+      <a href="help.html#contact">Contact us</a>
       
       <a href="console.html">Console</a>
     </nav>
