@@ -2209,6 +2209,18 @@ html .pilot-handle-l .pilot-handle-robot { right: 1px; left: auto; width: 42px; 
 html .pilot-handle-r::before { left: 2px; }
 html .pilot-handle-l::before { right: 2px; }
 
+/* Pilot's moving robot on a narrow phone (3.57.0): its pose pictures are
+   wider than the resting robot (1.364 of its width, centred on its feet,
+   against the resting picture's 0.447 left and 0.553 right), so tucked in
+   a right-hand corner at 320px a wave or a walk ran 3-8px off the screen.
+   Each pose is drawn a little towards the middle there instead; only the
+   picture moves, never the robot's spot. The shared core is not this
+   app's to edit. */
+@media (max-width: 420px) {
+  html .pilot-at-br .pa-pose, html .pilot-at-tr .pa-pose { translate: calc(var(--pa-u) * -0.2) 0; }
+  html .pilot-at-bl .pa-pose, html .pilot-at-tl .pa-pose { translate: calc(var(--pa-u) * 0.2) 0; }
+}
+
 /* Pilot's chat box on a 320px phone (3.41.0): the box sits in a flex row
    and kept the width of its text area's default 20 columns, so the send
    button was clipped at the panel's edge. The shared core's own files are
