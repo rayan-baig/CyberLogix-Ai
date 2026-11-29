@@ -31,7 +31,7 @@ import pytest
 import phones
 import pricing
 from domain import PLAN_TIERS
-from tests.test_round33_estimate_chains import OWNER, _ask, lead, money, taxed
+from tests.test_round33_estimate_chains import _ask, lead, money, taxed
 
 ROOT = Path(__file__).resolve().parent.parent
 PILOT = (ROOT / "static" / "pilot-kryozyn.js").read_text()
