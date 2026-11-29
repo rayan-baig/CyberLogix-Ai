@@ -1,5 +1,5 @@
 {
- "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now. Added in 3.49.0: each unit's overnight warmest and coldest, and who an alert reaches now (escalation, alert_list), first names only.",
+ "note": "The demo account's console overview and rotations as the server made them (demo_account.seed), for Pilot's tests. Times are moved to the test's own now. Added in 3.49.0: each unit's overnight warmest and coldest, and who an alert reaches now (escalation, alert_list), first names only. Added in 3.50.0: each unit's warmest and coldest of the last 7 days (week).",
  "generated_at": "2026-11-28T17:49:16Z",
  "overview": {
   "generated_at": "2026-11-28T17:49:16Z",
@@ -280,6 +280,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 37.1,
+     "max_at": "2026-11-24T04:04:13Z",
+     "min_display": 33.7,
+     "min_at": "2026-11-22T13:09:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -341,6 +352,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 38.5,
+     "max_at": "2026-11-21T22:04:13Z",
+     "min_display": 35.6,
+     "min_at": "2026-11-22T11:14:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -402,6 +424,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.8,
+     "max_at": "2026-11-28T01:14:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T12:04:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -466,6 +499,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 46.5,
+     "max_at": "2026-11-28T17:49:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T11:14:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -527,6 +571,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 38.2,
+     "max_at": "2026-11-28T02:19:13Z",
+     "min_display": 35.6,
+     "min_at": "2026-11-22T12:44:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -588,6 +643,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 1.6,
+     "max_at": "2026-11-27T23:44:13Z",
+     "min_display": -2.4,
+     "min_at": "2026-11-23T10:49:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -649,6 +715,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 1.7,
+     "max_at": "2026-11-21T20:14:13Z",
+     "min_display": -2.4,
+     "min_at": "2026-11-22T11:14:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -710,6 +787,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.6,
+     "max_at": "2026-11-23T20:59:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T12:09:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -771,6 +859,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 37.5,
+     "max_at": "2026-11-24T22:04:13Z",
+     "min_display": 33.7,
+     "min_at": "2026-11-22T12:19:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -832,6 +931,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 4.8,
+     "max_at": "2026-11-23T01:49:13Z",
+     "min_display": 0.8,
+     "min_at": "2026-11-22T10:34:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -893,6 +1003,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.9,
+     "max_at": "2026-11-22T22:29:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T11:49:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -954,6 +1075,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.8,
+     "max_at": "2026-11-27T23:34:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T11:59:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1015,6 +1147,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 38.5,
+     "max_at": "2026-11-22T00:34:13Z",
+     "min_display": 35.6,
+     "min_at": "2026-11-22T12:49:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1076,6 +1219,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 1.9,
+     "max_at": "2026-11-25T22:19:13Z",
+     "min_display": -2.4,
+     "min_at": "2026-11-22T11:19:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1137,6 +1291,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.6,
+     "max_at": "2026-11-26T01:39:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T12:04:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1198,6 +1363,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.6,
+     "max_at": "2026-11-25T00:49:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-24T11:49:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1259,6 +1435,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 39.7,
+     "max_at": "2026-11-21T21:54:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-23T12:19:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1320,6 +1507,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 40.0,
+     "max_at": "2026-11-25T23:09:13Z",
+     "min_display": 36.4,
+     "min_at": "2026-11-22T12:39:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1381,6 +1579,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 38.5,
+     "max_at": "2026-11-22T00:54:13Z",
+     "min_display": 35.6,
+     "min_at": "2026-11-23T10:59:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    },
    {
@@ -1442,6 +1651,17 @@
      "to": "2026-11-28T12:00:00Z",
      "time_zone": "America/Chicago",
      "so_far": false
+    },
+    "week": {
+     "max_display": 21.0,
+     "max_at": "2026-11-25T18:24:13Z",
+     "min_display": -2.4,
+     "min_at": "2026-11-22T10:29:13Z",
+     "readings": 2016,
+     "from": "2026-11-21T17:54:13Z",
+     "to": "2026-11-28T17:49:16Z",
+     "partial": true,
+     "time_zone": "America/Chicago"
     }
    }
   ],

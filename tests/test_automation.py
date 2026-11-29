@@ -98,7 +98,7 @@ def test_sweep_escalates_an_unanswered_incident(
         a for a in body["actions"] if a["action"] == "voice_escalation_dispatched"
     ]
     assert dispatched[0]["incident_id"] == incident_id
-    assert dispatched[0]["call_to"] == "+1-555-0100"
+    assert dispatched[0]["call_to"] == "+15550100"  # 3.50.0: saved and sent compact
 
 
 def test_sweep_never_calls_twice_for_one_incident(

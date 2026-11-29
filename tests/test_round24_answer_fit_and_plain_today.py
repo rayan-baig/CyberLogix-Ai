@@ -36,8 +36,8 @@ def _function(source: str, name: str) -> str:
 
 def test_every_pilot_answer_has_a_fit_checked_after_the_pick():
     assert "const FITS = {" in PILOT
-    assert "function sureTopic(text) { const plain = politeStrip(text); return fitted(plain, sureRaw(plain)); }" in PILOT
-    assert "const pick = fitted(politeStrip(typed), bestTopic(politeStrip(typed), mine));" in PILOT
+    assert "function sureTopic(text) { const plain = politeStrip(text); return keyed(plain, fitted(plain, sureRaw(plain))); }" in PILOT
+    assert "const pick = keyed(politeStrip(typed), fitted(politeStrip(typed), bestTopic(politeStrip(typed), mine)));" in PILOT
     assert "answerFits: () => TOPICS.map((t) => ({ id: t.id, fit: typeof FITS[t.id] === \"function\" }))," in PILOT
 
 

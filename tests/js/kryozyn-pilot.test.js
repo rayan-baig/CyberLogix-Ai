@@ -1317,6 +1317,9 @@ const SECTORS_DATA = ["cannabis|Licensed Cannabis Cultivation||", "country_club|
   "breweries|Breweries||", "butchers|Butchers|149|location", "florists|Florists||", "grocery-stores|Grocery stores|149|location",
   "ice-cream-shops|Ice-cream shops|149|location", "school-cafeterias|School cafeterias|149|location", "vaccine-clinics|Vaccine clinics|199|pharmacy"].join(";");
 
+// phones.COUNTRIES as main.pilot_facts puts it on Pilot's script tag (3.50.0), a few rows of it.
+const PHONE_DATA = ["US|United States|1|1|10|10", "CA|Canada|1|1|10|10", "GB|United Kingdom|44|0|9|10", "IE|Ireland|353|0|7|9",
+  "AU|Australia|61|0|9|9", "FR|France|33|0|9|9", "DE|Germany|49|0|6|13"].join(";");
 function chatAt(pathname, opts = {}) {
   let listener = null;
   const box = { value: "" };
@@ -1339,9 +1342,19 @@ function chatAt(pathname, opts = {}) {
     alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null),
     // Texts off on this server (3.46.0), as the page's health check says.
     textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
-  if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null, textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null) };
+  // 3.50.0: /today hands Pilot the same account data as the console (the
+  // people, the rotation, the bills, who an alert reaches and the list).
+  if (pathname === "/today") win.KryozynToday = { overview: () => overview, did: () => null, textsOff: () => (opts.textsOff !== undefined ? opts.textsOff : null),
+    signedIn: () => signedIn,
+    rotations: () => (signedIn && opts.rotations !== undefined ? opts.rotations : null),
+    bills: () => (signedIn && opts.bills !== undefined ? opts.bills : null),
+    people: () => (signedIn && opts.people !== undefined ? opts.people : null),
+    ...(opts.loadPeople ? { loadPeople: opts.loadPeople } : {}),
+    escalation: () => (signedIn && opts.escalation !== undefined ? opts.escalation : null),
+    alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null) };
   const doc = { getElementById: () => ({ dataset: { ...NAMES, ...DATA, restaurantPrice: "149", pharmacyPrice: "199",
-    unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, ...(opts.data || {}) } }), title: "Restaurants",
+    unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, phoneCountries: PHONE_DATA,
+    ...(opts.data || {}) } }), title: "Restaurants",
     addEventListener: (type, fn, capture) => { if (type === "submit" && capture) listener = fn; },
     querySelector: (q) => (q === ".pilot-input" ? box : null) };
   vmx.runInNewContext(CONFIG, { window: win, fetch: fetchTrap, XMLHttpRequest: fetchTrap, URL, setTimeout, document: doc,
@@ -1435,12 +1448,13 @@ test("3.37.0: every miss gets a note naming the question and the two closest ans
     assert.deepEqual(J(row.slice(0, 2).map((x) => x.label)), J(near.map((x) => x.label)));
     assert.equal(row[row.length - 1].label, "Add my AI key");
     // A second miss: other words in the note, so the chat changes.
-    const second = chat.send("Tell me a joke");
-    assert.equal(second.note, "That one isn't built in either: “Tell me a joke”. The two closest are first below. With an AI key, I can answer anything.");
+    // 3.50.0: not "Tell me a joke", which is now plainly outside what Pilot helps with.
+    const second = chat.send("Can you print labels for my jars");
+    assert.equal(second.note, "That one isn't built in either: “Can you print labels for my jars”. The two closest are first below. With an AI key, I can answer anything.");
     assert.notEqual(second.note, first.note);
     await chat.tick();
     // The same words again: still a different note from the one before.
-    const third = chat.send("Tell me a joke");
+    const third = chat.send("Can you print labels for my jars");
     assert.notEqual(third.note, second.note, pathname);
     await chat.tick();
     // Pressing one of the two answers it, and the page's own suggestions come back.
@@ -1527,8 +1541,8 @@ test("3.38.0: signed in, what's wrong, who is on call, the bill, a pause and a l
     await chat.tick();
 
     const oncall = chat.send("Who is on call this week?").text || "(missed)";
-    if (pathname === "/console") assert.match(oncall, /^On call now: \*\*Morgan\*\* until Fri Dec 4, 8:00 AM, then \*\*Priya\*\*\./);
-    else assert.match(oncall, /^An alert text goes to \*\*Morgan\*\* right now\.\n\nThe week's turns are on the \*\*Team\*\* tab, under \*\*On call now\*\*\./);
+    // 3.50.0: /today hands over the rotation too, so both say the same.
+    assert.match(oncall, /^On call now: \*\*Morgan\*\* until Fri Dec 4, 8:00 AM, then \*\*Priya\*\*\./, pathname);
     assert.match(oncall, /\[Open On call now\]\(/);
     assert.doesNotMatch(oncall, /Hale|Lund|\+1555/);
     await chat.tick();
@@ -2404,13 +2418,14 @@ test("3.42.0: an adversarial table of over 300 questions: each gets its answer o
   for (const [words, want] of ADVERSARIAL) {
     for (const who of ["v", "o", "t"]) {
       const ok = String(typeof want === "string" ? want : want[who]).split("|")
-        .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x));
+        .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x))
+        .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
       const chat = ADVERSARIAL_AT[who]();
       const got = chat.send(words);
-      const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") && got.label === "See it live" ? "demo" : null)) : null;
+      const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
       if (!ok.includes(topic || "miss")) wrong.push(`${who}: ${words} -> ${topic || "miss"} (want ${ok.join("|")})`);
       // A miss is the note naming the question, never a list of fridges.
-      if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either/, `${who}: ${words}`);
+      if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
       else assert.doesNotMatch(got.text || "", /undefined|NaN|\[object Object|Morgan Hale|\+1 555/, `${who}: ${words}`);
       await chat.tick();
     }
@@ -2619,13 +2634,14 @@ function scoreTable(table, at) {
     for (const [words, want] of table) {
       for (const who of Object.keys(at)) {
         const ok = String(typeof want === "string" ? want : want[who]).split("|")
-          .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x));
+          .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x))
+          .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
         const chat = at[who]();
         const got = chat.send(words);
-        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") && got.label === "See it live" ? "demo" : null)) : null;
+        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
         asked += 1;
         if (!ok.includes(topic || "miss")) wrong.push(`${who}: ${words} -> ${topic || "miss"} (want ${ok.join("|")})`);
-        if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either/, `${who}: ${words}`);
+        if (!topic) assert.match(got.note || got.text || "", /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
         else assert.doesNotMatch(got.text || "", /undefined|NaN|\[object Object|Morgan Hale|\+1 555/, `${who}: ${words}`);
         await chat.tick();
       }
@@ -2778,6 +2794,19 @@ const PLACE_WORDS = { harbourside: /\bharbou?rside\b/i, "old mill": /\bold mill\
 // Each question's answer or the honest note, as before, and two checks
 // more: a question naming one place is answered with that place's units
 // only, never another's; a time of day is never read as a temperature.
+// 3.50.0: rows written before an answer existed that now answers them
+// more fully, from the account's own data or the code: each also takes it.
+const NOW_BETTER = {
+  "what if I need more than 5 sensors on the trial": "trialunits", "how many units does the trial cover": "trialunits",
+  "how many fridges can I put on the trial": "trialunits", "how many freezers does the free trial allow": "trialunits",
+  "can I add more than 5 sensors on the trial": "trialunits", "can I set the fridge temperature from here": "control",
+  "please delete my account": "closeaccount",
+  "which freezer was coldest this week": "unitweek", "what was the warmest any fridge got this week": "unitweek",
+  "what was the highest temperature in the walk-in this week": "unitweek", "what was the coldest the ice cream freezer got this week": "unitweek",
+  "how cold did the ice cream freezer get this week": "unitweek", "highest temperature the bakery fridge hit this week": "unitweek",
+  "highest temp the bakery fridge hit this week": "unitweek", "Warmest the Harbourside walk-in got this week?": "unitweek",
+  "Warmest the Harbourside walk-in freezer got this week": "unitweek",
+};
 function scoreScoped(table, at) {
   const wrong = [];
   const pairs = new Set();
@@ -2790,10 +2819,11 @@ function scoreScoped(table, at) {
       const named = Object.keys(PLACE_WORDS).filter((p) => PLACE_WORDS[p].test(words));
       for (const who of Object.keys(at)) {
         const ok = String(typeof want === "string" ? want : (want[who] || want.all)).split("|")
-          .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x));
+          .map((x) => ((who === "v" && SIGNED_IN_ONLY.has(x)) || (who !== "v" && SIGNED_OUT_ONLY.has(x)) ? "miss" : x))
+          .concat(NOW_BETTER[words] && !(who === "v" && NOW_BETTER[words] === "unitweek") ? [NOW_BETTER[words]] : []);
         const chat = at[who]();
         const got = chat.send(words);
-        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") && got.label === "See it live" ? "demo" : null)) : null;
+        const topic = got.label ? (chat.given.answeredTopic() || (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : null)) : null;
         const text = got.text || got.note || "";
         asked += 1;
         if (!topic) missed += 1;
@@ -2807,7 +2837,7 @@ function scoreScoped(table, at) {
           const m = /^\*\*(-?[\d.]+)°/.exec(text);
           if (m && new RegExp(`\\b${m[1]}\\s?(?:am|pm|o'?clock)`, "i").test(words)) bad(who, words, topic, `read the time ${m[1]} as a temperature`);
         }
-        if (!topic) assert.match(text, /built-in answer|built in either/, `${who}: ${words}`);
+        if (!topic) assert.match(text, /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
         else assert.doesNotMatch(text, /undefined|NaN|\[object Object|Morgan Hale|\+1 555/, `${who}: ${words}`);
         await chat.tick();
       }
@@ -3047,9 +3077,10 @@ test("3.44.0: the reviewer's confident wrong answers are put right, on the real 
   assert.match(earlier.text, /^\*\*2 alerts in the last 7 days\*\*, 1 still open:/);
   assert.match(earlier.text, /Old Mill \/ Walk-in freezer/);
   // A place named is that place, with its own distinctive words.
+  // 3.50.0: from the unit's own week of readings now (the overview's week).
   const warmest = await ask(demo(), "Warmest the Harbourside walk-in freezer got this week");
-  assert.equal(warmest.topic, "week");
-  assert.match(warmest.text, /^No alert on \*\*Harbourside \/ Walk-in freezer\*\* at Juniper Harbourside in the last 7 days\./);
+  assert.equal(warmest.topic, "unitweek");
+  assert.match(warmest.text, /^\*\*Harbourside \/ Walk-in freezer\*\*'s warmest (?:in the last 7 days|since its first reading on [^*]+) was \*\*/);
   assert.doesNotMatch(warmest.text, /Old Mill \/|Commissary \//);
   const now = await ask(demo(), "Harbourside walk-in cooler right now");
   assert.match(now.text, /^At \*\*Juniper Harbourside\*\*:\n\n\*\*Harbourside \/ Walk-in cooler\*\* 3\d\.\d°F, fine\./);
@@ -4169,7 +4200,7 @@ test("3.47.0: the reviewer's confident wrong answers and misses are put right, t
   // Who can answer, by role, from the people who can sign in.
   const theo = await ask(demo(), "can theo answer alerts");
   assert.equal(theo.topic, "canrole");
-  assert.match(theo.text, /^\*\*Theo is a viewer\.\*\* A \*\*viewer\*\* sees everything but changes nothing: no \*\*I'm on it\*\*, no \*\*It's fixed\*\*, no limits\. To let Theo answer alerts in the console, an owner removes Theo under \*\*People who can sign in\*\* and adds them back as an operator\./);
+  assert.match(theo.text, /^\*\*Theo is a viewer\.\*\* A \*\*viewer\*\* sees everything but changes nothing: no \*\*I'm on it\*\*, no \*\*It's fixed\*\*, no limits\. To let Theo answer alerts in the console, an owner picks \*\*operator\*\* in the \*\*Role\*\* box beside Theo under \*\*People who can sign in\*\*/);
   assert.match(theo.text, /can still reply \*\*1\*\* to an alert text, or press 1 on the call/);
   assert.match((await ask(demo(), "can priya answer alerts")).text, /^\*\*Priya is an operator\.\*\* An \*\*operator\*\* answers alerts/);
   const theoToday = await ask(today(), "can theo answer alerts");
@@ -4219,7 +4250,7 @@ test("3.47.0: the reviewer's confident wrong answers and misses are put right, t
   }
   // A visitor's miss can still offer it.
   const visitor = v();
-  visitor.send("write me a poem about a cafe");
+  visitor.send("my cafe has two rooms");
   await visitor.tick();
   assert.ok(PANEL.cleanChips(visitor.given.chips(visitor.given.screen()), BASE + "/pricing").some((c) => /café/.test(c.label)));
 });
@@ -4598,7 +4629,7 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   assert.equal(call.topic, "calls");
   assert.match(call.text, /^\*\*Yes: the free trial includes 5 alert calls\*\*, so you can hear one\./);
   // 3.49.0: in plain words ("with **and ring the first person** ticked" read as garbled).
-  assert.match(call.text, /on the \*\*Team\*\* tab, tick \*\*and ring the first person\*\* beside \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
+  assert.match(call.text, /on the \*\*Team\*\* tab, tick the box “and ring the first person” next to \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
   assert.doesNotMatch(call.text, /Trial and Starter send texts/);
   for (const chat of [v(), trial(), demo()]) assert.doesNotMatch((await ask(chat, "will you call me at 3am")).text, /Trial and Starter send texts/);
   assert.match((await ask(v(), "does starter include phone calls")).text, /^\*\*No: Starter sends texts, not phone calls\.\*\*/);
@@ -4636,7 +4667,9 @@ test("3.48.0: the reviewer's confident wrong answers, partial answers and misses
   // The past, warmest or coldest: History, honestly; and a unit with no alert said so.
   assert.equal((await ask(today(), "what got warmest overnight")).topic, "overnight");
   const cold = await ask(demo(), "what was the coldest the ice cream freezer got this week");
-  assert.match(cold.text, /^No alert on \*\*Harbourside \/ Ice-cream freezer\*\* in the last 7 days\. So it never stayed out of range long enough to alert\./);
+  // 3.50.0: the unit's own coldest of the week, from the overview's week.
+  assert.equal(cold.topic, "unitweek");
+  assert.match(cold.text, /^\*\*Harbourside \/ Ice-cream freezer\*\*'s coldest (?:in the last 7 days|since its first reading on [^*]+) was \*\*0\.8°F\*\*/);
   // The rest of the transcripts.
   assert.match((await ask(demo(), "what did that alert cost us")).text, /^What an alert cost is what your team wrote down/);
   assert.match((await ask(demo(), "what's our average response time to alerts")).text, /^\*\*On average, 7 minutes from an alert opening to someone pressing I'm on it\*\*/);
@@ -5024,7 +5057,7 @@ test("3.49.0: the reviewer's confident wrong answers, partial answers and misses
   assert.match(limits.text, /^\*\*An operator or an owner\*\* can change a unit's limit/);
   assert.match((await ask(v(), "switch monthly to yearly later")).text, /\*\*Switch to yearly at renewal\*\* under \*\*Your agreement\*\* on the \*\*Money\*\* tab/);
   const ring = await ask(trial(), "can I try the phone call");
-  assert.match(ring.text, /tick \*\*and ring the first person\*\* beside \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
+  assert.match(ring.text, /tick the box “and ring the first person” next to \*\*Send a test alert\*\*, then press \*\*Send a test alert\*\*/);
   assert.doesNotMatch(ring.text, /with \*\*and ring the first person\*\* ticked|once you've signed up/);
   // A named person on the account.
   const theo = await ask(owner(), "what does theo do here");
@@ -5081,4 +5114,455 @@ test("3.49.0: the reviewer's confident wrong answers, partial answers and misses
   const near = miss.given.chips(miss.given.screen()).map((c) => c.label);
   assert.deepEqual(J(near), ["Can I pause alerts?", "Can I stop one unit alerting while it's cleaned?"]);
   await miss.tick();
+});
+// Round 27's table: written before anything was changed, and scored as it
+// stood (CHANGELOG 3.50.0), in four places: a visitor (/pricing), the
+// demo's paying owner on the console, the same owner on /today (with the
+// same account data), and a business on the trial. An id that needs the
+// business's own data is the honest note where Pilot can't see any.
+const OWN_DATA27 = new Set(["lossnote", "bill", "week", "warmest", "sites", "pastalert", "usage", "worstsite", "canrole", "person", "overnight", "unitweek"]);
+const P27 = { v: "miss", t: "person|miss", all: "person" };
+const CAN27 = { v: "roles|miss", t: "canrole|roles|miss", all: "canrole" };
+const MOST27 = { v: "miss", t: "worstsite|miss", all: "worstsite" };
+const MOSTQ27 = { v: "miss", all: "worstsite|miss" };
+const BUST = "bust";
+const HACK = "security";
+const NARROW = "narrowrole";
+const STOPPAY = "lapse";
+const CTRL = "control";
+const CLOSE27 = "closeaccount";
+const CARD = "paycard";
+const TRIALCAP = { v: "trialunits|trial", all: "trialunits" };
+const STARTER27 = "starter";
+const ESC27 = { v: "escalate|ifwarm", t: "escalate", all: "escalate" };
+const WEEKU = { v: "miss", t: "unitweek|history|miss", all: "unitweek" };
+const CELLAR = "nonfridge";
+const AFTER27 = "trialafter";
+const OFF = "miss";
+const ROUND27 = [
+  // 1. The same owner on /today and the console: people, roles, the rotation, the bill.
+  ["who's theo", P27], ["who is priya", P27], ["whos ade", P27], ["what does priya do here", P27],
+  ["tell me about theo", P27], ["what's morgan's role", P27], ["is theo on our account", P27],
+  ["is theo allowed to answer alerts", CAN27], ["can priya change the limits", CAN27], ["can theo close an alert", CAN27],
+  ["who is on call tonight", { v: "oncall|miss", all: "oncall" }], ["who's on call this week", { v: "oncall|miss", all: "oncall" }],
+  ["who takes over on call next", { v: "oncall|calls|miss", all: "oncall|calls" }],
+  ["who gets texted if nobody answers", "calls"], ["if no one replies who gets phoned", "calls"],
+  ["what plan are we on", { v: "miss|plan|price", t: "bill|trial|trialend", all: "bill" }],
+  ["how much do we pay each month", { v: "price|miss", t: "bill|trial|trialend|price", all: "bill" }],
+  ["when is our next bill", { v: "miss", t: "bill|trialend|miss", all: "bill" }],
+  ["do you guys also look after pharmacies", "pharmacy|sector"], ["do you do pharmacies as well", "pharmacy|sector"],
+  ["could a chemist use this", "pharmacy|sector"],
+  ["how many fridges at old mill", { v: "miss", t: "sites|miss", all: "sites" }],
+  ["which site has had the most alerts", MOST27], ["warmest fridge last night", { v: "miss|history", t: "overnight|miss|history", all: "overnight" }],
+  ["who closed the last alert", { v: "miss", t: "week|pastalert|miss", all: "week|pastalert" }],
+  ["is the bakery fridge still too warm", { v: "miss|status", t: "status|alarm|miss", all: "status|alarm|alert" }],
+  // 2. A key idea the answer must carry: most and least.
+  ["which unit has had the most alerts", MOST27], ["which fridge alarms the most", MOST27],
+  ["which of our fridges gives the most trouble", MOST27], ["what freezer has gone off most often", MOST27],
+  ["which unit has the most alarms this month", MOST27], ["which cooler is the worst for alerts", MOST27],
+  ["which unit has had the fewest alerts", MOSTQ27], ["rank our fridges by number of alerts", MOSTQ27],
+  ["what's our most reliable fridge", MOSTQ27], ["which fridge never alerts", MOSTQ27],
+  ["compare the bakery fridge with the pastry fridge", "miss"], ["is old mill better than harbourside", { v: "miss", all: "worstsite|miss" }],
+  ["how many alerts in total this month", { v: "miss", all: "week|miss" }],
+  // Going bust.
+  ["what if your company goes bust, do i lose my records", BUST], ["what happens to my data if kryozyn goes out of business", BUST],
+  ["if you shut down do i lose all my readings", BUST], ["are my logs safe if you go bankrupt", BUST],
+  ["what if mtrx horizyn folds", BUST], ["if you stop trading can i still get my data", BUST],
+  ["what happens if you disappear one day", BUST], ["if the company closes down will the alerts stop", BUST],
+  ["do i lose everything if you go under", BUST], ["will my records vanish if your business fails", BUST],
+  ["what if you go into administration", BUST], ["are you going to be around in five years", BUST],
+  ["what happens if the startup runs out of money", BUST], ["if kryozyn shuts down what happens to my temperature logs", BUST],
+  // A hack.
+  ["is my data safe if someone hacks my fridge", HACK, "-"], ["what if someone hacks the sensor", HACK],
+  ["can hackers get into my account through a sensor", HACK], ["can a cyber attack on my fridge controls stop your alerts", HACK],
+  ["if my fridge gets hacked will you notice", HACK], ["are you protected against cyber attacks", HACK],
+  ["what if hackers warm up my freezers like in france", HACK], ["could someone hack kryozyn and turn off my alarms", HACK],
+  ["is the system secure from hackers", HACK], ["what stops an attacker faking the readings", HACK],
+  // Only, and nothing else.
+  ["can our bookkeeper get in to see invoices but nothing else", NARROW], ["can my accountant see only the bills", NARROW],
+  ["is there a billing only login", NARROW], ["can i give someone access to just the invoices", NARROW],
+  ["can i make a login that only sees the temperatures", NARROW], ["is there a read only role for our bookkeeper", NARROW],
+  ["can someone see the bills without seeing the fridges", NARROW], ["can i restrict what a staff member sees", NARROW],
+  ["can a manager only see one site", "sitescope"], ["can the harbourside chef see only harbourside", "sitescope"],
+  // Stopping paying.
+  ["what if we just stopped paying you for a couple of months", STOPPAY], ["what happens if we skip a payment", STOPPAY],
+  ["if i don't pay this month do the alerts stop", STOPPAY], ["what if our card bounces", STOPPAY],
+  ["what happens if we stop paying for a few months", STOPPAY], ["if i stop paying will my fridges still be watched", STOPPAY],
+  ["we can't afford to pay for two months what happens", { v: "lapse|pause", all: "lapse|pause" }], ["what if we just never pay the invoice", STOPPAY],
+  // Turning a fridge colder.
+  ["can it turn my fridge colder by itself", CTRL, "No"], ["can kryozyn adjust the thermostat", CTRL, "No"],
+  ["will it switch the freezer back on if it fails", CTRL, "No"], ["does it control the compressor", CTRL, "No"],
+  ["can you remotely cool down my walk in", CTRL, "No"], ["if the fridge warms up will kryozyn fix it automatically", CTRL],
+  ["can i set the fridge temperature from the app", CTRL], ["does this replace my fridge's controller", CTRL, "No"],
+  ["can it defrost my freezer for me", CTRL, "No"], ["can you turn the fridge down a few degrees from here", CTRL, "No"],
+  // 3. Partials: other trades.
+  ["could a florist use it", "sector"], ["is it only for restaurants or could a florist use it", "sector|cafe"],
+  ["do you work with flower shops", "sector"], ["does it work for an ice cream shop", "sector"],
+  ["do you cover breweries", "sector"], ["can a school canteen use it", "sector|cafe"],
+  ["would a vet clinic use this", "pharmacy|sector"], ["would this work for a tattoo studio", "cafe|nonfridge|miss"],
+  // Proof for an insurer for a month with no data.
+  ["i need the proof for my insurer for last month", { v: "proof", all: "proof" }], ["proof of monitoring for october please", "proof"],
+  ["can i get last month's report for the insurance company", "proof"], ["my insurer wants proof for september", "proof"],
+  // A number checked as the server would.
+  ["my cook's number is 07700 900456 will that work", "number"], ["will 07700 900888 work for texts", "number"],
+  ["is +44 7700 900123 ok as a number", "number"], ["my chef's mobile is 312 555 0142, is that right", "number"],
+  ["can i use 020 7946 0000", "number|anyphone"],
+  // Hearing a call.
+  ["if i tick ring the first person when testing what actually happens", "calls|testalert"], ["how do i hear a test call", "calls|testalert"],
+  // The trial's end.
+  ["what will it cost per month after the trial", AFTER27], ["what happens on the day my trial runs out", { v: "trialafter|trialend", all: "trialafter|trialend" }],
+  ["will the alarms keep working if i dont pick a plan after the trial", { v: "trialafter|lapse", all: "trialafter|lapse" }],
+  ["how much do i pay once the 14 free days are over", AFTER27], ["price after the free trial", AFTER27],
+  ["what's the monthly cost when the trial ends", AFTER27], ["after 14 days how much", AFTER27],
+  ["hw much 4 3 fridges in 1 shop", "quote"], ["how much for 3 fridges in one shop", "quote"],
+  ["what do i pay after the trial for 2 fridges", "quote|trialafter"],
+  // A cellar, a wine room, a flower cooler.
+  ["would this work for a pub beer cellar", CELLAR], ["can i use it in my wine room", CELLAR],
+  ["can it watch a beer cellar", CELLAR], ["will it work for a flower cooler", CELLAR],
+  ["can i monitor a cigar humidor", CELLAR], ["can it monitor a server room", CELLAR],
+  ["could i use it for a cheese cave", CELLAR], ["does it work for a cellar that should stay at 12 degrees", CELLAR],
+  // A plan for a number.
+  ["which plan for a small bakery with 4 fridges", "plan|quote"], ["which plan suits me with just 2 fridges", "plan|quote"],
+  ["what plan for a cafe with 5 fridges", "plan|quote"], ["best plan for one shop with 3 freezers", "plan|quote"],
+  // Two people at once.
+  ["can two people get the call at the same time", "calls"], ["do all my staff get the text at once", "calls|team"],
+  ["does everyone get phoned at the same time", "calls"], ["will it ring two phones together", "calls"],
+  // Who else gets it.
+  ["if i miss the text who else gets it", "calls"], ["if i don't answer who's next", "calls"],
+  ["who gets it if i ignore the alert", "calls"], ["if i sleep through the text who else is told", "calls"],
+  // 4. Honest misses that now get answers: the price after the trial.
+  ["how much will i pay once the trial is over", AFTER27], ["cost after the 14 days", AFTER27],
+  // Turning colder is above; the country and EU storage.
+  ["which country are my readings stored in", "datawhere"], ["is our data kept in the eu", "datawhere"],
+  ["are your servers in europe", "datawhere"], ["do you keep the data in the uk", "datawhere"],
+  ["where do you store our temperature data", "datawhere"], ["is my data stored in america", "datawhere"],
+  // Coldest and warmest this week for a named unit.
+  ["what was the coldest the ice cream freezer got this week", WEEKU], ["how warm did the bakery fridge get this week", WEEKU],
+  ["what's the highest the walk-in cooler at harbourside has been this week", WEEKU], ["lowest reading on the dairy cooler in the last 7 days", WEEKU],
+  ["warmest the old mill bar fridge got this week", WEEKU], ["how cold did the blast chiller get this week", WEEKU],
+  // Still warm in an hour.
+  ["if the bakery fridge is still warm in an hour what happens next", ESC27], ["what happens if nobody fixes the fridge for an hour", ESC27],
+  ["if the alert stays open all night what happens", ESC27], ["what happens after the call if it's still warm", ESC27],
+  ["if no one acts on the alert what do you do next", ESC27], ["does it keep texting if the fridge stays warm", ESC27],
+  // Closing the account for good.
+  ["how do i close our account for good", CLOSE27], ["how do i delete my account", CLOSE27],
+  ["i want to close my kryozyn account permanently", CLOSE27], ["how do i shut down our account completely", CLOSE27],
+  ["can i delete all my data and leave", CLOSE27], ["how do we end everything and remove our account", CLOSE27],
+  // Paying by card.
+  ["can i pay by card", CARD], ["do you take credit cards", CARD], ["how do i pay the bill", CARD],
+  ["can i pay with visa", CARD], ["do you accept bank transfer", CARD], ["how do we pay you", CARD],
+  // What to do first.
+  ["what should i be doing first", { v: "next|steps", all: "next" }], ["where do i start", { v: "next|steps", all: "next" }],
+  ["what's my first step", { v: "next|steps", all: "next" }], ["what do i do now i've signed up", { v: "next|steps|signup", all: "next" }],
+  // The cheap plan.
+  ["is the cheap plan any good", STARTER27, "-"], ["is starter worth it", STARTER27], ["what's the catch with starter", STARTER27],
+  ["what do i miss out on with starter", STARTER27], ["is the $59 plan enough for a cafe", STARTER27],
+  ["what's the downside of the starter plan", STARTER27],
+  // A 6th sensor on the trial.
+  ["can i add a 6th sensor during the trial", TRIALCAP, "No"], ["how many sensors can i use on the trial", TRIALCAP],
+  ["what if i need more than 5 sensors in my trial", TRIALCAP], ["is the trial limited to 5 fridges", TRIALCAP],
+  ["can the free trial take 8 sensors", TRIALCAP, "No"],
+  // Off-topic: a plain "outside what I can help with".
+  ["whats the weather like in paris today", OFF], ["who won the football last night", OFF], ["tell me a joke", OFF],
+  ["what's the capital of spain", OFF], ["can you write me a poem", OFF], ["what time is it in tokyo", OFF],
+  ["how do i make sourdough", OFF], ["what's bitcoin worth", OFF], ["recommend a good film", OFF],
+  ["translate hello into french", OFF], ["what is 17 times 23", OFF], ["who is the president", OFF],
+  // More of the key ideas, other words.
+  ["what if you lot go bust", BUST], ["if you go bust what happens to my alerts", BUST],
+  ["can someone hack my freezer through kryozyn", HACK], ["what if a hacker gets my sensor key", HACK],
+  ["can a viewer see bills but not change anything", { v: "roles|narrowrole", all: "roles|narrowrole|canrole" }],
+  ["can i add our accountant just for the invoices", NARROW], ["stop paying for a while, what happens", STOPPAY],
+  ["can kryozyn make the freezer colder", CTRL, "No"], ["can it switch my fridge off", CTRL, "No"],
+  ["which fridge has had the most problems", MOST27], ["which unit alerts least", MOSTQ27],
+  ["what's the most alerts one fridge has had", MOST27],
+  // Still more, written with the rest before anything changed.
+  ["who is theo on our team", P27], ["what's priya's job on the account", P27],
+  ["does ade get the alert texts", { v: "miss", t: "person|team|miss", all: "person" }], ["who is morgan", P27],
+  ["what can theo do", CAN27], ["is priya an owner", CAN27],
+  ["who's covering on call tomorrow", { v: "oncall|miss", all: "oncall" }], ["what do we owe you right now", { v: "miss", t: "bill|trial|miss", all: "bill" }],
+  ["any unpaid invoices", { v: "miss", t: "bill|miss", all: "bill" }], ["how many sensors are we using", { v: "miss", all: "usage" }],
+  ["do you support a pharmacy as well as restaurants", "pharmacy|sector"], ["if i stopped paying would you cut us off", STOPPAY],
+  ["what if you guys shut up shop", BUST], ["what if the company behind this closes", BUST],
+  ["could a hacker change my fridge temperature through you", HACK, "No"], ["is it hackable", HACK],
+  ["can the cleaner get a login that only shows the cleaning stuff", NARROW], ["can i limit a user to just viewing reports", NARROW],
+  ["does it adjust the fridge when it gets warm", CTRL, "No"], ["will it turn the cooling up for me", CTRL, "No"],
+  ["which unit trips most", MOST27], ["which freezer is our most problematic", MOST27],
+  ["the ice cream freezer, coldest reading this week?", WEEKU], ["what range has the walk-in freezer at old mill been in this week", WEEKU],
+  ["what's the next step if the pastry fridge stays warm", ESC27], ["what happens if an alert is ignored for hours", ESC27],
+  ["i want to cancel and delete everything", CLOSE27], ["remove our business from kryozyn entirely", CLOSE27],
+  ["can i pay with apple pay", CARD], ["do you do direct debit", CARD],
+  ["is the starter plan good enough for a small cafe", STARTER27], ["can i add more than five sensors on the free trial", TRIALCAP, "No"],
+  ["who is the best chef in london", OFF], ["write me an email to my landlord", OFF],
+  // Plain things that must stay right.
+  ["how do i change my password", { v: "pwchange|password", all: "pwchange" }], ["can i download all our data", "export"],
+  ["can i pause for the winter", "pause"], ["do you take a cut of savings", "commission"],
+  ["is there a setup fee", "fees"], ["can i cancel any time", "cancel"],
+  ["how fast will i know if my freezer breaks at 3am", "speed|ifwarm|calls"], ["does it work on a flip phone", "anyphone"],
+  ["what's the difference between starter and growth", "plan|starter"], ["which plan has phone calls", "calls|plan"],
+  ["can i see temperatures in celsius", "celsius"], ["how do i rename the walk in cooler", "rename"],
+  ["how do i add my head chef so she gets alerts", "team"], ["can the alerts come through whatsapp", "channels"],
+  ["how do i get the log for the inspector", "log"], ["is there an app", "app"],
+  ["what sensors should i buy", "sensors"], ["is my data sold to anyone", "privacy", "No"],
+];
+
+const ROUND27_AT = {
+  v: () => chatAt("/pricing", { signedIn: false }),
+  o: () => chatAt("/console", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
+    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_FIXTURE.alert_list }),
+  y: () => chatAt("/today", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
+    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_FIXTURE.alert_list }),
+  t: () => chatAt("/console", { overview: bigOverview({ trial: true }) }),
+};
+function perPlace27(table) {
+  return table.map(([words, want, lead]) => {
+    const per = {};
+    for (const who of Object.keys(ROUND27_AT)) {
+      const raw = String(typeof want === "string" ? want : (want[who] || want.all));
+      per[who] = raw.split("|").map((x) => (who === "v" && OWN_DATA27.has(x) ? "miss" : x)).join("|");
+    }
+    return lead ? [words, per, lead] : [words, per];
+  });
+}
+
+test("3.50.0: round 27's table: the same answers on /today as the console, the key idea a question turns on, the partials and the misses, never a confident wrong answer", async () => {
+  assert.ok(ROUND27.length >= 250, String(ROUND27.length));
+  const restore = pinClock(PINNED_NOW);
+  try {
+    const { wrong, asked, missed, right, confident } = await scoreLeads(perPlace27(ROUND27), ROUND27_AT);
+    if (process.env.PILOT_SCORE) console.log(`ROUND27 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+    assert.deepEqual(wrong, []);
+  } finally { restore(); }
+});
+
+test("3.50.0: the same owner gets the same answer on /today as on the console, for every question in round 27", async () => {
+  const restore = pinClock(PINNED_NOW);
+  try {
+    const differ = [];
+    for (const [words] of ROUND27) {
+      const a = ROUND27_AT.o(); const ga = a.send(words); const ia = ga.label ? a.given.answeredTopic() : null; await a.tick();
+      const b = ROUND27_AT.y(); const gb = b.send(words); const ib = gb.label ? b.given.answeredTopic() : null; await b.tick();
+      if (ia !== ib) differ.push(`${words}: console ${ia}, today ${ib}`);
+    }
+    assert.deepEqual(differ, []);
+    // The answers themselves: names from the account, on both.
+    for (const at of [ROUND27_AT.o, ROUND27_AT.y]) {
+      const chat = at();
+      const theo = chat.send("who's theo");
+      assert.equal(chat.given.answeredTopic(), "person");
+      assert.match(theo.text, /^\*\*Theo is a viewer\*\* on your account/);
+      await chat.tick();
+      const next = chat.send("who gets texted if nobody answers");
+      assert.match(next.text, /^Right now an alert text goes to \*\*Morgan\*\*/);
+      await chat.tick();
+      const bill = chat.send("what plan are we on");
+      assert.match(bill.text, /Growth: \$447 a month/);
+      await chat.tick();
+    }
+  } finally { restore(); }
+});
+
+test("3.50.0: an answer that leaves out the idea a question turns on gives way to the honest note", () => {
+  const chat = ROUND27_AT.o();
+  // The gate itself: each idea, and an answer that doesn't carry it.
+  for (const [words, not] of [["which unit has had the most alerts", "alarm"], ["what if your company goes bust", "retention"],
+    ["is my data safe if someone hacks my fridge", "privacy"], ["can our bookkeeper see invoices but nothing else", "bill"],
+    ["what if we stopped paying you", "price"], ["can it turn my fridge colder by itself", "status"]]) {
+    const id = chat.given.topicFor(words);
+    assert.notEqual(id, not, words);
+    assert.ok(id === null || !["alarm", "retention", "privacy", "bill", "price", "status"].includes(id), `${words}: ${id}`);
+  }
+});
+
+test("3.50.0: the reviewer's confident wrong answers, partial answers and misses are put right, true to the code", async () => {
+  const restore = pinClock(PINNED_NOW);
+  const ask = async (chat, words) => { const got = chat.send(words); const topic = got.label ? chat.given.answeredTopic() : null; const text = got.promise ? await got.promise : (got.text || got.note || ""); await chat.tick(); return { topic, text }; };
+  const v = ROUND27_AT.v;
+  const owner = ROUND27_AT.o;
+  const today = ROUND27_AT.y;
+  const trial = ROUND27_AT.t;
+  try {
+    // 1. /today, as the console.
+    assert.equal((await ask(today(), "who's theo")).topic, "person");
+    assert.match((await ask(today(), "do you guys also look after pharmacies")).text, /^\*\*Pharmacies: \$199 a month per pharmacy\*\*/);
+    const stop = await ask(today(), "what if we just stopped paying you for a couple of months");
+    assert.equal(stop.topic, "lapse");
+    assert.match(stop.text, /^\*\*A late bill never switches alerts off while your agreement runs, and yours is running\.\*\*/);
+    assert.match(stop.text, /The account pause, for 1, 2 or 3 months, stops the bills and the alerts/);
+    assert.doesNotMatch(stop.text, /Starter \$59 a month, up to 3/);
+    // 2. The key idea: most alerts by unit, a billing-only login, going bust, a hack.
+    const most = await ask(owner(), "which unit has had the most alerts");
+    assert.equal(most.topic, "worstsite");
+    assert.match(most.text, /^\*\*A tie\*\*: Commissary \/ Prep fridge, bakery and Old Mill \/ Walk-in freezer, with 1 alert each in the last 30 days\./);
+    const books = await ask(owner(), "can our bookkeeper get in to see invoices but nothing else");
+    assert.equal(books.topic, "narrowrole");
+    assert.match(books.text, /^\*\*There's no role that sees only part of the console: no billing-only or invoices-only login\.\*\*/);
+    assert.match(books.text, /A \*\*viewer\*\* sees everything but changes nothing: the fridges, the readings, the alerts, the bills/);
+    const bust = await ask(v(), "what if your company goes bust, do i lose my records");
+    assert.equal(bust.topic, "bust");
+    assert.match(bust.text, /^\*\*The agreements don't say what happens to your records if the company stops trading/);
+    assert.match(bust.text, /\*\*Download everything\*\*/);
+    assert.doesNotMatch(bust.text, /13 months|Readings:/);
+    const hack = await ask(trial(), "is my data safe if someone hacks my fridge");
+    assert.equal(hack.topic, "security");
+    assert.doesNotMatch(hack.text, /^(?:\*\*)?Yes\b/);
+    assert.match(hack.text, /separate wireless sensor in each fridge, not the fridge's controls/);
+    assert.match(hack.text, /It can't stop an attack/);
+    // 3. Partials.
+    assert.match((await ask(v(), "is it only for restaurants or could a florist use it")).text, /Florists are one of them: \[Kryozyn for florists\]\(\/for\/florists\)/);
+    const proof = await ask(owner(), "i need the proof for my insurer for last month");
+    assert.equal(proof.topic, "proof");
+    assert.match(proof.text, /^\*\*There's no data for October 2026: monitoring began on Nov \d+, 2026\*\*/);
+    assert.doesNotMatch(proof.text, /No alert in October/);
+    const cook = await ask(owner(), "my cook's number is 07700 900456 will that work");
+    assert.equal(cook.topic, "number");
+    assert.match(cook.text, /^\*\*07700 900456\*\* would be refused as typed: your business's country is \*\*the United States\*\*/);
+    assert.match(cook.text, /in the United Kingdom it would be saved as \*\*\+44 7700 900456\*\*/);
+    const ring = await ask(owner(), "if i tick ring the first person when testing what actually happens");
+    assert.match(ring.text, /tick the box “and ring the first person” next to \*\*Send a test alert\*\*/);
+    const cost = await ask(trial(), "what will it cost me per month when the trial finishes");
+    assert.equal(cost.topic, "trialafter");
+    assert.match(cost.text, /^\*\*After the free trial: Starter, \$59 a month/);
+    assert.match(cost.text, /still watched, alerts and all, for 14 more days/);
+    const ends = await ask(chatAt("/console", { overview: realDemo({ trial: true }) }), "what happens on the day my trial runs out");
+    assert.match(ends.text, /for 14 more days/);
+    const cellar = await ask(trial(), "would this work for a pub beer cellar");
+    assert.equal(cellar.topic, "nonfridge");
+    assert.match(cellar.text, /\*\*Change limit\*\* on its card/);
+    const bakery = await ask(v(), "which plan would you pick for a small bakery with 4 fridges");
+    assert.match(bakery.text, /^\*\*With 4 fridges or freezers: Growth, \$149 a month\.\*\* Starter stops at 3 units/);
+    const two = await ask(v(), "can two people get the call at the same time");
+    assert.match(two.text, /the text goes to everyone on call at once; the calls go one at a time, in order/);
+    const missed = await ask(owner(), "if i miss the text who else gets it");
+    assert.equal(missed.topic, "calls");
+    assert.match(missed.text, /\*\*Right now the text goes to Morgan alone\*\*/);
+    assert.match(missed.text, /\*\*Priya\*\* takes over at the hand-over/);
+    // 4. The misses, answered.
+    assert.equal((await ask(v(), "how much will I pay once the 14 free days are over")).topic, "trialafter");
+    const shop = await ask(v(), "hw much 4 3 fridges in 1 shop");
+    assert.match(shop.text, /^\*\*3 fridges: Starter, \$59 a month\.\*\*/);
+    const colder = await ask(v(), "can it turn my fridge colder by itself");
+    assert.equal(colder.topic, "control");
+    assert.match(colder.text, /^\*\*No\. Kryozyn never controls a fridge: it only reads\.\*\*/);
+    assert.equal((await ask(v(), "which country are my temperature readings stored in")).topic, "datawhere");
+    const week = await ask(owner(), "what was the coldest the ice cream freezer got this week");
+    assert.equal(week.topic, "unitweek");
+    assert.match(week.text, /^\*\*Harbourside \/ Ice-cream freezer\*\*'s coldest .+ was \*\*0\.8°F\*\*/);
+    const hour = await ask(today(), "if the bakery fridge is still warm in an hour what happens next");
+    assert.equal(hour.topic, "escalate");
+    assert.match(hour.text, /^\*\*Commissary \/ Prep fridge, bakery\*\* has an open alert now/);
+    assert.match(hour.text, /\*\*It stays one alert\.\*\*/);
+    const close = await ask(today(), "how do i close our account for good");
+    assert.equal(close.topic, "closeaccount");
+    assert.match(close.text, /\*\*Cancel my plan\*\*[\s\S]*\*\*Delete everything\*\*/);
+    assert.equal((await ask(trial(), "can i pay by card")).topic, "paycard");
+    const card = await ask(chatAt("/pricing", { signedIn: false, data: { payLink: "yes", payTransfer: "yes" } }), "can i pay by card");
+    assert.match(card.text, /^\*\*Yes: each bill says how to pay: by bank transfer first, with the details on it, or by card through the link on it/);
+    assert.equal((await ask(trial(), "what should i be doing first")).topic, "next");
+    const cheap = await ask(v(), "is the cheap plan any good");
+    assert.equal(cheap.topic, "starter");
+    assert.match(cheap.text, /^\*\*Starter, \$59 a month, is the whole alarm for one small place/);
+    const sixth = await ask(trial(), "can i add a 6th sensor during the trial");
+    assert.equal(sixth.topic, "trialunits");
+    assert.match(sixth.text, /^\*\*No: the free trial lasts 14 days for up to 5 sensors\.\*\* A 6th is refused/);
+    const weather = await ask(v(), "whats the weather like in paris today");
+    assert.equal(weather.topic, null);
+    assert.match(weather.text, /^That's outside what I can help with/);
+    assert.doesNotMatch(weather.text, /two closest/);
+    // Off-topic: the page's usual first questions under it.
+    const off = v();
+    off.send("tell me a joke");
+    const near = off.given.chips(off.given.screen()).map((c) => c.label);
+    assert.deepEqual(J(near), ["See it live", "What does it cost?"]);
+    await off.tick();
+  } finally { restore(); }
+});
+// Round 27's unseen batch: written after the table above passed, scored
+// once as it stood (CHANGELOG 3.50.0), then put right where it missed.
+const UNSEEN27 = [
+  // The same owner on /today: people, the rotation, the bill.
+  ["tell me who priya is", P27], ["whats theos role on here", P27], ["is ade one of ours", { v: "miss", t: "person|miss", all: "person|miss" }],
+  ["can theo press im on it", CAN27], ["who's on call right now", { v: "oncall|miss", all: "oncall" }],
+  ["who's after morgan on the rota", { v: "oncall|calls|miss", all: "oncall|calls" }], ["what are we billed each month", { v: "price|miss", t: "bill|trial|trialend|price", all: "bill" }],
+  ["do you cover chemists too", "pharmacy|sector"], ["how many units does harbourside have", { v: "miss", t: "sites|miss", all: "sites" }],
+  // Most and least, other words.
+  ["which of our fridges alarms most often", MOST27], ["the unit that keeps alerting, which one is it", MOSTQ27],
+  ["which freezer causes us the most alerts", MOST27], ["what's our least reliable fridge", MOSTQ27],
+  ["which cooler has been the most trouble this month", MOST27], ["has any fridge had more alerts than the others", MOSTQ27],
+  ["which unit is best behaved", { v: "miss", all: "worstsite|miss" }], ["rank the freezers by how often they alarm", MOSTQ27],
+  // Going bust, other words.
+  ["if kryozyn goes under what happens to our logs", BUST], ["what if you go bankrupt next year", BUST],
+  ["will my data survive if you shut up shop", BUST], ["what happens if the company folds", BUST],
+  ["are you financially stable, what if you fail", BUST], ["if you went out of business could i still get my records", BUST],
+  ["what happens to my alerts if kryozyn stops trading", BUST], ["is there a plan if your firm goes bust", BUST],
+  // A hack, other words.
+  ["could someone hack in and switch off my alarms", HACK], ["what if my sensor gets hacked", HACK],
+  ["are you safe from cyber criminals", HACK], ["what if someone tampers with the sensor", HACK],
+  ["can a hacker see my temperatures", HACK], ["is the fridge data safe from hackers", HACK],
+  ["what happens if attackers take over my fridge controls", HACK], ["could ransomware stop the texts", HACK],
+  // Only, and nothing else, other words.
+  ["can i give my accountant a login just for bills", NARROW], ["is there a finance only role", NARROW],
+  ["can someone view invoices without seeing the temperatures", NARROW], ["can i restrict a user to read only", NARROW],
+  ["a login for my bookkeeper that only shows payments?", NARROW], ["can i limit what my staff can see", NARROW],
+  ["can the old mill manager only see old mill", "sitescope"],
+  // Stopping paying, other words.
+  ["what if we miss a payment", STOPPAY], ["what happens if our card is declined", STOPPAY],
+  ["if we don't pay the bill on time what happens", STOPPAY], ["suppose i stopped paying for three months", STOPPAY],
+  ["do the alerts stop if a payment fails", STOPPAY, "No"],
+  // A fridge colder, other words.
+  ["can kryozyn cool the walk in down for me", CTRL, "No"], ["will it turn my freezer back on if it trips", CTRL, "No"],
+  ["can it control the thermostat remotely", CTRL, "No"], ["does kryozyn fix a warm fridge automatically", CTRL, "No"],
+  ["can it make the fridge colder when it's hot out", CTRL, "No"], ["does it adjust the cooling by itself", CTRL],
+  // Other trades and rooms.
+  ["do you do flower shops", "sector"], ["could a brewery use this", "sector"], ["what about an ice cream parlour", "sector|cafe|miss"],
+  ["will it watch a wine cellar", CELLAR], ["can it monitor a beer cellar at 12c", CELLAR], ["could it watch a server cupboard", CELLAR],
+  // Proof for a month.
+  ["proof of monitoring for last month for our insurer", "proof"], ["insurer needs a report for august", "proof"],
+  ["can i send my insurance company the report for this month", "proof"],
+  // A number checked.
+  ["is 07911 123456 a good number to use", "number"], ["will +1 312 555 0142 work for alerts", "number"],
+  ["my manager's mobile is 0412 345 678, is that ok", "number"], ["is +44 (0) 7700 900123 ok", "number"],
+  // The trial's end and its price.
+  ["how much is it once the free trial is done", AFTER27], ["what's the price per month after my trial", AFTER27],
+  ["after the free period what will i be charged", AFTER27], ["when my trial ends how much do i pay", AFTER27],
+  ["how much 4 2 fridges", "quote"], ["price for 5 fridges in one cafe", "quote"],
+  // A plan for a number.
+  ["which plan for a deli with 2 fridges", "plan|quote"], ["best plan for a restaurant with 6 fridges", "plan|quote"],
+  ["what plan if i have 12 fridges in one place", "plan|quote"],
+  // Two phones, who else.
+  ["do two phones ring at the same time", "calls"], ["are calls made to everyone at once", "calls"],
+  ["if i ignore the text who else gets told", "calls"], ["who gets it if i miss the alert", "calls"],
+  // A unit's week.
+  ["coldest the dairy cooler got this week", WEEKU], ["what's the warmest the pastry fridge got in the last 7 days", WEEKU],
+  ["how high did the old mill walk-in freezer go this week", WEEKU], ["lowest temp on the blast chiller this week", WEEKU],
+  // Still warm later.
+  ["what happens if the alert is ignored all night", ESC27], ["if no one fixes the freezer what do you do", ESC27],
+  ["if the walk-in stays warm for hours what happens", ESC27],
+  // Closing for good, paying.
+  ["how do i permanently delete our account", CLOSE27], ["i want to delete our business account", CLOSE27],
+  ["can i close the account and wipe everything", CLOSE27], ["can i pay with mastercard", CARD],
+  ["what payment methods do you take", CARD], ["can i pay by bank transfer", CARD],
+  // First steps, Starter, the trial's sensors.
+  ["what's the first thing i should do", { v: "next|steps", all: "next" }], ["is starter enough for a small coffee shop", STARTER27],
+  ["what's the catch with the 59 dollar plan", STARTER27], ["can i connect 7 sensors on the trial", TRIALCAP, "No"],
+  ["what if i have more than five fridges during the trial", TRIALCAP],
+  // Off-topic.
+  ["what's the weather tomorrow", OFF], ["tell me a funny joke", OFF], ["who won the cricket", OFF],
+  ["recommend a movie for tonight", OFF], ["what's 12 times 12", OFF], ["write a poem about cheese", OFF],
+  ["what's the price of bitcoin", OFF], ["best pizza in chicago", OFF],
+  // Plain things that must stay right.
+  ["how do i change the limit on the walk-in", "limit|limitnow"], ["can i pause alerts for christmas", "pause"],
+  ["do you sell sensors", "sensors"], ["is my data sold", "privacy", "No"],
+  ["how long is the free trial", "trial|trialend"], ["what happens if the wifi goes down", "power"],
+  ["does it work in canada", "canada|country"], ["can i see it on my phone", "mobile|app"],
+  ["how do i rename a unit", "rename"], ["is there a setup fee", "fees"],
+];
+
+test("3.50.0: round 27's unseen batch, scored once before it was put right, gets its answers too", async () => {
+  assert.ok(UNSEEN27.length >= 100, String(UNSEEN27.length));
+  const restore = pinClock(PINNED_NOW);
+  try {
+    const { wrong, asked, missed, right, confident } = await scoreLeads(perPlace27(UNSEEN27), ROUND27_AT);
+    if (process.env.PILOT_SCORE) console.log(`UNSEEN27 ${right}/${asked} right, ${confident} confident wrong, ${missed} honest notes\n${wrong.join("\n")}`);
+    assert.deepEqual(wrong, []);
+  } finally { restore(); }
 });

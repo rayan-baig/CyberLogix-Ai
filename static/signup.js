@@ -263,6 +263,9 @@ $("form").addEventListener("submit", async (event) => {
   delete payload.industry_other;
   if (!payload.industry_vertical) delete payload.industry_vertical;
   if (!String(payload.referral_code || "").trim()) delete payload.referral_code;
+  // The browser's clock (3.50.0): outside the US it becomes the business's
+  // own, and readings start in °C.
+  try { payload.time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch (_) { /* none */ }
 
   try {
     const resp = await fetch("/api/signup", {

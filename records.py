@@ -157,6 +157,11 @@ class Tenant:
     # in it. "" before 3.49.0, and then the sign-up number's own country
     # code, or the business's time zone, says it (phones.default_country).
     country: str = ""
+    # The business's own clock as the browser said it at sign-up (3.50.0),
+    # an IANA name, kept when the business is outside the US ("Europe/
+    # London"); "" otherwise and before 3.50.0. Rotations and quiet hours
+    # still come first (console_api.business_time_zone).
+    time_zone: str = ""
 
     @property
     def expired(self) -> bool:
@@ -187,6 +192,7 @@ class Tenant:
             "business_kind": self.business_kind,
             "site_address": self.site_address,
             "country": self.country,
+            "time_zone": self.time_zone,
         }
 
     @classmethod
@@ -209,6 +215,7 @@ class Tenant:
             business_kind=row.get("business_kind"),
             site_address=row.get("site_address") or "",
             country=row.get("country") or "",
+            time_zone=row.get("time_zone") or "",
         )
 
     def public(self, sensor_count: int) -> Dict[str, Any]:
@@ -232,6 +239,7 @@ class Tenant:
             "business_kind": self.business_kind,
             "site_address": self.site_address or None,
             "country": self.country or None,
+            "time_zone": self.time_zone or None,
             # What the console's "Add a fridge" says the limits are for,
             # when the sector's own name would be wrong for this business
             # (KIND_LIMIT_WORDS); None means the sector's name fits.

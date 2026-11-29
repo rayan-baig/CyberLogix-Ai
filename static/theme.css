@@ -2074,3 +2074,8 @@ details.addons[open] > summary { margin-bottom: 4px; }
 .move-down-btn { white-space: normal; text-align: left; max-width: 100%; }
 /* A unit's new name (3.49.0): a name, not a number, so the whole row. */
 .wait-row input.unit-name { width: 100%; max-width: 360px; flex: 1 1 auto; min-width: 0; }
+
+/* 3.50.0: "Your message is waiting in the box. It sends as soon as you add
+   a key." is not said to a visitor under a question Pilot can't answer
+   (pilot-kryozyn.js marks the page): the account holder adds the key. */
+html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }

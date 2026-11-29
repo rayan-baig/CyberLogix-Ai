@@ -30,7 +30,7 @@ def test_force_overrides_grace_window(api, tenant_factory, sensor_factory):
         f"/api/voice/escalate/{incident_id}?force=true", headers=headers
     ).json()
     assert body["status"] == "VOICE_ESCALATION_DISPATCHED"
-    assert body["call_to"] == "+1-555-0100"
+    assert body["call_to"] == "+15550100"  # 3.50.0: saved and sent compact
     assert body["forced"] is True
     assert body["voice_dispatch_source"] == "gemini"
 

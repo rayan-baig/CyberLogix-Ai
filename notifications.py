@@ -338,7 +338,7 @@ def send_sms(
 
     try:
         message = _get_client().messages.create(
-            to=to, from_=TWILIO_FROM_NUMBER, body=text
+            to=wire_number(to), from_=TWILIO_FROM_NUMBER, body=text
         )
         # sms_sent was counted by reserve(), before the send.
         # Billed per segment, so counted per segment. Counting messages
@@ -462,16 +462,28 @@ def build_sms_reply(text: Optional[str]) -> str:
     )
 
 
+def wire_number(number: str) -> str:
+    """The number as the phone company is handed it (3.50.0): compact
+    E.164, "+447700900123", for any number saved with its country code,
+    however it was spaced or bracketed ("+44 (0) 7700 900123" included).
+    A number saved with no country code goes as it was saved."""
+    import phones
+
+    return phones.e164(number) or (number or "").strip()
+
+
 def same_phone(a: str, b: str) -> bool:
     """Two ways of writing one phone number.
 
     Twilio reports the sender as +15550100; a roster may hold +1-555-0100
-    or (555) 0100 with the country code left off. Digits only, and a
+    or (555) 0100 with the country code left off. Both are made compact
+    first (3.50.0: "+44 (0) 7700 900123" saved earlier is the +447700900123
+    a reply comes from; so is "0044 7700 900123"), then digits only, and a
     North American number with or without its leading 1. Anything looser
     would let a different number stand in for somebody on the roster.
     """
-    da = "".join(ch for ch in (a or "") if ch.isdigit())
-    db = "".join(ch for ch in (b or "") if ch.isdigit())
+    da = "".join(ch for ch in wire_number(a) if ch.isdigit())
+    db = "".join(ch for ch in wire_number(b) if ch.isdigit())
     if len(da) < 7 or len(db) < 7:
         return False
     if da == db:
@@ -533,7 +545,7 @@ def place_voice_call(
 
     try:
         call = _get_client().calls.create(
-            to=to,
+            to=wire_number(to),
             from_=TWILIO_FROM_NUMBER,
             twiml=build_twiml(spoken_text, action_url),
         )

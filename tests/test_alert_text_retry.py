@@ -126,7 +126,7 @@ def test_twilio_down_then_back_the_text_is_sent_again(api, tenant_factory,
     second = _retried(automation.sweep_tenant(tenant))
     assert len(second) == 1 and second[0]["step"] == 2 and second[0]["delivered"] == 1
     assert len(twilio.texts) == 1
-    assert twilio.texts[0]["to"] == "+1-555-0100"
+    assert twilio.texts[0]["to"] == "+15550100"  # 3.50.0: saved and sent compact
     assert twilio.texts[0]["body"] == STORE.get_incident(incident_id).sms_text
 
     # Landed, so no third step.

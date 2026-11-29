@@ -912,7 +912,30 @@ def pilot_facts() -> Dict[str, str]:
         # days late a bill is before reports and downloads pause
         # (contracts.DELINQUENT_AFTER_DAYS); monitoring never pauses.
         "delinquent-days": _delinquent_days(),
+        # 3.50.0, for Pilot's "my cook's number is 07700 900456, will that
+        # work?": the phone table (phones.COUNTRIES), so a number is read
+        # the way the server reads it; and for "can I pay by card?", whether
+        # this server's bills carry a payment link and bank details
+        # (mail.payment_instructions).
+        "phone-countries": _phone_countries(),
+        **_pay_ways(),
     }
+
+
+def _phone_countries() -> str:
+    import phones
+
+    return ";".join(
+        f"{code}|{name}|{dial}|{trunk}|{low}|{high}"
+        for code, (name, dial, trunk, (low, high)) in phones.COUNTRIES.items())
+
+
+def _pay_ways() -> Dict[str, str]:
+    from invoicing import ISSUER
+    from mail import PAY_URL
+
+    return {"pay-link": "yes" if PAY_URL else "no",
+            "pay-transfer": "yes" if (ISSUER.get("remit_to") or "").strip() else "no"}
 
 
 def _delinquent_days() -> str:

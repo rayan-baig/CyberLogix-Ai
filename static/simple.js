@@ -902,11 +902,52 @@ let pollTimer = null;
 let lastData = null;
 let meAsked = false;
 let didAsked = false;
+/* The same account data the console hands Pilot (3.50.0): who can sign
+   in, Who gets alerts, the on-call rotation, who a real alert reaches now
+   and the bills. /today read none of it, so the same owner asking "who's
+   Theo?" got an answer on the console and none here. Read in the
+   background a moment after the page has drawn, again every 5 minutes;
+   first names and roles only reach Pilot, never a number or an email. A
+   part a role may not read (a viewer and the bills) stays null, and Pilot
+   says the general answer. */
+const ACCOUNT_EVERY_MS = 5 * 60 * 1000;
+const account = { at: 0, rotations: null, bills: null, team: null, escalation: null, roster: null };
+async function accountGet(path) {
+  const key = token();
+  if (!key) return null;
+  try {
+    const got = await fetch(path, { headers: { Authorization: "Bearer " + key } });
+    return got.ok ? await got.json() : null;
+  } catch (_) { return null; }
+}
+async function loadAccount() {
+  account.at = Date.now();
+  const [rotations, roster, escalation, team, invoices, contract] = await Promise.all([
+    accountGet("/api/contacts/rotations"), accountGet("/api/contacts"), accountGet("/api/contacts/preview"),
+    accountGet("/api/accounts/users"), accountGet("/api/invoices"), accountGet("/api/contracts")]);
+  account.rotations = rotations && Array.isArray(rotations.rotations) ? rotations.rotations : null;
+  account.roster = roster;
+  account.escalation = escalation;
+  account.team = team;
+  account.bills = invoices || contract
+    ? { ledger: invoices || null, contract: (contract && contract.contract) || null } : null;
+}
+const firstOnly = (full) => String(full || "").trim().split(/\s+/)[0] || "";
+function teamFirstNames(team) {
+  return ((team && team.users) || []).filter((u) => u && !u.disabled)
+    .map((u) => ({ name: firstOnly(u.full_name), role: String(u.role || "") }))
+    .filter((p) => p.name);
+}
+
 async function tick() {
   clearTimeout(pollTimer);
   if (!meAsked) { meAsked = true; await Promise.all([loadMe(), loadHealth()]); }
   await load();
   if (!didAsked && lastData) { didAsked = true; loadDid(); }
+  if (lastData && Date.now() - account.at > ACCOUNT_EVERY_MS) {
+    account.at = Date.now();
+    setTimeout(() => { loadAccount(); }, account.rotations === null && account.team === null ? 1500 : 0);
+  }
   pollTimer = setTimeout(tick, CLXWords.pollDelay((lastData || {}).sensors, POLL_MS));
 }
 tick();
@@ -920,4 +961,28 @@ window.KryozynToday = Object.freeze({ overview: () => lastData,
   did: () => lastDid,
   // Whether texts are off on this server (3.46.0), for Pilot's "why
   // didn't my test text come?".
-  textsOff: () => (meAsked ? textsOff : null) });
+  textsOff: () => (meAsked ? textsOff : null),
+  // 3.50.0: the same account data the console hands Pilot, as last read
+  // (loadAccount); null until then. Read in the browser, nothing sent.
+  signedIn: () => Boolean(token()),
+  rotations: () => account.rotations,
+  bills: () => account.bills,
+  people: () => (account.team ? teamFirstNames(account.team) : null),
+  loadPeople: () => (account.team ? Promise.resolve(teamFirstNames(account.team))
+    : accountGet("/api/accounts/users").then((team) => { account.team = team; return team ? teamFirstNames(team) : null; })),
+  escalation: () => {
+    const e = account.escalation;
+    if (!e) return null;
+    return {
+      texted: (e.sms_recipients || []).map((r) => firstOnly(r.name)).filter(Boolean),
+      rung: (e.voice_ladder || []).map((r) => firstOnly(r.name)).filter(Boolean),
+      calls: Boolean((e.voice_ladder || []).length),
+    };
+  },
+  alertList: () => {
+    const roster = account.roster;
+    if (!roster) return null;
+    return (roster.contacts || []).map((c) => ({
+      name: firstOnly(c.full_name), active: Boolean(c.active), texts: Boolean(c.receives_sms), calls: Boolean(c.receives_voice),
+    })).filter((c) => c.name);
+  } });

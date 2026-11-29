@@ -6,6 +6,137 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.50.0 — 2026-11-29
+
+A signed-in owner gets the same Pilot answers on the Simple view (/today)
+as on the console. Pilot no longer answers a different question with a
+confident lead: when a question turns on an idea the answer leaves out
+(the most alerts, going bust, a hack, a login for part of the console,
+stopping paying, turning a fridge colder), it gives the honest note
+instead. The proof of monitoring report says when watching began, in
+its header and on the business's own clock. A sign-up outside the US
+starts in °C on its own clock. Numbers typed with + are saved and sent
+compact. An owner changes a role in place. No price, brand or sector
+offered has changed, and the agreement's text is unchanged.
+
+- **The same answers on /today.** The Simple view handed Pilot the
+  fridges and the alerts but none of the account: "who's Theo?" got the
+  honest note there and Theo's role on the console. /today now reads the
+  same account data the console hands Pilot, a moment after it has drawn
+  and again every 5 minutes: who can sign in and their role, Who gets
+  alerts, the on-call rotation, who a real alert reaches now and the
+  bills, by first name only, never a number or an email. Pilot reads both
+  pages through one bridge. A test runs every question of round 27 on the
+  console and on /today and expects the same answer each time.
+- **The key idea a question turns on.** "Which unit has had the most
+  alerts" got the open alert; "can our bookkeeper see invoices but nothing
+  else" the bills; "what if we just stopped paying you for a couple of
+  months" the price list; "what if your company goes bust" how long
+  readings are kept; "is my data safe if someone hacks my fridge" "Yes."
+  and the privacy blurb. Pilot now looks for the idea a question turns on
+  (most, least or ranked alerts; going bust, insolvent or shutting down; a
+  hack, an attack or tampering; only, nothing else or read-only; stopping
+  or missing a payment; turning a fridge colder; closing the account;
+  paying by card; two calls at once; the trial's sensor limit), and an
+  answer that doesn't carry it gives way to the honest note, with the
+  answers that do carry it offered under it. Each of those now has an
+  answer of its own, from the code:
+  - the unit with the most alerts in the last 30 days (a tie said as one);
+  - going bust: the agreements don't say, and Pilot won't promise what
+    they don't; your readings are yours and **Download everything** works
+    any time, cancelled or not;
+  - a hack: the landing page's separate sensor, read and never
+    controlled, with the account's records on our servers, not in the
+    fridge; it can't stop an attack, it finds out and tells your team;
+  - a bookkeeper: there is no billing-only or partial role; a viewer sees
+    everything a viewer sees, the bills included;
+  - stopping paying: a late bill never switches alerts off while an
+    agreement runs, the trial's 14 days after it ends, and the account
+    pause for a closure;
+  - turning a fridge colder: no, it never controls a fridge.
+- **Partial answers made whole.** A florist (or any trade on the sector
+  list) is said to be one of them, with its page. "Proof for my insurer
+  for last month" with nothing watched then says there's no data for that
+  month and when monitoring began, never "No alert in October". "My
+  cook's number is 07700 900456, will that work?" runs the number through
+  the server's own steps (phones.py, through Pilot's script tag) and says
+  what it would be saved as, or why it's refused in the business's
+  country and which country to pick. The test call is "tick the box “and
+  ring the first person” next to Send a test alert", in Pilot and on the
+  help page. The trial's end says the 14 days of alerts after it, as the
+  code does, and "what will it cost per month after the trial" leads with
+  the prices. A pub's beer cellar, a wine room or a flower cooler needs a
+  limit of its own, and how to set one. "Which plan for a bakery with 4
+  fridges" applies the rule to the 4 (Growth). "Can two people get the
+  call at the same time": texts go to everyone at once, calls one at a
+  time in order. "If I miss the text, who else gets it" names who, from
+  the live preview and the rotation.
+- **Misses answered.** The price after the 14 free days (and "hw much 4 3
+  fridges in 1 shop"); "can it turn my fridge colder by itself"; which
+  country the data is in, in more words; who Theo is on /today; a unit's
+  coldest or warmest this week, from a new overview figure (each unit's
+  lowest and highest reading of the last 7 days, worked out again only
+  when a reading comes or 10 minutes pass); what happens if a fridge is
+  still warm in an hour (one alert, the calls, Food at risk past 2 hours,
+  how it closes); closing the account for good (Cancel my plan, then
+  Delete everything); pharmacies for a signed-in owner; paying by card
+  (what this server's bills say: bank transfer first, a card link where
+  one is set); what to do first; whether the cheap plan is any good (an
+  honest Starter summary); a 6th sensor on the trial (no: 5, and how to
+  get more). Off-topic questions (the weather, a joke) get "That's outside
+  what I can help with", with no "the two closest" and the page's usual
+  first questions under it.
+- **The proof report's header.** It said "November 2026 · Nov 1 to Nov 29"
+  and "100% online" for a business watched from Nov 22, which was only in
+  the small print, and "Nov 29" beside "Made Nov 28, 9:52 PM CST". A new
+  report counts its month midnight to midnight on the business's clock,
+  writes its days on that clock, says "Watched since Nov 22" in the header
+  and under Time online, and says in How it was measured that the time
+  online is worked out over the time each sensor was watched. The verify
+  page shows "Watched since" too. A report made before keeps its UTC days
+  and verifies as before: the seal covers each report's own stored body.
+- **Country-aware defaults.** A UK sign-up (London's clock, a UK mobile)
+  opened in °F with the rotation's clock suggesting New York. Sign-up now
+  sends the browser's clock; outside the US, by the country picked or
+  that clock, the business starts in °C and keeps that clock as its own
+  (the tenant record's new time_zone, after rotations and quiet hours), so
+  the console's rotation and quiet hours start on it. A US sign-up is
+  unchanged.
+- **Phone numbers.** "+44 (0) 7700 900123" drops the "(0)", and so does a
+  0 typed after a code whose country dials one at home. A new number typed
+  with + is saved compact, +447700900123, and shown spaced. Every text and
+  call is handed to the phone company compact, however the number was
+  saved, and a reply is matched on the compact form, so "+1 312 555 0142"
+  saved earlier still matches a reply from +13125550142.
+- **A role changed in place.** On the Team tab an owner picks viewer,
+  operator or owner in the **Role** box beside a person, asked first; it
+  is written in Who did what, and the server never lets the business's
+  last owner be made something else. Pilot says so.
+- **Small things.** Sign-up's "Alerting never stops for money" now reads
+  "A late bill never switches alerts off while your agreement runs", true
+  in every case. "Your message is waiting in the box…" is no longer shown
+  to a visitor under a question Pilot can't answer (key settings still say
+  it). Rename: Enter saves (and Escape closes) every editor on a unit's
+  card, the box holds the unit's own name, and a location written in
+  front ("Old Mill / ") is kept and said so. The History panel's title is
+  the unit's name, with its sensor code under it.
+- **The method.** Round 27's table of 263 new phrasings, in four places (a
+  visitor, the demo's paying owner on the console, the same owner on
+  /today with the same account data, and a business on the trial), first
+  scored 498 of 1,052 right (255 confident wrong, every wrong Yes or No
+  lead counted); 256 of the 263 got the same answer on /today as on the
+  console. It passes now; two rows were changed after the fixes: one's
+  "No" lead was dropped (the tests' own rule reads "if I stopped paying
+  would you cut us off" as no yes-or-no question, so a "No" there counts
+  as wrong), and one accepts the trial's correct alarm answer for a unit
+  in range. An unseen batch of 113, written after, scored 410 of 452 (14
+  confident wrong) once before any further fix; it passes now. Every
+  earlier table passes; 16 rows of the earlier tables also accept this
+  round's fuller answers (a unit's week, the trial's sensors, closing the
+  account, turning a fridge colder), and 5 tests' wording follows the new
+  answers.
+
+
 ## 3.49.0 — 2026-11-29
 
 Phone numbers are written down the way they will be texted, a unit can be

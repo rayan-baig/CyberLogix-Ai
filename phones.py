@@ -7,12 +7,19 @@ country code, the text either fails or is read as a number in another
 country. Nobody finds out until the night it matters.
 
 So a number is written down the way it will be texted. One that starts
-with + (or 00) already carries its country and is kept as typed, so every
-number saved before this keeps working. One without is read in the
+with + (or 00) already carries its country; it was kept as typed until
+3.50.0, and every number saved before keeps working. One without is read in the
 country picked beside the box (which starts on the business's time zone or
 the browser's), its leading 0 dropped where that country dials one, and
 saved as +44 7700 900123 would be texted: "+447700900123". A number that
 can't be made into one is refused with a plain sentence saying why.
+
+3.50.0: a number typed with + is saved compact, as +digits (E.164), and
+a trunk written in brackets after the code ("+44 (0) 7700 900123") is
+dropped, as is a home trunk 0 typed after the code ("+44 07700 900123").
+Numbers saved before keep the spacing they were saved with; `e164` gives
+the compact form of any of them, which is what is handed to the phone
+company and what an inbound reply's sender is compared with.
 
 No library: a small table of the countries a café or shop is likely to be
 in, each with its calling code, whether its numbers start with a trunk 0
@@ -126,6 +133,9 @@ def _digits_only(raw: str) -> Tuple[bool, str]:
         raise PhoneError("Type the mobile number alerts should go to.")
     plus = text.startswith("+")
     body = text[1:] if plus else text
+    # A home trunk written in brackets after the country code, as UK
+    # numbers often are: "+44 (0) 7700 900123" is +447700900123.
+    body = re.sub(r"\(\s*0\s*\)", " ", body)
     # Spaces, dashes, dots, brackets and slashes are how people write
     # numbers; anything else is not a number.
     if re.search(r"[^\d\s().\-/]", body):
@@ -136,14 +146,52 @@ def _digits_only(raw: str) -> Tuple[bool, str]:
     digits = re.sub(r"\D", "", body)
     if not plus and digits.startswith("00"):
         plus, digits = True, digits[2:]
+    if plus:
+        digits = _drop_home_trunk(digits)
     return plus, digits
+
+
+def _drop_home_trunk(digits: str) -> str:
+    """+<code>0<number> with the 0 a country dials only at home dropped:
+    "+44 07700 900123" is +447700900123. Only for a known code whose
+    trunk is 0, and only when what is left is a whole number there."""
+    for size in (3, 2, 1):
+        head, rest = digits[:size], digits[size:]
+        homes = [c for c in COUNTRIES.values() if c[1] == head]
+        if not homes:
+            continue
+        if rest.startswith("0") and any(trunk == "0" and low <= len(rest) - 1 <= high
+                                        for _, _, trunk, (low, high) in homes):
+            return head + rest[1:]
+        return digits
+    return digits
+
+
+def e164(raw: Optional[str]) -> str:
+    """The compact form a number is texted and rung at, "+447700900123",
+    for any number saved with its country code (spaced, with brackets, a
+    written "(0)", or 00 in front); "" for one with no country code, which
+    can't be made whole without knowing its country (normalize does that
+    when it is typed)."""
+    text = (raw or "").strip()
+    if not text or not has_country_code(text):
+        return ""
+    try:
+        plus, digits = _digits_only(text)
+    except PhoneError:
+        return ""
+    if not plus or not 7 <= len(digits) <= 15 or digits.startswith("0"):
+        return ""
+    return "+" + digits
 
 
 def normalize(raw: str, country: Optional[str] = None) -> str:
     """The number as it will be texted.
 
-    With + (or 00): kept as typed, once it has a plausible length (7 to 15
-    digits, not starting 0). Without: read in `country` (an ISO code from
+    With + (or 00): saved compact, +digits (3.50.0: it was kept as typed),
+    once it has a plausible length (7 to 15 digits, not starting 0), with
+    a written "(0)" or a home trunk 0 after the code dropped. Without:
+    read in `country` (an ISO code from
     COUNTRIES, else the United States), its trunk 0 or 1 dropped, and
     returned as +<code><number>. Raises PhoneError otherwise.
     """
@@ -155,9 +203,10 @@ def normalize(raw: str, country: Optional[str] = None) -> str:
                 f"“{text}” isn't a whole phone number: after the + comes the "
                 "country code and then the number, 7 to 15 digits in all, for "
                 "example +44 7700 900123 or +1 555 010 0100.")
-        # Typed with its country: kept as it was written, so a number
-        # saved before 3.49.0 is the same number after it.
-        return text if text.startswith("+") else "+" + digits
+        # Typed with its country: saved compact, as it will be texted
+        # (3.50.0). A number saved before keeps the spacing it was saved
+        # with; e164() makes any of them compact for sending and matching.
+        return "+" + digits
     code = known_country(country) or DEFAULT_COUNTRY
     name, dial, trunk, (shortest, longest) = COUNTRIES[code]
     national = digits

@@ -103,6 +103,9 @@
     // 3.49.0: how many days late a bill is before reports pause (contracts.
     // DELINQUENT_AFTER_DAYS), for "what happens if I stop paying?".
     delinquentDays: d.delinquentDays || "",
+    // 3.50.0: the phone table (phones.COUNTRIES) for "will 07700 900456
+    // work?", and how this server's bills say to pay (mail.payment_instructions).
+    phoneCountries: d.phoneCountries || "", payLink: d.payLink || "", payTransfer: d.payTransfer || "",
   };
   // A question that asks whether something is needed, or is the only way
   // (3.48.0): "do I need a sensor to try it?", "is it Fahrenheit only?".
@@ -118,6 +121,18 @@
   const words = (t) => String(t == null ? "" : t).replace(/[*_`[\]#<>|\\]/g, "").replace(/\s+/g, " ").trim();
   const W = () => window.CLXWords || null;
 
+  // The page's own bridge to what it loaded for the person (3.50.0): the
+  // console's KryozynConsole, or /today's KryozynToday, which hands over
+  // the same account data (the people, the rotation, the bills, who an
+  // alert reaches now and the list), so a signed-in owner gets the same
+  // answers on both. null on a public page, or signed out.
+  function bridge() {
+    try {
+      if (onConsole && window.KryozynConsole && window.KryozynConsole.signedIn()) return window.KryozynConsole;
+      if (onToday && window.KryozynToday && signedIn()) return window.KryozynToday;
+    } catch (_) { /* no bridge: the general answers */ }
+    return null;
+  }
   // What this page loaded for the person, or null (signed out, a public
   // page, or not loaded yet). Read only: nothing is fetched.
   function overview() {
@@ -582,7 +597,8 @@
   const SECTOR_TAIL = new Set(["shop", "store", "clinic", "storage", "infrastructure", "transport", "cultivation", "hangar", "bay"]);
   const SECTOR_COMMON = new Set(["data", "center", "cold", "chain", "school", "medical", "blood", "bank", "hospital", "country",
     "club", "ice", "cream", "art", "engine", "wine", "solar", "vaccine"]);
-  const SECTOR_ALIAS = { florists: ["flower shop", "flower store", "flower stall", "flowers"], breweries: ["brewer", "brewpub"] };
+  const SECTOR_ALIAS = { florists: ["flower shop", "flower store", "flower stall", "flowers", "florist"], breweries: ["brewer", "brewpub"],
+    "school-cafeterias": ["school canteen", "canteen", "cafeteria"] };
   const stemsOf = (text) => String(text || "").split(/[^A-Za-z0-9]+/).map(stemWord).filter(Boolean);
   const SECTORS = (() => {
     const rows = String(d.sectors || "").split(";").map((row) => {
@@ -636,8 +652,9 @@
     const lead = shopLead(ctx);
     // 3.48.0: "is it only for restaurants?" is a "No".
     const only = /\b(?:only|just|exclusively) (?:for|meant for|made for|designed for|built for)\b/i.test(said(ctx));
+    const named = only ? sectorIn(said(ctx)) : null;
     return [
-      only ? `No: ${F.appShort} is made for cafés and small restaurants first, and it watches ${F.sectorCount ? `${F.sectorCount} kinds of business` : "other kinds of business"} too, from pharmacies to labs, each with limits of its own: [see them all](/for).`
+      only ? `No: ${F.appShort} is made for cafés and small restaurants first, and it watches ${F.sectorCount ? `${F.sectorCount} kinds of business` : "other kinds of business"} too, from pharmacies to labs, each with limits of its own: [see them all](/for).${named ? ` ${named.name} are one of them: [${F.appShort} for ${named.name.toLowerCase()}](/for/${named.slug}).` : ""}`
         : lead || `Yes: ${F.appShort} is made for cafés and small restaurants first.`,
       `- A wireless sensor goes in each fridge and freezer (we don't sell them: [which sensors work](/help/sensors)).`,
       `- A fridge alarms over ${fig(F.fridgeLimit, "41")}°F and a freezer over ${fig(F.freezerLimit, "10")}°F, only if it stays out (${fig(F.alertAfterFridge, "20")} minutes for a fridge, ${fig(F.alertAfterFreezer, "30")} for a freezer), so a door opened for a minute wakes nobody.`,
@@ -663,6 +680,9 @@
   const CALL_ONLY = /\b(?:texts?|sms) only\b(?! (?:for|about|from|on) (?:the|a|my|our|one)\b)|\bonly (?:get |send |sends |do |does )?(?:texts?|sms)\b(?! (?:for|about|from|on) (?:the|a|my|our|one)\b)|\bjust (?:texts?|sms)\b(?! (?:for|about|from|on) (?:the|a|my|our|one)\b)|\bwithout (?:phone )?calls\b/i;
   function CALLS(ctx) {
     const typed = ctx && typeof ctx.label === "string" ? ctx.label : "";
+    // 3.50.0: two phones at once, and who else gets it.
+    if (sameTimeAsked(typed)) return sameTimeAnswer(ctx);
+    if (whoElseAsked(typed) && escalationNow()) return whoElseAnswer(ctx);
     const dd = own();
     const calls = dd && dd.entitlements && dd.entitlements.calls ? dd.entitlements.calls : null;
     const plan = (dd && ((dd.subscription && dd.subscription.plan) || (dd.account && dd.account.plan))) || "";
@@ -671,7 +691,7 @@
     const plans = `Calls come with the Growth and Enterprise plans; Starter sends texts only, and the free trial includes ${total} alert calls so you can hear one.`;
     const off = F.callsLive === "no" ? ` Calls are off on this server, so no phone rings until whoever runs ${F.appShort} for you switches its phone service on.` : "";
     // 3.49.0: "with **and ring the first person** ticked" read as garbled.
-    const ring = `To hear one now: on the ${onConsole ? "" : "console's "}**Team** tab, tick **and ring the first person** beside **Send a test alert**, then press **Send a test alert**`;
+    const ring = `To hear one now: on the ${onConsole ? "" : "console's "}**Team** tab, tick the box \u201cand ring the first person\u201d next to **Send a test alert**, then press **Send a test alert**`;
     // Who is next when nobody answers (3.49.0), by first name, from the
     // live preview under Who gets alerts.
     const esc = escalationNow();
@@ -821,12 +841,33 @@
     "The guide for each brand is on this page, or [start a free trial](/signup) to get a key.",
   ].join("\n");
   // The pricing page's "Which plan for a café?" (3.28.0), from the figures.
-  const PLAN = () => [
+  const PLAN = (ctx) => planFor(ctx) || [
     `**One café or shop with up to ${fig(F.starterUnits, "3")} fridges or freezers: Starter, $${fig(F.fromPrice, "59")} a month.** Text alerts to everyone on call, the inspector's log and insurance packs.`,
     `More fridges than that, phone calls when a text goes unanswered, or the forecast: Growth, $${fig(F.restaurantPrice, "149")} a month a location for a restaurant, up to ${fig(F.unitsPerLocation, "10")} units there.`,
     ownPage && signedIn() ? withTrial("", "[Work out your price](/pricing#calc-title)")
       : `Either way, start with the free ${fig(F.trialDays, "14")}-day trial, no card. [Work out your price](/pricing#calc-title)`,
   ].join("\n\n");
+  // "Which plan for a small bakery with 4 fridges?" (3.50.0): Starter up
+  // to its few units in one place, else Growth (pricing.quote_monthly).
+  function planFor(ctx) {
+    const c = countsIn(said(ctx));
+    if (!c || c.units === null || c.pharmacy) return "";
+    const places = Math.max(1, c.places || 1);
+    const cap = Number(fig(F.starterUnits, "3"));
+    const units = c.units;
+    const what = `${units} ${units === 1 ? "fridge or freezer" : "fridges or freezers"}${places > 1 ? ` across ${places} locations` : ""}`;
+    if (places === 1 && units <= cap) {
+      return [`**With ${what}: Starter, $${fig(F.fromPrice, "59")} a month.** It covers one café or shop with up to ${cap}: text alerts to everyone on call, the inspector's log and insurance packs.`,
+        `Growth ($${fig(F.restaurantPrice, "149")} a month a location) adds a phone call when a text goes unanswered, and room for more.`,
+        withTrial("", "[Work out your price](/pricing#calc-title)")].join("\n\n");
+    }
+    const each = places > 1 ? Math.ceil(units / places) : units;
+    const allowance = Number(fig(F.unitsPerLocation, "10"));
+    const over = Math.max(0, each - allowance);
+    const total = Number(fig(F.restaurantPrice, "149")) * places + over * Number(fig(F.extraUnit, "15")) * places;
+    return [`**With ${what}: Growth, $${total.toLocaleString("en-US")} a month${places > 1 ? ` ($${fig(F.restaurantPrice, "149")} a location)` : ""}.** ${places > 1 ? "Starter covers one location only" : `Starter stops at ${cap} units`}, so ${places > 1 ? "more than one" : units} ${places > 1 ? "is" : "is past it"}. Growth covers up to ${allowance} fridges and freezers a location${over ? `; the ${over} past that are $${fig(F.extraUnit, "15")} a month each` : ""}, with a phone call when a text goes unanswered.`,
+      withTrial("Sensors are bought separately.", "[Work out your price](/pricing#calc-title)")].join("\n\n");
+  }
   const DEMO_WHAT = "A pretend kitchen with four sensors. In about a minute the walk-in starts to warm up, and you see exactly what would happen: the wait, the text, the phone call if nobody answers, and the record once it's fixed. No texts or calls are sent, and nothing is saved.";
   const SIGN_IN = "Use the email and password you signed up with, on [the console](/console). On a phone you can add it to your home screen. No account yet? [Start a free trial](/signup).";
 
@@ -974,8 +1015,9 @@
   const listed = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
   function rotationsNow() {
     try {
-      if (onConsole && window.KryozynConsole && typeof window.KryozynConsole.rotations === "function") {
-        const r = window.KryozynConsole.rotations();
+      const b = bridge();
+      if (b && typeof b.rotations === "function") {
+        const r = b.rotations();
         return Array.isArray(r) ? r : null;
       }
     } catch (_) { /* the overview's names instead */ }
@@ -1049,7 +1091,8 @@
   const INVOICE_HERE = (id) => `${onConsole ? window.location.pathname + (window.location.search || "") : "/console?view=full"}#invoice=${encodeURIComponent(id)}`;
   function billsNow() {
     try {
-      if (onConsole && window.KryozynConsole && typeof window.KryozynConsole.bills === "function") return window.KryozynConsole.bills() || null;
+      const b = bridge();
+      if (b && typeof b.bills === "function") return b.bills() || null;
     } catch (_) { /* where the bills are, instead */ }
     return null;
   }
@@ -1307,8 +1350,8 @@
       : "Everyone on the list is texted when a fridge stays too warm"}, and on plans with calls, phoned in the order you set. Then press **Send a test alert** so they know what one looks like.\n\n[Add someone](${TEAM_LINK})`
     : `Once you've signed up, add each person under **Who gets alerts** in the console (the **Team** tab): a name and a mobile number, as many people as you like. Everyone on the list is texted when a fridge stays too warm, and on plans with calls, phoned in the order you set. **Send a test alert** shows them what one looks like. [Start a free trial](/signup)`);
   // "How much for a pharmacy?" (3.33.0), from the plan figures.
-  const PHARMACY = () => [
-    `**Pharmacies: $${fig(F.pharmacyPrice, "199")} a month per pharmacy**, for up to ${fig(F.unitsPerLocation, "10")} fridges and freezers there; each one past that is $${fig(F.extraUnit, "15")} a month.`,
+  const PHARMACY = (ctx) => [
+    `${/\bvets?\b|\bveterinar\w*|\bclinics?\b|\bdoctor|\bgp\b|\bdentist/i.test(said(ctx)) ? "**Yes: a clinic's, a doctor's, a dentist's or a vet's vaccine and medicine fridges are watched on the pharmacy limits and price.** " : ""}**Pharmacies: $${fig(F.pharmacyPrice, "199")} a month per pharmacy**, for up to ${fig(F.unitsPerLocation, "10")} fridges and freezers there; each one past that is $${fig(F.extraUnit, "15")} a month.`,
     `A vaccine fridge gets its own range (36°F to 46°F) and alerts after ${fig(F.alertAfterVaccine, "10")} minutes out, and everyone on call is texted within ${fig(F.textWithinSeconds, "60")} seconds. No setup fee; sensors are bought separately.`,
     withTrial("", "[See all prices](/pricing)"),
   ].join("\n\n");
@@ -1367,11 +1410,12 @@
     eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, a: 1, an: 1 };
   const UNIT_NOUN = /^(?:fridges?|freezers?|coolers?|units?|sensors?|refrigerators?|chillers?|walk-?ins?|appliances?)$/i;
   const PLACE_NOUN = /^(?:locations?|sites?|restaurants?|stores?|shops?|cafes?|cafés?|kitchens?|branches?|bars?|pharmac(?:y|ies)|bakeries|bakery|outlets?|places?|pizzerias?|venues?|diners?|pubs?)$/i;
-  const PRICE_WORDS = /\bhow much\b|\bcosts?\b|\bprices?\b|\bpricing\b|\bquote\b|\bpay\b|\bcharge\b|\bwhat would\b.*\bbe\b|\ba month\b|\bmonthly\b|\$/i;
+  const PRICE_WORDS = /\bho?w much\b|\bcosts?\b|\bprices?\b|\bpricing\b|\bquote\b|\bpay\b|\bcharge\b|\bwhat would\b.*\bbe\b|\ba month\b|\bmonthly\b|\$/i;
   // {units, places, pharmacy, noun} from a question, or null when it gives
   // no number of fridges or places.
   function countsIn(text) {
-    const tokens = String(text || "").toLowerCase().replace(/[?!.,;:()]/g, " ").split(/\s+/).filter(Boolean);
+    // "4 3 fridges" is "for 3 fridges" (3.50.0).
+    const tokens = String(text || "").toLowerCase().replace(/(^|\s)4(?=\s+\d)/g, "$1for").replace(/[?!.,;:()]/g, " ").split(/\s+/).filter(Boolean);
     let units = null, places = null, noun = "", unitAt = -1;
     tokens.forEach((t, n) => {
       const value = /^\d{1,4}$/.test(t) ? Number(t) : (NUMBER_WORDS[t] && t.length > 2 ? NUMBER_WORDS[t] : null);
@@ -1789,7 +1833,7 @@
     const left = Number(acct.days_to_expiry);
     const lead = Number.isFinite(left) && left >= 0
       ? `**Your free trial ends${day ? ` on ${day}` : ""}: ${count(left, "day")} left.**` : `**Your free trial ends${day ? ` on ${day}` : " soon"}.**`;
-    return `${lead} Nothing is billed during it, and nothing moves you to a paid plan by itself: choose one on the console's **Money** tab to keep the alerts going after it.`;
+    return `${lead} Nothing is billed during it, and nothing moves you to a paid plan by itself. When it ends your fridges are still watched, alerts and all, for ${fig(F.graceDays, "14")} more days while you decide; after that alerts stop until you choose a plan on the console's **Money** tab. Nothing is deleted.`;
   }
   // "How much has this saved me?": the food kept figure, as the Money tab
   // and /today show it.
@@ -1868,7 +1912,7 @@
   // off the account, and a new phone number: each from what the console
   // really has, with no key.
   // "What happens after the trial?": the licence's grace (auth.LICENCE_GRACE_DAYS).
-  function trialAfterAnswer() {
+  function trialAfterAnswer(ctx) {
     const dd = own();
     const acct = (dd && dd.account) || {};
     const onIt = Boolean(dd && (acct.on_trial || (dd.subscription && dd.subscription.plan === "trial")));
@@ -1878,6 +1922,14 @@
     }
     const day = onIt && acct.expires_at ? dayWords(acct.expires_at) : "";
     const grace = fig(F.graceDays, "14");
+    // 3.50.0: "what will it cost per month after the trial" leads with
+    // the prices, then what happens at the end.
+    if (/\bhow much\b|\bho?w much\b|\bcosts?\b|\bprices?\b|\bpay\b|\bcharge\w*|\bper month\b|\ba month\b|\bmonthly\b/i.test(said(ctx))) {
+      return [
+        `**After the free trial: Starter, $${fig(F.fromPrice, "59")} a month, for one café or shop with up to ${fig(F.starterUnits, "3")} fridges or freezers; or Growth, $${fig(F.restaurantPrice, "149")} a month a location, up to ${fig(F.unitsPerLocation, "10")} units there and $${fig(F.extraUnit, "15")} a month for each past that, with phone calls.** Sensors are bought separately.`,
+        `${day ? `Your trial ends on **${day}**. ` : ""}Nothing is billed until you choose a plan on the ${onConsole ? "" : "console's "}**Money** tab; nothing moves you onto one by itself. If you don't choose, your fridges are still watched, alerts and all, for ${grace} more days, then alerts stop until you do.${ownPage && signedIn() ? "" : " [See all prices](/pricing)"}`,
+      ].join("\n\n");
+    }
     return [
       `${day ? `Your trial ends on **${day}**. ` : ""}When it ends, nothing is billed and nothing moves you to a paid plan by itself.`,
       `Your fridges are still watched, alerts and all, for ${grace} more days while you decide. After that, alerts stop until you choose a plan. Nothing is deleted: the readings, the alerts and the record stay.`,
@@ -1929,9 +1981,99 @@
     ].join("\n");
   }
   // "How do I change Priya's phone number?": Change number, on Who gets alerts.
+  // phones.COUNTRIES from Pilot's script tag (main.pilot_facts):
+  // "code|name|dial|trunk|shortest|longest" rows joined by ";".
+  const PHONE_TABLE = (() => {
+    const out = {};
+    String(F.phoneCountries || "").split(";").forEach((row) => {
+      const [code, name, dial, trunk, lo, hi] = row.split("|");
+      if (code && dial) out[code] = { name, dial, trunk: trunk || "", lo: Number(lo), hi: Number(hi) };
+    });
+    return out;
+  })();
+  // The same steps as phones.normalize (3.50.0): a number with + (or 00)
+  // drops a written trunk "(0)" and is kept as +digits; one without is
+  // read in the country, its trunk prefix dropped. {ok, number} or
+  // {ok: false, why}.
+  function phoneNormal(raw, code) {
+    const text = String(raw || "").trim();
+    const c = PHONE_TABLE[code];
+    let plus = text.startsWith("+");
+    let digits = text.replace(/\(0\)/g, "").replace(/\D/g, "");
+    if (!plus && digits.startsWith("00")) { plus = true; digits = digits.slice(2); }
+    if (plus) {
+      const dial = Object.values(PHONE_TABLE).map((x) => x.dial).sort((a, b) => b.length - a.length).find((dd) => digits.startsWith(dd));
+      const home = dial && Object.values(PHONE_TABLE).find((x) => x.dial === dial && x.trunk === "0");
+      if (home && digits.slice(dial.length).startsWith("0")) digits = dial + digits.slice(dial.length + 1);
+      if (digits.length < 7 || digits.length > 15 || digits.startsWith("0")) return { ok: false, why: "it isn't a whole number after the + (the country code, then 7 to 15 digits in all)" };
+      return { ok: true, number: `+${digits}` };
+    }
+    if (!c) return { ok: false, why: "" };
+    let national = digits;
+    if (c.trunk && national.startsWith(c.trunk) && national.length - c.trunk.length >= c.lo) national = national.slice(c.trunk.length);
+    else if (national.startsWith(c.dial) && national.length - c.dial.length >= c.lo && national.length - c.dial.length <= c.hi) national = national.slice(c.dial.length);
+    if (national.length < c.lo || national.length > c.hi || national.startsWith("0")) return { ok: false, why: `it isn't a whole number in ${theName(c.name)}` };
+    return { ok: true, number: `+${c.dial}${national}` };
+  }
+  // phones.display: "+44 7700 900123", "+1 312 555 0142".
+  function phoneShown(number) {
+    const digits = String(number || "").replace(/\D/g, "");
+    const dial = Object.values(PHONE_TABLE).map((x) => x.dial).sort((a, b) => b.length - a.length).find((dd) => digits.startsWith(dd)) || digits.slice(0, 2);
+    const rest = digits.slice(dial.length);
+    if (dial === "1" && rest.length === 10) return `+1 ${rest.slice(0, 3)} ${rest.slice(3, 6)} ${rest.slice(6)}`;
+    if (dial === "44" && rest.length === 10) return `+44 ${rest.slice(0, 4)} ${rest.slice(4)}`;
+    const sizes = { 7: [3, 4], 8: [4, 4], 9: [3, 3, 3], 10: [3, 3, 4], 11: [3, 4, 4], 12: [4, 4, 4] }[rest.length];
+    const groups = [];
+    if (sizes) { let at = 0; sizes.forEach((n) => { groups.push(rest.slice(at, at + n)); at += n; }); } else for (let i = 0; i < rest.length; i += 4) groups.push(rest.slice(i, i + 4));
+    return [`+${dial}`].concat(groups.filter(Boolean)).join(" ");
+  }
+  const theName = (name) => (/^(?:United |Netherlands|Philippines|Czech)/.test(name) ? `the ${name}` : name);
+  const PHONE_IN_TEXT = /(?:\+|\b00)?\(?\d[\d\s().-]{5,}\d/;
+  // The business's own country for numbers (phones.default_country): the
+  // one saved at sign-up, else its sign-up number's, else the US.
+  function accountCountry(dd) {
+    const t = (dd && dd.tenant) || {};
+    if (t.country && PHONE_TABLE[t.country]) return t.country;
+    const phone = String(t.contact_phone || "").replace(/[^\d+]/g, "");
+    if (phone.startsWith("+1")) return "US";
+    if (phone.startsWith("+")) {
+      const hit = Object.entries(PHONE_TABLE).filter(([, x]) => phone.slice(1).startsWith(x.dial));
+      if (hit.length === 1) return hit[0][0];
+    }
+    return PHONE_TABLE.US ? "US" : "";
+  }
+  function numberCheck(typed) {
+    const m = PHONE_IN_TEXT.exec(String(typed || ""));
+    if (!m || !Object.keys(PHONE_TABLE).length) return "";
+    const raw = m[0].trim();
+    const dd = own();
+    const home = dd ? accountCountry(dd) : "";
+    const said = `**${raw.replace(/[*_`]/g, "")}**`;
+    if (/^(?:\+|00)/.test(raw)) {
+      const r = phoneNormal(raw, home || "US");
+      return r.ok ? `${said} has its country code, so it is saved as **${phoneShown(r.number)}**, as it will be texted, whatever country is picked. The line under the box says "We'll text ${phoneShown(r.number)}" before anything is saved.`
+        : `${said} would be refused: ${r.why}. Type it with + and its country code, for example +44 7700 900123.`;
+    }
+    if (home) {
+      const r = phoneNormal(raw, home);
+      const name = theName(PHONE_TABLE[home].name);
+      if (r.ok) return `Read in **${name}** (your business's country, which the box starts on), ${said} is saved as **${phoneShown(r.number)}**, as it will be texted. The line under the box says "We'll text ${phoneShown(r.number)}" before anything is saved; if it's a number from another country, pick that one beside the box first.`;
+      const elsewhere = Object.keys(PHONE_TABLE).filter((code) => code !== home && phoneNormal(raw, code).ok);
+      const gb = elsewhere.includes("GB") ? "GB" : elsewhere[0];
+      return `${said} would be refused as typed: your business's country is **${name}**, and ${phoneNormal(raw, home).why || "it isn't a number there"}. Pick its own country beside the number box${gb ? ` (in ${theName(PHONE_TABLE[gb].name)} it would be saved as **${phoneShown(phoneNormal(raw, gb).number)}**)` : ""}, or type it with + and its country code.`;
+    }
+    const fits = Object.keys(PHONE_TABLE).filter((code) => phoneNormal(raw, code).ok);
+    const pick = fits.includes("GB") ? "GB" : fits.includes("US") ? "US" : fits[0];
+    if (!pick) return `${said} isn't a whole mobile number in any country the box offers: check the digits, or type it with + and its country code.`;
+    return `It depends on the country picked beside the number box: in **${theName(PHONE_TABLE[pick].name)}**, ${said} is saved as **${phoneShown(phoneNormal(raw, pick).number)}**${fits.length === 1 ? ", and in no other country the box offers is it a whole number" : ""}. The box starts on your time zone's country, and the line under it says the number as it will be texted before anything is saved.`;
+  }
   function numberAnswer(ctx) {
+    const checked = numberCheck(said(ctx));
+    if (checked) {
+      return `${checked}\n\nNumbers are added under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab, with the country beside the box; **Change number** beside a name changes one. Then press **Send a test alert** to check it arrives.${ownPage && signedIn() ? ` [Open Who gets alerts](${TEAM_LINK})` : ""}`;
+    }
     const who = personNamed(ctx && ctx.label);
-    const add = who ? "" : `To add someone: under **Who gets alerts**, pick the country beside the number box (it starts on your business's own), then type the mobile as you'd dial it at home: **07700 900123** in the UK is saved as **+44 7700 900123**. Under the box it says the number as it will be texted ("We'll text +44 7700 900123"), and a number that can't be made whole is refused with why. A number typed with + and its country code is kept as typed.\n\n`;
+    const add = who ? "" : `To add someone: under **Who gets alerts**, pick the country beside the number box (it starts on your business's own), then type the mobile as you'd dial it at home: **07700 900123** in the UK is saved as **+44 7700 900123**. Under the box it says the number as it will be texted ("We'll text +44 7700 900123"), and a number that can't be made whole is refused with why. A number typed with + and its country code is saved with its digits run together, +447700900123, and shown spaced.\n\n`;
     return `${add}Under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab, press **Change number** beside ${who || "the name"} and type the new mobile (with + and its country code, or as dialled in the country picked under **Add who gets alerts**). ${who || "They"} keep${who ? "s" : ""} the same place in the call order. Then press **Send a test alert** to check it arrives.${ownPage && signedIn() ? ` [Open Who gets alerts](${TEAM_LINK})` : ""}`;
   }
 
@@ -2056,7 +2198,32 @@
   // "Make a proof report" (3.42.0): the proof of monitoring report
   // (proofreports.py), not the insurance pack after a loss.
   const PROOF_HERE = `${onConsole ? window.location.pathname + (window.location.search || "") : "/console?view=full"}#proof-report`;
-  const PROOF = () => [
+  // When this business's monitoring began (3.50.0): its first unit's
+  // first day, from the overview; null when the page can't say.
+  function watchedSince(dd) {
+    const times = (dd && Array.isArray(dd.sensors) ? dd.sensors : []).map((u) => Date.parse(u && u.registered_at || "")).filter(Number.isFinite);
+    return times.length ? Math.min(...times) : null;
+  }
+  // "Proof for my insurer for last month" with nothing watched then: says
+  // so, and when monitoring began, never "No alert in October".
+  function proofMonth(ctx) {
+    const dd = own();
+    const m = monthIn(said(ctx).toLowerCase(), new Date());
+    if (!dd || !m || !m.name) return "";
+    const began = watchedSince(dd);
+    if (began === null) return "";
+    const day = dayWords(new Date(began).toISOString());
+    const monthName = `${m.name} ${new Date(m.since).getFullYear()}`;
+    if (began >= m.until) {
+      return `**There's no data for ${monthName}: monitoring began on ${day}**, so a report for ${m.name} would have nothing in it to show an insurer. The first month with readings is ${new Date(began).toLocaleDateString("en-US", { month: "long", year: "numeric" })}: an owner can make its report on the **Proof** tab now (it says "so far" until the month ends) and send that.`;
+    }
+    if (began > m.since) {
+      return `**Monitoring began on ${day}, part way through ${monthName}**, so its report covers ${day} onwards and says "Watched since" that day at the top, with the time online worked out over the days watched.`;
+    }
+    return "";
+  }
+  const PROOF = (ctx) => [
+    ...(proofMonth(ctx) ? [proofMonth(ctx)] : []),
     `**The proof of monitoring report.** An owner makes it on the ${onConsole ? "" : "console's "}**Proof** tab, under **Proof of monitoring**: pick the location (or every location) and the month, press **Make the report**, then share its link and code with your insurer, or **Open** it to print or save as a PDF.`,
     "It shows your insurer how much of the month each sensor was watched and online, every temperature alert and how fast it was answered (by role, never a name), the longest gap in data, and who gets alerted. It carries a code and a link the insurer can check at /verify; nobody sees it until you share the link, and you can switch the link off.",
     `After a loss, the **insurance pack** is the one for a claim.${ownPage && signedIn() ? ` [Open Proof of monitoring](${PROOF_HERE})` : " [Start a free trial](/signup)"}`,
@@ -2345,7 +2512,7 @@
       : "[See it live](/demo) with pretend fridges, or [start a free trial](/signup).",
   ].join("\n");
   const TEST_ALERT = () => [
-    `Press **Send a test alert** on the ${onConsole ? "" : "console's "}**Team** tab, under **Who gets alerts**. Everyone on the list gets a text that starts **TEST** and says nothing is wrong; no alert is opened and nobody is chased.${F.callAfterMinutes ? " On a plan with calls, or on the free trial, tick **and ring the first person** beside the button first to hear a call too." : ""}`,
+    `Press **Send a test alert** on the ${onConsole ? "" : "console's "}**Team** tab, under **Who gets alerts**. Everyone on the list gets a text that starts **TEST** and says nothing is wrong; no alert is opened and nobody is chased.${F.callAfterMinutes ? " On a plan with calls, or on the free trial, tick the box \u201cand ring the first person\u201d next to the button first to hear a call too." : ""}`,
     `Pilot doesn't send texts itself.${signedOwn() ? ` [Open Who gets alerts](${TEAM_LINK})` : " Once you've signed up, it's one press. [Start a free trial](/signup)"}`,
   ].join("\n\n");
   // The day asked about (3.45.0): "Tuesday's readings", and the unit, by
@@ -2399,12 +2566,15 @@
   // sensor key sends one unit's readings (SENSOR_KEY); readings are
   // chained (vault.py); passwords are scrambled (accounts.py); several
   // units warming at once is one urgent alert (sitewide.py).
-  const SECURITY = () => [
-    `**Nobody can change your fridge through ${F.appShort}: it only reads.** A sensor sends its readings one way, and ${F.appShort} has no way to switch a fridge off, change its thermostat or put it in defrost.`,
+  const SECURITY = (ctx) => [
+    ...(/\bdata\b|\binfo\w*|\baccount\b|\brecords?\b/i.test(said(ctx)) && /\bfridges?\b|\bfreezers?\b|\bsensors?\b|\bcontrols?\b/i.test(said(ctx))
+      ? [`**Your account and its records aren't in the fridge: hacking a fridge's own controls doesn't reach them.** ${F.appShort} reads a separate wireless sensor in each fridge, not the fridge's controls, and your readings are kept on our servers, sealed, so a change made later would show. If the controls are taken over, the sensor still notices the warming, and several units warming at once is one site-wide alert to everyone on call. It can't stop an attack: it finds out and tells your team, so someone can act while the food is still cold.\n`] : []),
+    `**${(YES_NO_ASK.test(said(ctx)) || YES_NO_INSIDE.test(said(ctx))) && /\b(?:change|turn|switch|control|adjust|warm|stop|off)\b/i.test(said(ctx)) ? "No: n" : "N"}obody can change your fridge through ${F.appShort}: it only reads.** A sensor sends its readings one way, and ${F.appShort} has no way to switch a fridge off, change its thermostat or put it in defrost.`,
     "- Each sensor has its own key, which can only send readings for that one unit. If one leaks, **New key** on the unit's card makes another and the old one stops working.",
     "- Every reading is sealed in a chain, so a reading changed later would show when the record is checked.",
     "- Passwords are kept scrambled, never as typed, and only the people under **People who can sign in** can open the console.",
-    `- If someone tampered with the fridges' own controls, the sensors still see the warming, and several units warming at once is one urgent alert to everyone on call.`,
+    ...(/\bdata\b|\binfo\w*|\baccount\b|\brecords?\b/i.test(said(ctx)) && /\bfridges?\b|\bfreezers?\b|\bsensors?\b|\bcontrols?\b/i.test(said(ctx)) ? []
+      : [`- ${F.appShort} reads a separate sensor in each fridge, not the fridge's own controls, so if someone took over those controls the sensor still sees the warming, and several units warming at once is one site-wide alert to everyone on call. It can't stop an attack: it finds out in minutes and tells your team.`]),
     "",
     "The sensor itself, its Wi-Fi and its maker's app are the maker's: keep its firmware and your Wi-Fi password up to date. [Read the privacy statement](/legal#privacy)",
   ].join("\n");
@@ -2618,9 +2788,9 @@
   // message_delivery): true, false, or null when the page doesn't say.
   function textsOffNow() {
     try {
-      const bridge = onConsole ? window.KryozynConsole : onToday ? window.KryozynToday : null;
-      if (bridge && typeof bridge.textsOff === "function") {
-        const v = bridge.textsOff();
+      const b = bridge();
+      if (b && typeof b.textsOff === "function") {
+        const v = b.textsOff();
         if (v === true || v === false) return v;
       }
     } catch (_) { /* the page doesn't say */ }
@@ -2802,7 +2972,8 @@
   }
   // "Which site has the most problems?": the alerts of the last 30 days
   // on the page, counted by location.
-  function worstSiteAnswer() {
+  function worstSiteAnswer(ctx) {
+    if (unitRankAsked(said(ctx))) return unitRankAnswer(ctx);
     const dd = own();
     if (!dd) return ownPage && signedIn() ? NOT_LOADED : "Signed in, I can count each location's alerts from your own record. [Sign in](/console)";
     const units = Array.isArray(dd.sensors) ? dd.sensors : [];
@@ -2909,8 +3080,8 @@
     "sous", "head", "kitchen", "night", "day", "new", "whoever", "who", "what", "which", "a", "able", "allowed", "your", "alerts", "texts"]);
   function peopleNow() {
     try {
-      const bridge = onConsole ? window.KryozynConsole : null;
-      const list = bridge && typeof bridge.people === "function" ? bridge.people() : null;
+      const b = bridge();
+      const list = b && typeof b.people === "function" ? b.people() : null;
       return Array.isArray(list) ? list.filter((p) => p && p.name) : null;
     } catch (_) { return null; }
   }
@@ -2920,9 +3091,9 @@
   // only; a viewer, who may not read the list, gets the general answer.
   function peopleLater() {
     try {
-      const bridge = onConsole ? window.KryozynConsole : null;
-      if (!bridge || typeof bridge.loadPeople !== "function" || !signedIn()) return null;
-      const got = bridge.loadPeople();
+      const b = bridge();
+      if (!b || typeof b.loadPeople !== "function" || !signedIn()) return null;
+      const got = b.loadPeople();
       return got && typeof got.then === "function" ? got.then((list) => (Array.isArray(list) ? list : null), () => null) : null;
     } catch (_) { return null; }
   }
@@ -2967,7 +3138,7 @@
     const list = `- ${ROLE_LINE.viewer[0].toUpperCase()}${ROLE_LINE.viewer.slice(1)}.\n- ${ROLE_LINE.operator[0].toUpperCase()}${ROLE_LINE.operator.slice(1)}.\n- ${ROLE_LINE.owner[0].toUpperCase()}${ROLE_LINE.owner.slice(1)}.`;
     if (who && ROLE_LINE[who.role]) {
       const change = who.role === "viewer"
-        ? ` To let ${who.name} answer alerts in the console, an owner removes ${who.name} under **People who can sign in** and adds them back as an operator.` : "";
+        ? ` To let ${who.name} answer alerts in the console, an owner picks **operator** in the **Role** box beside ${who.name} under **People who can sign in** on the ${onConsole ? "" : "console's "}**Team** tab.` : "";
       const line = ROLE_LINE[who.role];
       const isRole = (/\b(?:is|isn'?t) \w+ an? (viewer|operator|owner)\b/i.exec(typed) || [])[1];
       const yes = isRole ? (isRole.toLowerCase() === who.role ? "Yes: " : "No: ") : "";
@@ -3006,7 +3177,7 @@
   // statement (legal.py, "Where it is stored") names no country: "On our
   // servers and our sub-processors' servers. If you need your data kept in
   // one country, tell us before you sign up."
-  const DATA_WHERE_ASK = /\bwhere\b[^?]*\b(?:data|readings?|records?|temps?|temperatures?|information|info)\b[^?]*\b(?:stored|kept|held|hosted|live|lives|saved|located|go|goes|sit|sits)\b|\bwhere(?:'|’)?s (?:the|my|our) data\b|\bwheres the data\b|\b(?:data|readings?|records?|servers?|info\w*)\b[^?]*\b(?:in|inside|within|stay in|kept in|held in|stored in|hosted (?:in|on|by)|located in|on)\b[^?]*\b(?:europe\w*|eu|uk|u\.k\.?|britain|us|u\.s\.?|usa|america|united states|canada|countr(?:y|ies)|aws|amazon|google cloud|azure|the cloud|data ?cent(?:er|re)s?)\b|\b(?:what|which) (?:country|countries|region|data ?cent(?:er|re))\b[^?]*\b(?:servers?|data|hosted|stored|kept)\b|\bwhere (?:do|are|is) (?:you|it) host\w*|\b(?:are|is) (?:you|it|kryozyn) (?:hosted|stored|based) (?:in|on)\b|\b(?:data|readings?|records?|info\w*) (?:ever )?leaves? (?:the )?(?:uk|u\.k\.?|eu|europe|us|usa|country|canada|australia)\b|\bwhere (?:are|is) (?:your|the) servers?\b|\bdata (?:residency|sovereignty|location)\b/i;
+  const DATA_WHERE_ASK = /\bwhere\b[^?]*\b(?:data|readings?|records?|temps?|temperatures?|information|info)\b[^?]*\b(?:stored|kept|held|hosted|live|lives|saved|located|go|goes|sit|sits)\b|\bwhere(?:'|’)?s (?:the|my|our) data\b|\bwheres the data\b|\b(?:data|readings?|records?|servers?|info\w*)\b[^?]*\b(?:in|inside|within|stay in|kept in|held in|stored in|hosted (?:in|on|by)|located in|on)\b[^?]*\b(?:europe\w*|eu|uk|u\.k\.?|britain|us|u\.s\.?|usa|america|united states|canada|countr(?:y|ies)|aws|amazon|google cloud|azure|the cloud|data ?cent(?:er|re)s?)\b|\b(?:what|which) (?:country|countries|region|data ?cent(?:er|re))\b[^?]*\b(?:servers?|data|hosted|stored|kept)\b|\bwhere (?:do|are|is) (?:you|it) host\w*|\b(?:are|is) (?:you|it|kryozyn) (?:hosted|stored|based) (?:in|on)\b|\b(?:data|readings?|records?|info\w*) (?:ever )?leaves? (?:the )?(?:uk|u\.k\.?|eu|europe|us|usa|country|canada|australia)\b|\bwhere (?:are|is) (?:your|the) servers?\b|\bdata (?:residency|sovereignty|location)\b|\bwhere (?:do|does) (?:you|kryozyn|it) (?:store|keep|host|hold|save|put)\b[^?]*\b(?:data|readings?|records?|temps?|temperatures?|info\w*)\b/i;
   const DATA_WHERE = () => [
     `**The privacy statement doesn't name a country.** It says your data is stored **on our servers and our sub-processors' servers**, and that if you need your data kept in one country, you tell us before you sign up: they would rather say no than surprise you later.`,
     `So Pilot can't tell you it's in Europe, the US or anywhere else: it isn't stated. Read [the privacy statement](/legal#privacy), or ${writeTo()} to ask.`,
@@ -3047,14 +3218,14 @@
   // number or an email.
   function escalationNow() {
     try {
-      const b = onConsole ? window.KryozynConsole : null;
+      const b = bridge();
       const e = b && typeof b.escalation === "function" ? b.escalation() : null;
       return e && typeof e === "object" ? e : null;
     } catch (_) { return null; }
   }
   function alertListNow() {
     try {
-      const b = onConsole ? window.KryozynConsole : null;
+      const b = bridge();
       const l = b && typeof b.alertList === "function" ? b.alertList() : null;
       return Array.isArray(l) ? l.filter((c) => c && c.name) : null;
     } catch (_) { return null; }
@@ -3075,7 +3246,7 @@
     if (dd && Array.isArray(dd.texted_first_names)) dd.texted_first_names.forEach(add);
     return names;
   }
-  const PERSON_FORM = /\bwho(?:'|’)?s ([a-z][a-z'’-]+)\b|\bwho is ([a-z][a-z'’-]+)\b|\bwhat (?:does|do) ([a-z][a-z'’-]+) do\b|\bwhat(?:'|’)?s ([a-z][a-z'’-]+?)(?:'|’)s (?:role|job|position)\b|\bwhat is ([a-z][a-z'’-]+?)(?: [a-z][a-z'’-]+?)?(?:'|’)s (?:role|job|position)\b|\btell me about ([a-z][a-z'’-]+)\b|\bis ([a-z][a-z'’-]+) on (?:the |our )?(?:alert|text|call|on[\s-]?call) list\b|\bwhat role (?:does|is) ([a-z][a-z'’-]+)\b/i;
+  const PERSON_FORM = /\bwho(?:'|’)?s ([a-z][a-z'’-]+)\b|\bwho is ([a-z][a-z'’-]+)\b|\bwhat (?:does|do) ([a-z][a-z'’-]+) do\b|\bwhat(?:'|’)?s ([a-z][a-z'’-]+?)(?:'|’)s (?:role|job|position)\b|\bwhat is ([a-z][a-z'’-]+?)(?: [a-z][a-z'’-]+?)?(?:'|’)s (?:role|job|position)\b|\btell me about ([a-z][a-z'’-]+)\b|\bis ([a-z][a-z'’-]+) on (?:the |our )?(?:alert|text|call|on[\s-]?call) list\b|\bwhat role (?:does|is) ([a-z][a-z'’-]+)\b|\bis ([a-z][a-z'’-]+) on (?:our|the|this) (?:account|team)\b|\bdoes ([a-z][a-z'’-]+) get (?:the )?(?:alert )?(?:texts?|alerts?|calls?)\b|\b(?:tell me |know |wondering )?who ([a-z][a-z'’-]+) is\s*[?.!]*\s*$|\bwhat(?:'|’)?s ([a-z][a-z'’-]+?)(?:'|’)?s? (?:role|job|position)\b/i;
   function personAsked(t) {
     const text = String(t || "");
     if (!(ownPage && signedIn())) return "";
@@ -3083,7 +3254,8 @@
     if (!m) return "";
     const name = (m.slice(1).find(Boolean) || "").replace(/(?:'|’)s$/, "").toLowerCase();
     if (!name || NOT_A_PERSON.has(name) || ["on", "next", "texted", "allowed", "the", "in", "at"].includes(name)) return "";
-    return knownPeople().get(name) || "";
+    // "whats theos role": the name with an "s" written for "'s" (3.50.0).
+    return knownPeople().get(name) || (name.endsWith("s") ? knownPeople().get(name.slice(0, -1)) : "") || "";
   }
   function personAnswer(ctx, again) {
     const typed = said(ctx);
@@ -3193,8 +3365,8 @@
   // and downloads pause after DELINQUENT_AFTER_DAYS. A plan that runs out
   // with nothing running it, like a trial that ends without a plan, is
   // watched for LICENCE_GRACE_DAYS more, then alerts stop.
-  const LAPSE_ASK = /\b(?:stop|stopped|don'?t|dont|do not|can'?t|cannot|miss(?:ed)?|late|fail\w*|bounce\w*|unpaid|forget to|behind on|overdue|never)\b[^?]*\b(?:pay\w*|paid|bills?|invoices?|payments?|card)\b|\b(?:pay\w*|bills?|invoices?|payments?|card)\b[^?]*\b(?:late|fails?|failed|bounces?|bounced|declined|unpaid|overdue|missed)\b|\btrial (?:runs out|ends|is over|expires|ran out)\b[^?]*\b(?:haven'?t|havent|not|without|no)\b/i;
-  const lapseAsked = (t) => LAPSE_ASK.test(String(t || "")) && !/\bcancel\w*|\brecords?\b|\bdata\b|\breadings?\b|\bdelet\w*|\bclos\w*|\bpaus\w*|\bholiday|\bseason\w*|\bwinter\b|\bsummer\b|\bmonths?\b|\bweeks?\b|\byear\w*|\bcredit card for\b|\bneed (?:a |my )?card\b|\bwithout a card\b|\bno card\b|\btrial\b[^?]*\bcard\b/i.test(String(t || ""));
+  const LAPSE_ASK = /\b(?:stop|stopped|don'?t|dont|do not|can'?t|cannot|miss(?:ed)?|skip(?:ped|s)?|late|fail\w*|bounce\w*|unpaid|forget to|behind on|overdue|never)\b[^?]*\b(?:pay\w*|paid|bills?|invoices?|payments?|card)\b|\b(?:pay\w*|bills?|invoices?|payments?|card)\b[^?]*\b(?:late|fails?|failed|bounces?|bounced|declined|unpaid|overdue|missed)\b|\btrial (?:runs out|ends|is over|expires|ran out)\b[^?]*\b(?:haven'?t|havent|not|without|no)\b/i;
+  const lapseAsked = (t) => LAPSE_ASK.test(String(t || "")) && !/^\s*(?:any|are there|do (?:i|we) have|have (?:i|we) got)\b[^?]*\b(?:unpaid|overdue|outstanding|late)\b|\bcancel\w*|\brecords?\b|\bdata\b|\breadings?\b|\bdelet\w*|\bclos\w*|\bpaus\w*|\bholiday|\bseason\w*|\bwinter\b|\bsummer\b|\byear\w*|\bcredit card for\b|\bneed (?:a |my )?card\b|\bwithout a card\b|\bno card\b|\btrial\b[^?]*\bcard\b/i.test(String(t || ""));
   function lapseAnswer(ctx) {
     const typed = said(ctx);
     const dd = own();
@@ -3211,8 +3383,10 @@
       const mine = `**You're on the free trial${day ? `, which ends on ${day}` : ""}.** Nothing is billed during it. If it ends without a plan, your units are still watched for ${grace} more days, then alerts stop until you choose a plan on the **Money** tab.`;
       return (billAsked ? [bills, mine, kept] : [mine, bills, kept]).join("\n\n");
     }
-    if (dd && acct.under_contract) return [bills.replace("while your agreement runs", "while your agreement runs, and yours is running"), kept].join("\n\n");
-    return [bills, trial, kept].join("\n\n");
+    const closing = /\bmonths?\b|\bweeks?\b|\ba while\b|\bfor now\b/i.test(typed)
+      ? `Closing for a while? The account pause, for 1, 2 or 3 months, stops the bills and the alerts until the date you pick, with nothing owed: an owner sets it on the ${onConsole ? "" : "console's "}**Money** tab, under **Pause or cancel**.` : "";
+    if (dd && acct.under_contract) return [bills.replace("while your agreement runs", "while your agreement runs, and yours is running"), closing, kept].filter(Boolean).join("\n\n");
+    return [bills, trial, closing, kept].filter(Boolean).join("\n\n");
   }
 
   // "Viewer vs operator", "who's allowed to change fridge limits": the
@@ -3239,7 +3413,7 @@
   }
   function rolesAnswer(ctx) {
     const typed = said(ctx);
-    const where = `Each person's role is set under **People who can sign in** on the ${onConsole ? "" : "console's "}**Team** tab; an owner adds people and picks it.`;
+    const where = `Each person's role is set under **People who can sign in** on the ${onConsole ? "" : "console's "}**Team** tab; an owner adds people and picks it, and changes it later in the **Role** box beside their name.`;
     const list = `- A **viewer** sees everything but changes nothing: no **I'm on it**, no **It's fixed**, no limits.\n- An **operator** also answers alerts, adds, renames and removes units, changes limits and alert waits, and edits **Who gets alerts**.\n- An **owner** does all of that, and also the plan, the bills, who can sign in, the pause and **Download everything**.`;
     const act = roleAct(typed);
     const asked = (/\b(viewer|operator|owner)s?\b/i.exec(typed) || [])[1];
@@ -3307,14 +3481,359 @@
   const NO_SENSOR_YET = /\b(?:don'?t|dont|do not|haven'?t|havent|have not) (?:have|own|got|bought)\b[^?]*\b(?:a |any )?(?:sensors?|hardware|probes?)\b|\bno (?:sensors?|hardware) yet\b|\bwaiting (?:on|for) (?:our |my |the )?sensors?\b|\bbefore (?:buying|i buy|we buy|getting) (?:a |any )?sensors?\b/i;
   const CITY_ABROAD = /\b(?:london|manchester|birmingham|leeds|glasgow|edinburgh|liverpool|bristol|cardiff|belfast|dublin|sydney|melbourne|auckland)\b|\bonly (?:for|in) (?:america|the us|the usa|the states|the united states)\b|\bus only\b/i;
   const NO_SMARTPHONE = /\b(?:no|not|don'?t|dont|doesn'?t|without)\b[^?]*\bsmart ?phones?\b|\bold nokias?\b|\bnokias\b/i;
-  const FIRST_STEP = /\bwhat (?:should|do) (?:i|we) do first\b|\bwhere (?:do|should) (?:i|we) start\b|\bfirst steps?\b|\bstep one\b|\bwhat (?:do|should) (?:i|we) set up first\b|\b(?:just|now) signed up\b|\bsigned up,? (?:now )?what\b/i;
+  const FIRST_STEP = /\bwhat (?:should|do) (?:i|we) (?:be )?(?:doing|do) first\b|\bnow (?:i|we)(?:'|’)?(?:ve| have) signed up\b|\bwhat(?:'|’)?s (?:my|our) first (?:step|thing)\b|\b(?:what(?:'|’)?s )?the first thing (?:i|we) (?:should|need to|have to) do\b|\bwhere (?:do|should) (?:i|we) start\b|\bfirst steps?\b|\bstep one\b|\bwhat (?:do|should) (?:i|we) set up first\b|\b(?:just|now) signed up\b|\bsigned up,? (?:now )?what\b/i;
   const LONG_CLOSE = /\b(?:clos(?:ed|es|e|ing)|shut(?:s|ting)?)\b[^?]*\b(?:for|over) (?:the )?(?:\d+|a few|two|three|several|six) (?:weeks?|months?)\b|\b(?:clos(?:ed|e|ing)|shut(?:ting)?)\b[^?]*\b(?:winter|summer|season|january|february|march|refit|renovat\w*)\b|\b(?:clos(?:ed|es|e|ing)|shut(?:s|ting)?)\b[^?]*\b(?:\d+|a few|two|three|several|six) (?:weeks?|months?)\b|\bseasonal (?:business|closure|cafe|café|shop)\b|\boff[\s-]?season\b|\b(?:pause|stop paying)\b[^?]*\b(?:season|winter|months?|while we(?:'|’)?re closed)\b|\blong holiday\b|\bpause (?:the|my|our) account\b/i;
-  const PHARMACY_ASK = /\b(?:work|works|do you do|do you support|support|suit|suits|for|good for)\b[^?]*\b(?:pharmac\w*|chemists?|drug ?stores?)\b|\bpharmac(?:y|ies)\b[^?]*\b(?:any good|pricing|price|cost|plan)\b|\bwe(?:'|’)?re a pharmacy\b|\bpharmacy here\b|\bvaccine fridge in a (?:chemist|pharmacy)\b/i;
+  const PHARMACY_ASK = /\b(?:could|can|would) an? (?:chemist|pharmacy|pharmacist|vet|vets|veterinary (?:clinic|practice)|vet (?:clinic|practice)|clinic|gp|doctor'?s?(?: surgery)?|dentist'?s?)\b[^?]*\buse\b|\blook(?:s)? after (?:a |any )?pharmac\w*|\b(?:work|works|do you do|do you support|support|suit|suits|for|good for|look after|cover)\b[^?]*\b(?:pharmac\w*|chemists?|drug ?stores?)\b|\bpharmac(?:y|ies)\b[^?]*\b(?:any good|pricing|price|cost|plan)\b|\bwe(?:'|’)?re a pharmacy\b|\bpharmacy here\b|\bvaccine fridge in a (?:chemist|pharmacy)\b/i;
   const NAME_WRONG = /\b(?:labell?ed|named|called) wrong(?:ly)?\b|\bwrong (?:label|name)\b|\bcall (?:the|our|my) (?:[\w-]+ ){0,3}(?:fridge|freezer|walk-?in|cooler|unit|chiller|display|cabinet)\b[^?]{0,30}\binstead\b/i;
   const TAKE_OFF = /\btake (?:\w+ )?off (?:the )?(?:alerts?|texts?|list|rota)\b|\bremove (?:\w+ )?from (?:the )?(?:alerts?|texts?)\b/i;
-  const NUMBER_FORMAT = /\b(?:phone|mobile|cell) numbers?\b[^?]*\b(?:format|look like|written|type)\b|\bformat\b[^?]*\b(?:phone|mobile|number)\b|\bdo i need the \+?\d{1,3}\b|\bcountry code\b|\b0\d{3,4}[\s-]?\d{5,7}\b|\badd (?:a |my )?(?:uk|british|irish|australian|foreign) (?:mobile|number|phone)\b/i;
+  const NUMBER_FORMAT = { test: (t) => numberAsked(t) || NUMBER_WORDS_ASK.test(String(t || "")) };
+  // A number typed in, asked about (3.50.0): "my cook's number is 07700
+  // 900456, will that work?", "is +44 7700 900123 ok?", "can I use 020
+  // 7946 0000?". Never "add Luis to the alert list, number 555 0199".
+  const numberAsked = (t) => {
+    const text = String(t || "");
+    return /(?:\+|\b00|\b0|\b)\d{3}[\d\s().-]{4,}\d\b/.test(text) && /\b(?:ok|okay|work|works|right|fine|valid|correct|good|accept\w*|use|enough)\b/i.test(text)
+      && /\b(?:number|mobile|phone|cell|use|ok|okay|work|right)\b/i.test(text) && !/\badd \w+ (?:to|on)\b|\bhow much\b|\bfridges?\b|\bsensors?\b|\bunits?\b|°|\bdegrees?\b/i.test(text);
+  };
+  const NUMBER_WORDS_ASK = /\b(?:phone|mobile|cell) numbers?\b[^?]*\b(?:format|look like|written|type)\b|\bformat\b[^?]*\b(?:phone|mobile|number)\b|\bdo i need the \+?\d{1,3}\b|\bcountry code\b|\b0\d{3,4}[\s-]?\d{5,7}\b|\badd (?:a |my )?(?:uk|british|irish|australian|foreign) (?:mobile|number|phone)\b/i;
   const FOOD_USE = /\b(?:stuff|food|stock|things|cakes?)\b[^?]*\b(?:in|from) (?:the )?[\w ,'’-]{0,30}(?:fridge|freezer|cooler|walk-?in)\b[^?]*\b(?:safe|ok|okay|fine|good) to (?:sell|serve|use|eat)\b|\b(?:still )?(?:use|serve|sell)\b[^?]*\b(?:stuff|food|stock|things|cakes?)\b[^?]*\b(?:in|from) (?:the )?[\w ,'’-]{0,30}(?:fridge|freezer|cooler|walk-?in)\b|\bshould (?:we|i) (?:throw out|bin|toss|chuck) (?:the )?[\w ,'’-]{0,30}(?:fridge|freezer) food\b|\b(?:are|r) the [\w -]+ ok after (?:that|the) alert\b/i;
   const YEARLY_LATER = /\b(?:switch|move|change|go|going)\b[^?]*\b(?:to )?(?:yearly|annual\w*)\b[^?]*\b(?:later|at renewal|next year|when it renews|on)?\b|\bmonthly\b[^?]*\b(?:yearly|annual\w*)\b/i;
+
+
+  // ---------------------------------------------------------------- 3.50.0
+  //
+  // Each answer below says what the code does: going bust (the agreement
+  // and Download everything, legal.py and erase.py), a hack (the landing
+  // page's separate sensor, sitewide.py), a login that sees only part of
+  // the console (accounts.ROLES: there is none), turning a fridge colder
+  // (it only reads), closing the account for good (Cancel my plan, then
+  // Delete everything), paying a bill (mail.payment_instructions: bank
+  // transfer first, a card link when one is set), the trial's sensor limit
+  // (licenses.seat_limit_message), Starter in one honest summary
+  // (BILLING.md), what happens while an alert stays open (voice_dispatch,
+  // the sweep, food_value.SAFE_HOURS), a unit's coldest and warmest this
+  // week (console_api.week_for), and a cellar or other room with a limit
+  // of its own.
+  const COMPANY_SUBJECT = "(?:you|you guys|you lot|your (?:company|business|firm|startup|service)|the (?:company|business|firm|startup|people behind (?:this|it|kryozyn))|kryozyn|mtrx(?: horizyn)?|horizyn|this company|the company behind (?:this|it))";
+  const BUST_ASK = new RegExp(`\\b(?:go(?:es|ing)?|went) (?:bust|bankrupt|broke|under|out of business|into administration|into liquidation|belly up)\\b|\\bbankrupt\\w*|\\binsolven\\w*|\\bliquidat\\w*|\\bout of business\\b|\\b(?:stop|stops|stopped|cease|ceases|ceased) trading\\b|\\bshut(?:s)? up shop\\b|\\bruns? out of (?:money|cash|funding)\\b|\\b${COMPANY_SUBJECT}\\b[^?]*\\b(?:fold|folds|folded|shut(?:s)? down|clos(?:e|es|ed) down|closes|disappear\\w*|vanish\\w*|stops? existing|fails?|goes away|isn'?t around|aren'?t around|no longer exists?)\\b|\\b(?:be|still be|still) around in (?:a few|five|ten|\\d+) years\\b|\\bare you (?:going to be|gonna be) around\\b`, "i");
+  const bustAsked = (t) => BUST_ASK.test(String(t || "")) && !/\b(?:fridge|freezer|cooler|compressor|sensor|unit|walk-?in)s? (?:fails?|dies|shuts? down|goes)\b/i.test(String(t || ""));
+  const BUST = () => [
+    "**The agreements don't say what happens to your records if the company stops trading: nothing in them promises it either way.** Pilot won't make a promise they don't.",
+    `What they do say: your readings belong to you, and an owner can press **Download everything** on the ${onConsole ? "" : "console's "}**Setup** tab at any time, cancelled or not, without asking us: one file with every record kept for your business, the readings, the alerts and what was done about them, the people and the bills. Keeping a copy of that file is how to be sure of them.`,
+    `The alerts are sent from our servers, so they need the service running. The **Log for an inspector** (on the **Proof** tab) prints any dates as a PDF to keep too. [Read the agreement](/legal)`,
+  ].join("\n\n");
+
+  const HACK_ASK = /\bhack\w*|\bcyber\w*|\battack\w*|\bransomware\b|\bmalware\b|\btamper\w*|\bbreak(?:s|ing)? in(?:to)?\b|\bfak(?:e|es|ed|ing) (?:the |a |our )?readings?\b|\bspoof\w*/i;
+  // "Can it turn my fridge colder by itself?": it only reads (sitewide.py,
+  // the landing page's "It reads, it never controls").
+  const CONTROL_ASK = /\b(?:make|turn|get|set|bring|put|keep)\b[^?]{0,40}\bcolder\b|\bcolder by itself\b|\b(?:can|does|will|could) (?:it|you|kryozyn|this|the (?:system|app|sensor)) (?:\w+ )?(?:cool|chill) (?:down )?(?:my|the|our|it)\b|\bremotely (?:cool|chill|lower|adjust|turn)\b|\b(?:cool|chill) (?:down )?(?:my|the|our) [\w -]*?(?:fridge|freezer|walk-?in|cooler)s? (?:remotely|from here|for me|by itself|automatically)\b|\b(?:can|could) you remotely\b|\b(?:adjust|change|set|turn|control)\w* (?:the |my |our |its )?(?:fridge'?s? |freezer'?s? )?thermostat\b|\bthermostat\b[^?]*\b(?:by itself|automatically|for me|remotely|from here|from the app)\b|\b(?:control|controls|run|runs|operate|operates) (?:the |my |our )?compressor\b|\b(?:switch|turn|put) (?:my |the |our )?(?:[\w -]+ )?(?:fridge|freezer|unit|cooling|walk-?in|cooler)s? back on\b|\b(?:switch|turn) (?:the |my )?cooling (?:up|down|on)\b|\bturn the cooling up\b|\b(?:fix|sort|correct) (?:it|the (?:fridge|freezer|problem|temp\w*)) (?:automatically|by itself|itself)\b|\b(?:fix|fixes|sort|sorts|correct|corrects|cool|cools)\b (?:it|the|a|my|our)\b[^?]{0,30}\b(?:automatically|by itself|itself|on its own)\b|\badjust\w* (?:the |my |our )?(?:cooling|temp\w*|thermostat|fridge|freezer)\b[^?]*\b(?:by itself|automatically|itself|on its own)\b|\bautomatically (?:cool|fix|adjust|lower|correct|turn)\b|\b(?:adjusts?|changes?|lowers?|turns? down) the (?:fridge|freezer|temp\w*) when\b|\bdefrost (?:my|the|our) (?:freezer|fridge)s? (?:for me|by itself|remotely|automatically)\b|\bcan (?:it|you|kryozyn) defrost\b|\breplace (?:my|the|our) (?:fridge'?s? |freezer'?s? )?controller\b|\bset the (?:fridge|freezer) temp\w* from\b|\bturn (?:the |my |our )?[\w -]*?(?:fridge|freezer|walk-?in|cooler) down a (?:few|couple of) degrees\b|\bswitch (?:my |the |our )?(?:fridge|freezer) off\b(?! through| via| from)/i;
+  const controlAsked = (t) => CONTROL_ASK.test(String(t || "")) && !/\bwhat (?:temp\w*|should)\b[^?]*\bthermostat\b|\bthermostat\b[^?]*\bshould\b|\bwhat (?:should|do) i set\b|\bhack\w*|\b(?:anyone|someone|somebody|attacker|stranger)\b|\balerts?\b|\blimits?\b|\b\d+\s?(?:°|degrees?\b|f\b|c\b)|\bto \d+\b|\bfor (?:a few )?hours?\b|\bto defrost\b/i.test(String(t || ""));
+  const CONTROL = (ctx) => [
+    `**${YES_NO_ASK.test(said(ctx)) || YES_NO_INSIDE.test(said(ctx)) ? "No. " : ""}${F.appShort} never controls a fridge: it only reads.** A separate sensor in each one sends its readings, and ${F.appShort} has no way to turn a fridge colder, switch it on or off, change its thermostat or put it in defrost.`,
+    `What it does instead: when a unit stays out of range past its wait, everyone on call is texted within ${fig(F.textWithinSeconds, "60")} seconds${F.callAfterMinutes ? `, and on plans with calls, phoned if nobody answers in ${fig(F.callAfterMinutes, "10")} minutes` : ""}, so a person can check the door, the power and the setting on the unit itself.`,
+    "Because it only reads, it can't be used to change one either: the fridge's own controls stay the only way.",
+  ].join("\n\n");
+
+  // "Can our bookkeeper see the invoices but nothing else?": there is no
+  // role that sees part of the console (accounts.ROLES: viewer, operator,
+  // owner); everyone who can sign in sees every location (SITE_SCOPE).
+  const NARROW_ASK = /\b(?:only|just|nothing else|but not|without (?:seeing|access(?:ing)? to)|not the (?:fridges|readings|alerts|temperatures)|read[\s-]?only|restrict\w*|limit (?:a |what |them|him|her|someone|a user|a staff|access)|limited access|billing[\s-]only|invoices? only|bills? only|accounts? only)\b/i;
+  const NARROW_WHO = /\b(?:log ?ins?|sign ?ins?|access|see|sees|seeing|view|views|viewing|role|user|users|bookkeepers?|accountants?|book ?keeping|finance|cleaners?|staff member|someone|somebody|a person|login)\b/i;
+  const narrowAsked = (t) => {
+    const text = String(t || "");
+    if (!NARROW_ASK.test(text) || !NARROW_WHO.test(text)) return false;
+    if (/\b(?:sites?|locations?|branch(?:es)?|stores?|restaurants?|kitchens?|venues?)\b/i.test(text) || placeNamedNow(text)) return false;
+    return /\b(?:bills?|invoices?|billing|payments?|receipts?|accounts? side|temperatures?|readings?|reports?|cleaning|bookkeepers?|accountants?|finance)\b/i.test(text)
+      || /\bread[\s-]?only\b|\brestrict\w*|\blimit (?:what|a user|access|someone|them)\b|\blimited access\b/i.test(text);
+  };
+  const NARROW = () => [
+    "**There's no role that sees only part of the console: no billing-only or invoices-only login.** The roles are:",
+    "- A **viewer** sees everything but changes nothing: the fridges, the readings, the alerts, the bills and the rest, with no **I'm on it**, no **It's fixed**, no limits.",
+    "- An **operator** also answers alerts, adds, renames and removes units, changes limits and alert waits, and edits **Who gets alerts**.",
+    "- An **owner** does all of that, and also the plan, the bills, who can sign in, the pause and **Download everything**.",
+    "",
+    `So a bookkeeper added as a **viewer** can read the bills, and sees the rest a viewer sees. If that's too much, an owner can send them each bill instead: the bills are on the ${onConsole ? "" : "console's "}**Money** tab. People are added under **People who can sign in** on the **Team** tab, by an owner.`,
+  ].join("\n");
+
+  // "Can I pay by card?": how a bill says to pay (mail.payment_instructions):
+  // bank transfer first when the details are set, a card link when one is.
+  const CARD_ASK = /\bdo you (?:do|take|accept|offer|support) (?:direct debit|standing orders?|bank transfers?|cards?|credit cards?|visa|mastercard|amex|apple pay|google pay|paypal|cheques?|checks?|invoices? by)\b|\b(?:pay|paying|payment|payments|accept|take)\b[^?]*\b(?:card|cards|visa|mastercard|amex|american express|apple pay|google pay|paypal|bank transfer|wire|direct debit|standing order|ach|cheque|check|cash|stripe|online)\b|\b(?:credit|debit) cards?\b|\bhow (?:do|can|should) (?:i|we) pay\b|\bhow (?:do|can) (?:i|we) pay (?:the|a|our|my) (?:bill|invoice)s?\b|\bhow do (?:you|we) get paid\b|\bpayment (?:methods?|options?)\b|\bways? to pay\b/i;
+  const cardAsked = (t) => CARD_ASK.test(String(t || "")) && !/\b(?:trial|sign ?up|free)\b|\bhow much\b|\bstop\w* pay\w*|\bdon'?t pay|\bnot pay\w*|\bcan'?t pay|\bskip\w*|\bbounc\w*|\bdeclin\w*|\blate\b|\bmiss\w* (?:a )?pay\w*|\bper (?:alert|text|call)\b|\byear\w*|\bmonthly\b|\bshare\b|\bcut\b|\bpercent\w*/i.test(String(t || ""));
+  function CARD(ctx) {
+    const link = F.payLink === "yes";
+    const wire = F.payTransfer === "yes";
+    const where = ownPage && signedIn() ? ` Your bills are on the ${onConsole ? "" : "console's "}**Money** tab, under **Bills**.` : "";
+    const yes = yesNoAsked(said(ctx)) && /\bcards?\b|\bvisa\b|\bmastercard\b|\bamex\b|\bapple pay\b|\bgoogle pay\b/i.test(said(ctx));
+    let lead;
+    if (wire && link) lead = `**${yes ? "Yes: e" : "E"}ach bill says how to pay: by bank transfer first, with the details on it, or by card through the link on it, if that is easier.**`;
+    else if (link) lead = `**${yes ? "Yes: e" : "E"}ach bill has a link to pay it online, by card.**`;
+    else if (wire) lead = `**Bills are paid by bank transfer: the details are on each one.**${yes ? " No card link is set up on this server, so a card can't be used for now." : ""}`;
+    else lead = "**How bills are paid isn't set up on this server yet**, so a bill can't say yet whether a card or a bank transfer is the way: ask whoever runs it for you, through [the help page](/help).";
+    return [
+      `${lead} An overdue bill also shows a **Pay** button at the top of the console when a link is set.${where}`,
+      `Nothing is charged by itself: a bill is paid when you pay it. The free trial takes no card at all.`,
+    ].join("\n\n");
+  }
+
+  // "How do I close our account for good?": Cancel my plan stops the
+  // bills (contracts.cancel); Delete everything (erase.py) deletes the
+  // business, asking its name and the owner's password, once nothing is
+  // owed. Bills already sent are kept, as the law asks.
+  const CLOSE_ASK = /\b(?:close|delete|remove|shut|terminate|end|wipe|erase|get rid of)\b[^?]*\b(?:account|business|profile|everything|all (?:my|our) data)\b[^?]*\b(?:for good|permanently|completely|entirely|forever|altogether|and leave)\b|\b(?:close|delete|remove|terminate|wipe|erase|shut down|get rid of) (?:my|our|the) (?:\w+ )?account\b|\b(?:account|business)\b[^?]*\b(?:for good|permanently|completely|entirely)\b|\b(?:cancel|leave)\b[^?]*\band (?:delete|erase|wipe|remove)\b|\bdelete (?:all (?:my|our) data|everything) and (?:leave|go|close)\b|\bremove (?:our|my) (?:business|company) from\b|\bend everything\b|\bclose (?:it|everything) down for good\b/i;
+  const closeAsked = (t) => CLOSE_ASK.test(String(t || "")) && !/\b(?:unit|fridge|freezer|sensor|person|user|staff|contact|login|sign ?in)\b[^?]*\b(?:delete|remove)\b|\b(?:delete|remove)\b[^?]*\b(?:unit|fridge|freezer|sensor|person|user|staff|contact|chef|cook|manager)\b|\bsite\b|\blocation\b|\bpause\b/i.test(String(t || ""));
+  function CLOSE_ACCOUNT() {
+    const dd = own();
+    const trial = Boolean(dd && dd.account && dd.account.on_trial) || onTrialNow();
+    return [
+      `**Two steps, both by an owner in the ${onConsole ? "" : "console's "}tabs:**`,
+      trial ? "- A free trial has no plan to cancel: it ends by itself, and nothing moves you to a paid plan."
+        : `- **Cancel my plan**, on the **Money** tab under **Pause or cancel**: one press. ${F.cancelRule || "Nothing more is billed after you cancel, and the service carries on to the end of what you have already paid for."}`,
+      `- **Delete everything**, on the **Setup** tab under **Download or delete everything**: it deletes the business, its sensors, readings, people, alerts and records straight away. To stop slips it asks for the business's name and your password, and it waits until no bill is unpaid. The bills already sent are kept, because the law asks for them.`,
+      "",
+      `Press **Download everything** first if you want a copy: once deleted, it can't be brought back. Daily backups hold a copy until they are replaced, and are not used to restore what you deleted. [How long we keep things](/legal#privacy)`,
+    ].join("\n");
+  }
+
+  // "Can I add a 6th sensor during the trial?": the trial's limit
+  // (domain.PLAN_TIERS, licenses.seat_limit_message).
+  const TRIAL_CAP_ASK = /\b(?:trial|free trial)\b[^?]*\b(?:\d+(?:st|nd|rd|th)?|six|sixth|seven|eight|ten|more|extra|another|limit\w*|max\w*|how many)\b[^?]*\b(?:sensors?|fridges?|freezers?|units?)\b|\b(?:\d+(?:st|nd|rd|th)?|sixth|six|seven|eight|ten|more|extra|another|how many)\b[^?]*\b(?:sensors?|fridges?|freezers?|units?)\b[^?]*\b(?:trial|free trial)\b|\btrial\b[^?]*\blimited to\b/i;
+  const trialCapAsked = (t) => {
+    const text = String(t || "");
+    if (!TRIAL_CAP_ASK.test(text) || /\bhow much\b|\bcost\w*|\bprice\w*|\bafter\b|\bonce\b|\bends?\b|\bcalls?\b|\bdays?\b/i.test(text)) return false;
+    const n = /\b(\d+)(?:st|nd|rd|th)?\b/.exec(text);
+    if (n) return Number(n[1]) > Number(fig(F.trialUnits, "5")) || /\bmore than\b|\blimited to\b|\bonly\b|\bmax\w*\b|\bup to\b/i.test(text);
+    return /\b(?:sixth|six|seven|eight|ten|more|extra|another|limit\w*|max\w*)\b/i.test(text) || /\bhow many\b[^?]*\b(?:can|could|do|does|will|allowed|allow|use|have|add|connect|put|get|include|cover)\b/i.test(text);
+  };
+  const ord = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+  function TRIAL_UNITS(ctx) {
+    const cap = Number(fig(F.trialUnits, "5"));
+    const typed = said(ctx);
+    const m = /\b(\d+)(?:st|nd|rd|th)?\b/.exec(typed);
+    const want = m ? Number(m[1]) : /\bsixth|six\b/i.test(typed) ? 6 : /\bseven\b/i.test(typed) ? 7 : /\beight\b/i.test(typed) ? 8 : /\bten\b/i.test(typed) ? 10 : null;
+    const over = want !== null && want > cap;
+    const no = yesNoAsked(typed) && (over || /\bmore\b|\bextra\b|\banother\b/i.test(typed));
+    const dd = own();
+    const used = dd && dd.tenant && dd.tenant.seats_used != null && onTrialNow() ? ` You have ${dd.tenant.seats_used} of ${cap} in use.` : "";
+    return [
+      `**${no ? "No: t" : "T"}he free trial lasts ${fig(F.trialDays, "14")} days for up to ${cap} sensors.**${used} A ${ord(want && over ? want : cap + 1)} is refused with a note saying the trial's ${cap} are in use, and nothing is charged.`,
+      `To add more, choose a plan on the ${onConsole ? "" : "console's "}**Money** tab: Growth takes up to ${fig(F.unitsPerLocation, "10")} fridges and freezers a location for $${fig(F.restaurantPrice, "149")} a month, then add it again; Starter holds ${fig(F.starterUnits, "3")}. Or keep the trial to your ${cap} most important units while you try it.`,
+    ].join("\n\n");
+  }
+
+  // "Is the cheap plan any good?": Starter, honestly (BILLING.md).
+  const STARTER_ASK = /\b(?:cheap|cheaper|cheapest|basic|small|smallest|entry|lowest|\$?59)\b[^?]*\b(?:plan|tier|one|option|package)\b[^?]*\b(?:any good|good|worth|enough|catch|downside|miss|lose|limit\w*|bad|decent|ok|okay|suitable)\b|\bstarter\b[^?]*\b(?:any good|good enough|worth|enough|catch|downside|drawback|miss out|lose|limit\w*|decent|ok|okay|suitable|for me|for a)\b|\b(?:any good|worth it|catch|downside|drawback|miss out)\b[^?]*\b(?:starter|cheap plan|\$59|59(?: dollar| buck)?s? plan)\b|\bwhat(?:'|’)?s (?:the catch|wrong) with (?:starter|the cheap)\b/i;
+  const starterAsked = (t) => STARTER_ASK.test(String(t || "")) && !/\bhow much\b|\bcalls?\b|\bphon\w*|\bswitch\b|\bmove\b|\bdrop\b|\bdowngrad\w*|\bdifference\b|\bvs\b|\bversus\b|\bcompared?\b|\bor growth\b|\bgrowth or\b/i.test(String(t || ""));
+  const STARTER = () => [
+    `**Starter, $${fig(F.fromPrice, "59")} a month, is the whole alarm for one small place: one location with up to ${fig(F.starterUnits, "3")} fridges or freezers.**`,
+    `- What it has: a text to everyone on call within ${fig(F.textWithinSeconds, "60")} seconds when a unit stays out of range, the site-wide alert when several warm at once, the inspector's log, the monthly report, sealed readings and insurance packs. Safety isn't an upsell.`,
+    `- What it doesn't: phone calls when a text goes unanswered, the forecast, or room past ${fig(F.starterUnits, "3")} units or a second location. Those come with Growth, $${fig(F.restaurantPrice, "149")} a month a location.`,
+    "",
+    `So it suits a café or shop with a few units and someone who answers texts; if a missed text at night is the worry, the phone call is the reason to pick Growth.${ownPage && signedIn() ? "" : " [See prices](/pricing)"}`,
+  ].join("\n");
+
+  // "If the bakery fridge is still warm in an hour, what happens next?":
+  // one alert, not a new one each reading (telemetry: a sustained breach
+  // updates it); a call after the wait on plans with calls, down the
+  // ladder until somebody presses 1, tried again 5 and 15 minutes later
+  // when every call failed at the phone company; past 2 hours the food is
+  // at risk (food_value.SAFE_HOURS); It's fixed closes it once back in
+  // range.
+  const ESCALATE_ASK = /\b(?:still|stays?|staying|remains?|keeps? (?:being|getting)?)\s+(?:warm|hot|too warm|out of range|open|broken|over)\b[^?]*\b(?:in an hour|an hour|for hours?|all night|for a while|after|next|then|what happens)\b|\b(?:in an hour|for an hour|for hours|all night)\b[^?]*\b(?:still|stays?|what happens|next)\b|\bwhat happens (?:next |after )?if (?:nobody|no one|no-one) (?:fixes|acts|does anything|deals with)\b|\bif (?:nobody|no one|no-one) (?:fixes|acts on|deals with|does anything about)\b[^?]*\b(?:alert|fridge|freezer|it)\b|\b(?:alert|it) (?:stays|is left|remains) open\b|\bignored (?:for (?:hours|an hour|a while|the night)|all night|overnight)\b|\bwhat happens after the call\b|\bkeep (?:texting|calling|ringing)\b[^?]*\b(?:warm|open|stays)\b|\b(?:next step|what next) if (?:the |my |our )?[\w ,'’-]{0,30}(?:stays|is still) warm\b|\bdoes it keep (?:texting|calling)\b|\bwhat(?:'|’)?s the next step if\b[^?]*\bwarm\b|\bstays warm\b[^?]*\bnext\b/i;
+  const escalateAsked = (t) => ESCALATE_ASK.test(String(t || "")) && !/\bdoor\b|\bpower\b|\bwi-?fi\b|\bfood\b[^?]*\b(?:safe|ok|okay|eat|use)\b/i.test(String(t || ""));
+  function ESCALATE(ctx) {
+    const dd = own();
+    const calls = dd && dd.entitlements && dd.entitlements.calls ? dd.entitlements.calls : null;
+    const noCalls = calls && calls.mode === "none";
+    const scope = dd ? scopeOf(said(ctx), dd) : null;
+    const unit = scope && scope.units.length === 1 ? scope.units[0] : null;
+    const live = unit ? liveAlerts(dd).find((i) => i.sensor_id === unit.sensor_id) : null;
+    const lines = [];
+    if (unit) {
+      lines.push(live ? `**${unitName(unit)}** has an open alert now${live.acknowledged_at || live.acknowledged_by_name ? ", and someone has said they have it" : ", and nobody has answered it yet"}. If it is still warm in an hour:`
+        : `**${unitName(unit)}** has no open alert now. If it went warm and stayed warm:`);
+    } else {
+      lines.push("While a unit stays warm, the alert stays open and works like this:");
+    }
+    lines.push(`- **It stays one alert.** The readings keep updating it, so a failing fridge sends one text, not one every few minutes.`);
+    if (noCalls) lines.push(`- **Your plan sends texts, not calls**, so nobody is phoned: everyone on call got the text when it opened. Growth adds a phone call after ${fig(F.callAfterMinutes, "10")} minutes.`);
+    else lines.push(`- **On plans with calls, the phone rings** once nobody has pressed **I'm on it** or replied **1** for ${fig(F.callAfterMinutes, "10")} minutes: the people on call in your order, until one answers and presses 1. If every call fails at the phone company, the list is rung again 5 and 15 minutes after.${F.callsLive === "no" ? ` Calls are off on this server, so no phone rings until whoever runs ${F.appShort} for you switches its phone service on.` : ""}`);
+    lines.push("- **Past 2 hours out of range**, the alert says **Food at risk: check it**, and asks what happened to the food when it closes.");
+    lines.push(`- **It closes** when someone presses **It's fixed** and the unit is back in range, or on its own once it is back. Closing it while still warm needs **Close anyway** and a note.`);
+    lines.push("");
+    lines.push(`${F.appShort} can't cool the fridge itself: someone has to check the door, the power and the unit.${unit ? "" : " Ask about a unit by name for its alert now."}`);
+    return lines.join("\n");
+  }
+
+  // A unit's coldest and warmest this week (3.50.0): the overview's
+  // `week` (console_api.week_for), the last 7 days on the business's clock.
+  const UNIT_WEEK_ASK = /\b(?:coldest|warmest|hottest|lowest|highest|min(?:imum)?|max(?:imum)?)\b[^?]*\b(?:this week|last 7 days|past (?:7 days|week)|last week|in a week|this past week|seven days)\b|\b(?:this week|last 7 days|past week)\b[^?]*\b(?:coldest|warmest|hottest|lowest|highest)\b|\bhow (?:cold|warm|hot|high|low) (?:did|has)\b[^?]*\b(?:get|got|gone|been|go|went|reach\w*)\b[^?]*\b(?:this week|last 7 days|past week|in the last week)\b|\b(?:coldest|warmest|lowest|highest) (?:reading|temp\w*)?\b[^?]*\bthis week\b|\bwhat range\b[^?]*\bthis week\b/i;
+  const unitWeekAsked = (t) => UNIT_WEEK_ASK.test(String(t || "")) && (UNIT_WORDS.test(String(t || "")) || namedNow(t)) && !/\balerts?\b|\balarms?\b/i.test(String(t || ""));
+  function unitWeekAnswer(ctx) {
+    const dd = own();
+    if (!dd) return ownPage && signedIn() ? NOT_LOADED : HISTORY(ctx);
+    const typed = said(ctx);
+    const scope = scopeOf(typed, dd);
+    if (scope.unknown || scope.ambiguous.length) return notHere(scope, dd);
+    const cold = /\b(?:coldest|lowest|min(?:imum)?|how cold)\b/i.test(typed);
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const pool = scope.units.length ? scope.units : scope.places.length ? scope.here : units;
+    if (pool.length !== 1 && !units.some((x) => x && x.week)) return weekAnswer(ctx);
+    if (pool.length !== 1) {
+      // Several units (3.50.0): the warmest (or coldest) three this week.
+      const withWeek = pool.filter((u) => u && u.week && u.week.max_display !== null && u.week.max_display !== undefined);
+      if (!withWeek.length) return `Pilot has no week of readings for your units on this page. Each unit's **History** button (the **Fridges** tab) shows its readings, and the **Log for an inspector** on the **Proof** tab every one for the dates you pick.`;
+      const sorted = withWeek.slice().sort((a, b) => (cold ? a.week.min_display - b.week.min_display : b.week.max_display - a.week.max_display));
+      const shown = (iso) => clock(iso) || "";
+      const top = sorted.slice(0, 3).map((u) => {
+        const v = cold ? u.week.min_display : u.week.max_display;
+        const over = !cold && u.danger_above_display !== null && u.danger_above_display !== undefined && Number(v) > Number(u.danger_above_display);
+        return `- **${unitName(u)}**: ${degrees(v, u, dd)}${shown(cold ? u.week.min_at : u.week.max_at) ? ` (${shown(cold ? u.week.min_at : u.week.max_at)})` : ""}${over ? `, over its ${limitDegrees(u.danger_above_display, u, dd)} limit` : ""}`;
+      });
+      return [`In the last 7 days, the ${cold ? "coldest" : "warmest"} ${sorted.length === 1 ? "unit" : "units"}${scope.places.length ? ` at ${placeWord(scope)}` : ""}:`, top.join("\n"),
+        `A reading over a limit is not an alert by itself: a unit alerts only if it stays out past its wait. Ask about a unit by name for its own week, or **How many alerts this week?**`].join("\n");
+    }
+    if (!units.some((x) => x && x.week)) return weekAnswer(ctx);
+    const u = pool[0];
+    const wk = u.week;
+    if (!wk || wk.max_display === null || wk.max_display === undefined) {
+      return `Pilot has no week of readings for **${unitName(u)}** on this page. Its **History** button (the **Fridges** tab) shows its readings, and the **Log for an inspector** on the **Proof** tab every one for the dates you pick.`;
+    }
+    const deg = (v) => degrees(v, u, dd);
+    const at = (iso) => clock(iso) || "";
+    const since = wk.from ? (W() && W().date ? W().date(wk.from) : "") : "";
+    const span = wk.partial && since ? `since its first reading on ${since}` : "in the last 7 days";
+    const lead = cold ? `**${unitName(u)}**'s coldest ${span} was **${deg(wk.min_display)}**${wk.min_at ? ` (${at(wk.min_at)})` : ""}`
+      : `**${unitName(u)}**'s warmest ${span} was **${deg(wk.max_display)}**${wk.max_at ? ` (${at(wk.max_at)})` : ""}`;
+    const other = cold ? `its warmest ${deg(wk.max_display)}` : `its coldest ${deg(wk.min_display)}`;
+    const over = u.danger_above_display !== null && u.danger_above_display !== undefined && Number(wk.max_display) > Number(u.danger_above_display);
+    return `${lead}, and ${other}, from ${count(wk.readings, "reading")}.${over ? ` It went over its ${limitDegrees(u.danger_above_display, u, dd)} limit at some point: ask **How many alerts this week?** for whether it stayed out long enough to alert.` : ` It stayed under its ${limitDegrees(u.danger_above_display, u, dd)} limit.`}\n\nIts **History** button shows the readings.`;
+  }
+
+  // A beer cellar, a wine room, a flower cooler: any room a sensor can sit
+  // in, with a limit of its own (Change limit sets the top one; the API's
+  // danger_below the bottom one).
+  const NONFRIDGE_ASK = /\b(?:beer |wine |pub |ale )?cellars?\b|\bwine (?:room|store|storage)\b|\bflower (?:cooler|fridge|room|chiller)\b|\bhumidors?\b|\bcigars?\b|\bserver (?:room|rack|cupboard)\b|\bcheese (?:cave|room|cellar)\b|\bcold rooms? (?:for|at) \d+\b|\bkeg (?:room|cooler)\b|\bproduce (?:room|cooler)\b|\b(?:should|must|has to|needs to|kept) (?:stay|be kept|be) (?:at|around|between) \d+(?:\s?(?:°|degrees?))?\s?c\b|\bstay at \d+ degrees\b/i;
+  const nonFridgeAsked = (t) => NONFRIDGE_ASK.test(String(t || "")) && !/\bhow much\b|\bprice\b|\bcost\b/i.test(String(t || ""));
+  function NONFRIDGE(ctx) {
+    const typed = said(ctx);
+    const m = NONFRIDGE_ASK.exec(typed);
+    const what = m ? m[0].toLowerCase().replace(/s$/, "") : "room";
+    const yes = yesNoAsked(typed) ? "Yes, " : "";
+    const c = /\bc\b|celsius/i.test(typed);
+    return [
+      `**${yes ? "Yes, with a limit of its own" : "It works with a limit of its own"}.** A wireless sensor can sit in a ${what} as in a fridge, and every unit has its own limit. A new one starts on a food fridge's (${fig(F.fridgeLimit, "41")}°F, alerting if it stays over it for ${fig(F.alertAfterFridge, "20")} minutes), which a ${what} kept warmer than a fridge would set off all day, so set its own straight away.`,
+      `- Add it as a fridge on the ${onConsole ? "" : "console's "}**Fridges** tab, then press **Change limit** on its card and type the highest it may reach${c ? " (the box is in your console's scale; °C and °F switch at the top)" : ""}.`,
+      "- A lower limit too (a room that mustn't get too cold) is set through the API's `danger_below`: see [the API reference](/developers).",
+      `- **Alert wait** on its card sets how long it may stay out before anybody is texted.`,
+      "",
+      `Prices are the plan's: on Starter or Growth it counts as one of your units.${ownPage && signedIn() ? "" : " [See prices](/pricing)"}`,
+    ].join("\n");
+  }
+
+  // Two phones at once (3.50.0): the text goes to everyone on call at
+  // once; the call walks the ladder one at a time (docs/ALERTS.md).
+  const SAME_TIME_ASK = /\b(?:at the same time|at once|simultaneous\w*|together|both at once|in parallel)\b/i;
+  const sameTimeAsked = (t) => SAME_TIME_ASK.test(String(t || "")) && /\b(?:calls?|called|phoned?|phoning|ring|rung|rings?|ringing)\b/i.test(String(t || "")) && !/\bhow much\b|\bwhatsapp\b|\bemail\b|\bslack\b|\bdid\b/i.test(String(t || ""));
+  function sameTimeAnswer(ctx) {
+    const esc = escalationNow();
+    const texted = esc ? (esc.texted || []).map(words).filter(Boolean) : [];
+    const rung = esc ? (esc.rung || []).map(words).filter(Boolean) : [];
+    const call = /\bcalls?\b|\bcalled\b|\bphon\w*|\bring\w*|\brung\b/i.test(said(ctx));
+    const lines = [
+      `**${call && yesNoAsked(said(ctx)) ? "No for calls, yes for texts: t" : "T"}he text goes to everyone on call at once; the calls go one at a time, in order.**`,
+      `When an alert opens, everyone on call is texted together, within ${fig(F.textWithinSeconds, "60")} seconds. On plans with calls, if nobody presses **I'm on it** or replies **1** within ${fig(F.callAfterMinutes, "10")} minutes, ${F.appShort} phones the first person on the list, then the next, stopping at the first who answers and presses 1, so two phones never ring at once.`,
+    ];
+    if (texted.length) lines.push(`Right now the text goes to **${listed(texted)}**${rung.length ? `, and the calls go to **${rung.join("**, then **")}**` : ""}.`);
+    lines.push(`The order is under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab.`);
+    return lines.join("\n\n");
+  }
+
+  // "If I miss the text, who else gets it?" (3.50.0): who else is texted
+  // now and who is rung after, from the live preview and the rotation.
+  const WHO_ELSE_ASK = /\b(?:miss|ignore|don'?t (?:see|answer|reply to|get)|sleep through|can'?t answer|am busy|'m busy|'m asleep|am asleep)\b[^?]*\b(?:texts?|alerts?|calls?|messages?|it)\b[^?]*\bwho\b|\bwho (?:else|then|next)\b[^?]*\b(?:gets?|is told|is texted|knows?|hears?)\b|\bwho gets it if\b|\bwho else is told\b|\bif i don'?t answer who(?:'|’)?s next\b/i;
+  const whoElseAsked = (t) => WHO_ELSE_ASK.test(String(t || ""));
+  function whoElseAnswer(ctx) {
+    const esc = escalationNow();
+    if (!esc) return CALLS(ctx);
+    const texted = (esc.texted || []).map(words).filter(Boolean);
+    const rung = (esc.rung || []).map(words).filter(Boolean);
+    const list = (alertListNow() || []).filter((c) => c.active).map((c) => words(c.name)).filter(Boolean);
+    const others = list.filter((n) => !texted.includes(n));
+    const rota = (rotationsNow() || []).find((r) => r && r.on_shift_now && r.schedule && r.schedule[1]);
+    const lines = [];
+    if (texted.length > 1) lines.push(`**The text already goes to ${listed(texted)} at once**, so ${texted.length === 2 ? "the other one" : "the others"} get it too.`);
+    else if (texted.length === 1) lines.push(`**Right now the text goes to ${texted[0]} alone**${others.length ? ` (on call in your rotation; ${listed(others)} ${others.length === 1 ? "isn't" : "aren't"} on call now, so ${others.length === 1 ? "isn't" : "aren't"} texted)` : ""}.`);
+    else lines.push("**Right now nobody would be texted**: add someone under **Who gets alerts**.");
+    if (esc.calls && rung.length) {
+      lines.push(`If nobody presses **I'm on it** or replies **1** within ${fig(F.callAfterMinutes, "10")} minutes, we phone **${rung.join("**, then **")}**, stopping at the first who answers.${rung.length === 1 ? ` ${rung[0]} is the only one rung now.` : ""}${F.callsLive === "no" ? ` Calls are off on this server, so no phone rings until whoever runs ${F.appShort} for you switches its phone service on.` : ""}`);
+    } else {
+      lines.push("Your plan sends texts, not calls, so nobody else is phoned.");
+    }
+    if (rota) lines.push(`**${firstName(rota.schedule[1].full_name)}** takes over at the hand-over, ${shiftWords(rota.schedule[1].starts_local)}${rota.timezone ? ` ${zoneWord(rota.timezone)}` : ""}.`);
+    lines.push(`To have someone else always texted too, take them out of the rotation or add them under **Who gets alerts** on the ${onConsole ? "" : "console's "}**Team** tab: anyone in no rotation is always on call.`);
+    return lines.join("\n\n");
+  }
+
+  // "Which unit has had the most alerts?" (3.50.0), by unit, beside the
+  // locations' count (worstSiteAnswer).
+  const UNIT_RANK_ASK = /\b(?:which|what) (?:one |unit |fridge |freezer )?(?:of (?:our|my|the) )?(?:units?|fridges?|freezers?|coolers?|chillers?|walk-?ins?|sensors?|one)\b[^?]*\b(?:most|more often|fewest|least|never|worst|best|most reliable|problematic|troublesome|unreliable|trips?|alarms? (?:the )?most|alerts? (?:the )?most|gone off most|goes off most)\b|\brank (?:our|my|the) (?:units?|fridges?|freezers?)\b|\bmost (?:reliable|problematic|troublesome|unreliable) (?:unit|fridge|freezer|cooler)\b|\bour most (?:reliable|problematic|troublesome) (?:unit|fridge|freezer|cooler|one)\b|\bmost alerts one (?:fridge|unit|freezer)\b|\b(?:units?|fridges?|freezers?) (?:with|that had|that has) the most (?:alerts|alarms|problems)\b|\b(?:unit|fridge|freezer|cooler) (?:alerts?|alarms?|trips?) (?:the )?(?:most|least)\b|\bwhich\b[^?]*\b(?:units?|fridges?|freezers?|coolers?|one)\b[^?]*\bkeeps? (?:alerting|alarming|going off|tripping)\b|\b(?:units?|fridges?|freezers?|coolers?)\b[^?]*\bkeeps? (?:alerting|alarming|going off|tripping)\b[^?]*\bwhich (?:one|unit|fridge|freezer)\b|\b(?:units?|fridges?|freezers?|coolers?)\b[^?]*\bmore (?:alerts|alarms|problems) than\b/i;
+  const unitRankAsked = (t) => UNIT_RANK_ASK.test(String(t || "")) && /\b(?:alerts?|alarms?|alerting|trips?|trouble|problems?|issues?|gone off|goes off|go off|reliable|problematic|troublesome|unreliable)\b/i.test(String(t || ""))
+    && !/\b(?:buy|brand|model|recommend\w*|sensors? (?:is|are) best)\b/i.test(String(t || ""))
+    && !/\b(?:sites?|locations?|restaurants?|kitchens?|branch(?:es)?|stores?)\b/i.test(String(t || "")) && !/\b(?:warmest|coldest|hottest|cheapest|buy|brand)\b/i.test(String(t || ""));
+  function unitRankAnswer(ctx) {
+    const dd = own();
+    if (!dd) return ownPage && signedIn() ? NOT_LOADED : "Signed in, I can count each unit's alerts from your own record. [Sign in](/console)";
+    const units = Array.isArray(dd.sensors) ? dd.sensors : [];
+    const since = Date.now() - 30 * 24 * 3600 * 1000;
+    const recent = (dd.incidents || []).filter((i) => i && !i.site_wide && Date.parse(i.opened_at || "") >= since);
+    const typed = said(ctx);
+    const least = /\b(?:fewest|least|never|most reliable|best)\b/i.test(typed);
+    const tally = units.map((u) => ({ u, n: recent.filter((i) => i.sensor_id === u.sensor_id).length }));
+    if (!recent.length) return `**No alerts on any of your ${count(units.length, "unit")} in the last 30 days**, so none stands out.`;
+    if (least) {
+      const none = tally.filter((x) => x.n === 0);
+      return `**${none.length} of your ${count(units.length, "unit")} had no alert in the last 30 days**${none.length && none.length <= 4 ? `: ${listed(none.map((x) => words(unitName(x.u))))}` : ""}. ${tally.filter((x) => x.n).map((x) => `${words(unitName(x.u))} had ${count(x.n, "alert")}`).join("; ")}.\n\nA count of alerts, not a verdict on a unit: an alert can be a door left open as easily as a fault.`;
+    }
+    const ranked = tally.filter((x) => x.n).sort((a, b) => b.n - a.n);
+    const top = ranked.filter((x) => x.n === ranked[0].n);
+    const lead = top.length === 1 ? `**${words(unitName(top[0].u))}**, with ${count(top[0].n, "alert")} in the last 30 days.`
+      : `**A tie**: ${listed(top.map((x) => words(unitName(x.u))))}, with ${count(top[0].n, "alert")} each in the last 30 days.`;
+    return `${lead}\n${ranked.slice(0, 5).map((x) => `- ${words(unitName(x.u))}: ${x.n}`).join("\n")}\n\nEvery other unit had none. A count of alerts, not a verdict on a unit: one door left open counts the same as a failing compressor. Ask about a unit by name for its alerts.`;
+  }
+
+  // The key idea a question turns on (3.50.0). An answer to the rest of
+  // the question that leaves it out answers a different question with a
+  // confident lead: "which unit has had the most alerts" got the open
+  // alert, "what if your company goes bust" how long readings are kept,
+  // "is my data safe if someone hacks my fridge" "Yes." and the privacy
+  // statement. Each idea names the answers that carry it; any other answer
+  // gives way to the honest note, with the answers that do carry it
+  // offered under it (CLOSE_HINTS).
+  const KEY_IDEAS = [
+    { id: "rank", test: (t) => /\b(?:most|least|fewest|more often|most often|worst|most reliable|least reliable|rank\w*|never (?:alerts?|alarms?|goes off))\b/i.test(t)
+      && !/\bthermometers?\b|\bloggers?\b|\bcompetitors?\b|\bother (?:systems?|apps?|products?|services?)\b/i.test(t)
+      && /\b(?:alerts?|alarms?|alerting|alarming|trips?|trouble|problems?|issues?|gone off|goes off|go off|went off|reliable|problematic|troublesome|incidents?)\b/i.test(t)
+      || (/\bwhich\b/i.test(t) && /\bkeeps? (?:alerting|alarming|going off|tripping)\b/i.test(t)) || /\bmore (?:alerts|alarms|problems) than\b/i.test(t),
+      covers: ["worstsite", "unitweek", "overnight", "warmest", "week", "pastalert"] },
+    { id: "bust", test: bustAsked, covers: ["bust"] },
+    { id: "hack", test: (t) => HACK_ASK.test(t) && !/\bheart attack\b/i.test(t), covers: ["security"] },
+    { id: "narrow", test: narrowAsked, covers: ["narrowrole", "sitescope", "canrole", "roles"] },
+    { id: "stoppay", test: (t) => /\b(?:stop(?:ped|s)? paying|not pay(?:ing)?|don'?t pay|didn'?t pay|never pay|can'?t (?:afford to )?pay|skip(?:ped)? (?:a |the )?payments?|miss(?:ed)? (?:a |the )?payments?|card (?:bounces|bounced|is declined|declined|fails)|stop the payments?)\b/i.test(t),
+      covers: ["lapse", "pause", "cancel", "trialafter", "commission", "retention"] },
+    { id: "control", test: controlAsked, covers: ["control", "security", "limits", "limit", "unitpause"] },
+    { id: "close", test: closeAsked, covers: ["closeaccount", "export"] },
+    { id: "card", test: (t) => /\b(?:credit|debit) cards?\b|\b(?:pay|paying|payment|accept|take)\b[^?]*\b(?:by card|cards|visa|mastercard|amex|apple pay|google pay|paypal|bank transfer|direct debit|cheque)\b/i.test(t),
+      covers: ["paycard", "trial", "signup", "lapse"] },
+    { id: "sametime", test: (t) => SAME_TIME_ASK.test(t) && /\b(?:calls?|called|phoned?|ring|rung|rings?|texts?|texted|alerts?)\b/i.test(t) && !/\bdid\b/i.test(t), covers: ["calls", "team", "whotold"] },
+    { id: "trialcap", test: trialCapAsked, covers: ["trialunits", "trial", "usage", "addunit"] },
+  ];
+  // The idea a question turns on that this answer doesn't carry, or null.
+  function keyIdeaMissed(text, topic) {
+    if (!topic) return null;
+    const t = String(text || "");
+    return KEY_IDEAS.find((k) => k.test(t) && !k.covers.includes(topic.id)) || null;
+  }
+  const keyed = (text, topic) => (topic && keyIdeaMissed(text, topic) ? null : topic);
 
   // Words a typed question may use for each answer or link that needs no
   // key (core 1.4.2, matchTyped). With no key, "Is my walk-in fridge OK?"
@@ -3434,7 +3953,7 @@
     // 3.38.0: who is on call, what the account pays, pausing for a
     // closure, and changing a limit.
     { id: "oncall", labels: [], ask: "Who is on call?", also: ["rota", "rotation", "shift", "duty", "oncall", "turn"], answer: oncallAnswer },
-    { id: "bill", labels: [], ask: "What am I paying?", also: ["paying", "bill", "billed", "invoice", "invoiced", "spend", "spending"],
+    { id: "bill", labels: [], ask: "What am I paying?", also: ["paying", "bill", "billed", "invoice", "invoiced", "spend", "spending", "owe", "unpaid", "outstanding"],
       answer: billAnswer, only: () => ownPage && signedIn() },
     { id: "pause", labels: [], ask: "Can I pause alerts?", also: ["pause", "paused", "holiday", "christmas", "vacation", "seasonal",
       "snooze", "closure", "away"], answer: pauseAnswer },
@@ -3540,6 +4059,20 @@
     { id: "lapse", labels: [], ask: "What happens if I stop paying?", also: ["unpaid", "overdue", "late"], answer: lapseAnswer },
     { id: "roles", labels: [], ask: "What can a viewer, an operator and an owner do?", also: ["viewer", "operator", "owner", "role", "roles", "permission", "permissions", "allowed"], answer: rolesAnswer },
     { id: "cheapest", labels: [], ask: "What is the cheapest plan?", also: ["cheapest", "cheaper", "lowest"], answer: CHEAPEST },
+    // 3.50.0: going bust, a hack's other words, a login for part of the
+    // console, turning a fridge colder, closing the account, paying a bill,
+    // the trial's sensors, Starter honestly, an alert left open, a unit's
+    // week, a cellar, two phones at once and who else gets it. By phrase.
+    { id: "bust", labels: [], ask: "What if the company goes bust?", also: ["bust", "bankrupt", "insolvent", "insolvency"], answer: BUST },
+    { id: "control", labels: [], ask: "Can it turn my fridge colder?", also: ["thermostat", "compressor", "colder"], answer: CONTROL },
+    { id: "narrowrole", labels: [], ask: "Can someone see only the bills?", also: ["bookkeeper", "accountant"], answer: NARROW },
+    { id: "closeaccount", labels: [], ask: "How do I close the account for good?", answer: CLOSE_ACCOUNT },
+    { id: "paycard", labels: [], ask: "Can I pay by card?", also: ["visa", "mastercard", "transfer"], answer: CARD },
+    { id: "trialunits", labels: [], ask: "How many sensors on the trial?", answer: TRIAL_UNITS },
+    { id: "starter", labels: [], ask: "Is Starter any good?", answer: STARTER },
+    { id: "escalate", labels: [], ask: "What if it's still warm in an hour?", answer: ESCALATE },
+    { id: "unitweek", labels: [], ask: "A unit's coldest this week", answer: unitWeekAnswer, only: () => ownPage && signedIn() },
+    { id: "nonfridge", labels: [], ask: "Will it work for a cellar?", also: ["cellar", "humidor"], answer: NONFRIDGE },
     { id: "seeing", labels: ["What am I seeing?"], answer: () => DEMO_WHAT, only: () => path === "/demo" },
     { id: "demo", labels: ["See it live"], answer: DEMO_LINK },
     { id: "signin", labels: ["How do I sign in?"], answer: () => SIGN_IN, only: () => !signedIn() },
@@ -3559,7 +4092,7 @@
   // (3.35.0): "sign up" is "sign" alone, the same as "sign in".
   // "How many fridges at Old Mill?" (3.40.0), never a price ("8 fridges
   // per restaurant" is the quote's).
-  const SITES_RE = /\bhow many\b[^?]*\b(?:fridges?|freezers?|units?|sensors?|coolers?)\b[^?]*\b(?:at|in)\b(?![^?]*\b(?:plan|trial|starter|growth|cost|price)\b)|\bhow many\b[^?]*\b(?:each|every|per) (?:location|site|restaurant|kitchen|store|branch)\b|\bhow many (?:fridges?|freezers?|units?|sensors?)(?: and freezers?)? (?:do|have) (?:i|we)\b(?! need)|\b(?:fridges?|freezers?|units?|sensors?) (?:per|at each|in each|at every) (?:location|site|restaurant|kitchen|store|branch)\b/i;
+  const SITES_RE = /\bhow many\b[^?]*\b(?:fridges?|freezers?|units?|sensors?|coolers?)\b[^?]*\b(?:at|in)\b(?![^?]*\b(?:plan|trial|starter|growth|cost|price)\b)|\bhow many\b[^?]*\b(?:each|every|per) (?:location|site|restaurant|kitchen|store|branch)\b|\bhow many (?:fridges?|freezers?|units?|sensors?)(?: and freezers?)? (?:do|have) (?:i|we)\b(?! need)|\b(?:fridges?|freezers?|units?|sensors?) (?:per|at each|in each|at every) (?:location|site|restaurant|kitchen|store|branch)\b|\bhow many (?:fridges?|freezers?|units?|sensors?|coolers?) (?:does|do) [\w ’'-]{2,30}? have\b(?![^?]*\b(?:plan|trial|starter|growth)\b)/i;
   // For the alarm phrases (3.41.0): a unit's word, a unit the question
   // names, and what is not about one alarm ("the alert wait", "who gets
   // the walk-in alerts").
@@ -3789,7 +4322,8 @@
     if (!/\b(?:only|just|own)\b/i.test(text)) return false;
     if (!/\b(?:see|sees|view|access|get|gets|receive|alerts?|texts?|log ?in|sign ?in|dashboard|console)\b/i.test(text)) return false;
     return /\b(?:only|just|own)\b[^?]*\b(?:sites?|locations?|branch(?:es)?|stores?|restaurants?|kitchens?|venues?)\b/i.test(text)
-      || /\b(?:only|just)\s+(?:(?:see|view|access|get|have)\s+)?(?:the\s+)?[A-Z][a-z]+/.test(text) || (placeNamedNow(text) && /\b(?:only|just)\b/i.test(text) && /\b(?:managers?|chefs?|staff|team|people|person|her|his|their)\b/i.test(text));
+      || /\b(?:only|just)\s+(?:(?:see|view|access|get|have)\s+)?(?:the\s+)?[A-Z][a-z]+/.test(text)
+      || /\b(?:chef|manager|staff|cook|team|head|supervisor)\b[^?]*\b(?:(?:see|view|access)\w* (?:only|just)|(?:only|just) (?:see|view|access)\w*) (?:the )?[a-z]{3,}\b(?! (?:the )?(?:bills?|invoices?|temperatures?|readings?))/i.test(text) || (placeNamedNow(text) && /\b(?:only|just)\b/i.test(text) && /\b(?:managers?|chefs?|staff|team|people|person|her|his|their)\b/i.test(text));
   }
   // A past day's readings (3.44.0): the log, never the week's alerts.
   // 3.45.0: a weekday's own ("last tuesday's temperatures for the salad
@@ -3988,6 +4522,10 @@
   const ROUND_CLOCK = /\b24\s*\/\s*7\b|\b24-7\b|\b24 ?x ?7\b|\b24 hours a day\b|\b(?:a)?round the clock\b|\ball the time\b|\bconstantly\b|\bcontinuous\w*|\bday and night\b|\bnonstop\b|\bnon-stop\b|\bmonitor(?:s|ed|ing)?\b|\bwatched\b|\bunder watch\b/i;
   function proofAsked(t) {
     const text = String(t || "");
+    // 3.50.0: "the proof for my insurer for last month", "my insurer wants
+    // proof for September": a month's proof of monitoring.
+    if (/\b(?:proof|report|evidence|record)\b/i.test(text) && /\binsur\w*|\bbrokers?\b|\bunderwrit\w*/i.test(text)
+      && monthIn(text.toLowerCase(), new Date()) && !/\b(?:claim|lost|loss|spoil\w*|thrown|threw|binned|damaged?|ruined|wasted)\b/i.test(text)) return true;
     if (/\bproof[\s-]of[\s-]monitoring\b|\bmonitoring (?:proof|report|certificate)\b|\bproof reports?\b/i.test(text)) return true;
     if (!/\bprov(?:e|es|ed|ing|en)\b|\bproof\b|\bevidence\b|\bdemonstrat\w*|\bshow(?:s|ing|ed)?\b|\bconvince\b|\bsee that\b|\bwants? to see\b|\bconfirm\w*|\bverif\w*/i.test(text)) return false;
     if (!ROUND_CLOCK.test(text)) return false;
@@ -4004,6 +4542,27 @@
     return !IF_ASK.test(text);
   }
   const PHRASES = [
+    // 3.50.0, first: going bust, a hack, a login for part of the console,
+    // turning a fridge colder, closing the account for good, the trial's
+    // sensors, paying a bill, Starter honestly, a unit's week, an alert
+    // left open, a cellar, the unit with the most alerts, two phones at
+    // once and who else gets it.
+    [{ test: bustAsked }, "bust"],
+    [{ test: (t) => HACK_ASK.test(String(t || "")) && !/\bheart attack\b/i.test(String(t || "")) }, "security"],
+    [{ test: controlAsked }, "control"],
+    [{ test: narrowAsked }, "narrowrole"],
+    [{ test: closeAsked }, "closeaccount"],
+    [{ test: trialCapAsked }, "trialunits"],
+    [{ test: cardAsked }, "paycard"],
+    [{ test: starterAsked }, "starter"],
+    [{ test: unitWeekAsked }, "unitweek"], [{ test: (t) => !(ownPage && signedIn()) && unitWeekAsked(t) }, "miss"],
+    [{ test: escalateAsked }, "escalate"],
+    [{ test: nonFridgeAsked }, "nonfridge"],
+    [{ test: unitRankAsked }, "worstsite"], [{ test: (t) => !(ownPage && signedIn()) && unitRankAsked(t) }, "miss"],
+    [{ test: sameTimeAsked }, "calls"],
+    [{ test: whoElseAsked }, "calls"],
+    [/\bwhat do (?:i|we) owe\b|\bdo (?:i|we) owe\b|\bhow much do (?:i|we) owe\b|^\s*(?:any|are there (?:any )?|do (?:i|we) have (?:any )?)(?:unpaid|outstanding|overdue) (?:bills?|invoices?)\b/i, "bill"],
+    [{ test: (t) => !(ownPage && signedIn()) && /^\s*(?:(?:um+|so|ok|hi),?\s+)?is (?:the|my|our) (?![\w ,'’-]*\b(?:food|milk|cheese|stock|meat|fish|cream|cakes?|stuff|in the|in our|in my)\b)[\w ,'’-]{0,30}?(?:fridge|freezer|cooler|walk-?in|chiller|unit) (?:still )?(?:too )?(?:warm|cold|hot|ok|okay|fine|alright)\b/i.test(String(t || "")) }, "status"],
     // 3.49.0, first: a share of what it saves (never the food kept figure),
     // where the data is stored (never how long), the business's own name
     // (never the maker's), why a person kept or threw the food (their
@@ -4023,9 +4582,10 @@
     [{ test: cheapAsked }, "cheapest"],
     [/\bwhat (?:sensors?|probes?|thermometers?) (?:can|do|should|could|will) (?:i|we) (?:use|buy|get)\b|\b(?:which|what) (?:sensor |thermometer )?brands?\b|\bwhat make of (?:sensor|thermometer|probe)\b/i, "sensors"],
     [/\bweather\b/i, "miss"],
+    [{ test: offTopic }, "miss"],
     // Who is next when nobody answers: the calls answer, with names.
     // The price once the trial ends: what comes after it, with prices.
-    [/\b(?:how much|cost|costs|price|pay|charge)\b[^?]*\b(?:after|once|when) (?:the |my |our |your )?(?:free )?trial\b|\b(?:after|once|when) (?:the |my |our )?(?:free )?trial(?: ends| is over| finishes| runs out)?\b[^?]*\b(?:how much|cost|price|pay)\b|\bprice after (?:the )?trial\b|\bafter (?:14|fourteen) days\b[^?]*\bhow much\b/i, "trialafter"],
+    [/\b(?:how much|cost|costs|price|pay|charge)\b[^?]*\b(?:after|once|when) (?:the |my |our |your )?(?:free )?trial\b|\b(?:after|once|when) (?:the |my |our )?(?:free )?trial(?: ends| is over| finishes| runs out)?\b[^?]*\b(?:how much|cost|price|pay)\b|\bprice after (?:the )?trial\b|\b(?:after|once|when) (?:the |my |our )?free (?:period|weeks?|time)\b[^?]*\b(?:charged?|pay|cost|price|how much)\b|\b(?:after|once|when) (?:the |my |our )?(?:14|fourteen) (?:free )?days\b|\bafter (?:14|fourteen) days\b[^?]*\bhow much\b/i, "trialafter"],
     [WHO_NEXT, "calls"],
     // No sensor yet: try it without one.
     [NO_SENSOR_YET, "try"],
@@ -4444,7 +5004,7 @@
     trial: re(/\btrial\b|\bfree\b|\btry\w*|\bcards?\b|\bcredit\b|\bdays?\b|\binclud\w*|\bsign ?up\b|\bstart\b/i),
     door: re(/\bdoors?\b|\bopen\w*|\bajar\b|\bpropp\w*|\bfalse\b|\bnuisance\b|\bfor no reason\b|\bevery time\b|\bwake\b|\bminutes?\b|\bquick\w*|\bshort\b|\bwait\w*|\bdelay\w*|\bdeliver\w*|\bspam\w*|\bkeep\b|\bconstantly\b/i),
     power: re(/\bwi-?fi\b|\binternet\b|\bpower\b|\boutage\b|\bcuts?\b|\boffline\b|\bsignal\b|\bconnection\b|\belectricity\b|\bblackout\b|\brouter\b|\bbroadband\b|\bnetwork\b|\bbatter\w*|\bdrops?\b|\bdropped\b|\bdown\b|\bdies\b|\bdied\b|\bhotspot\b|\bgoes off\b|\bgo off\b|\bwent off\b/i),
-    calls: (t) => CALL_ONLY.test(t) || /\b(?:doesn|don|didn|won)(?:'|’)?t (?:answer|pick up|reply|respond)\b|\bwho(?:'|’)?s next\b|\bignor\w*|\bmiss(?:es|ed)?\b|\bcall\w*|\bphon\w*|\bring\w*|\brang\b|\brung\b|\bvoice\b|\bnights?\b|\b\d{1,2}\s?am\b|\basleep\b|\bsilent\b|\bnobody\b|\bno one\b|\bunanswered\b|\bpick(?:s|ed)? up\b|\bescalat\w*|\bhear\b|\bwake\b|\bwoken\b|\bsleep\w*/i.test(t),
+    calls: (t) => CALL_ONLY.test(t) || sameTimeAsked(t) || whoElseAsked(t) || /\b(?:doesn|don|didn|won)(?:'|’)?t (?:answer|pick up|reply|respond)\b|\bwho(?:'|’)?s next\b|\bignor\w*|\bmiss(?:es|ed)?\b|\bcall\w*|\bphon\w*|\bring\w*|\brang\b|\brung\b|\bvoice\b|\bnights?\b|\b\d{1,2}\s?am\b|\basleep\b|\bsilent\b|\bnobody\b|\bno one\b|\bunanswered\b|\bpick(?:s|ed)? up\b|\bescalat\w*|\bhear\b|\bwake\b|\bwoken\b|\bsleep\w*/i.test(t),
     log: (t) => /\blogs?\b|\blogbooks?\b|\binspect\w*|\brecords?\b|\breports?\b|\bprint\w*|\bpdf\b|\bhaccp\b|\bhealth\b|\baudit\w*|\bexport\w*|\bdownload\w*|\bshow\w*|\bsheets?\b|\bpaper\w*/i.test(t) && !RETENTION_CUE.test(t),
     warm: re(/\bwarm\w*|\bhot\b|\btoo (?:warm|hot|cold)\b|\bwhat (?:now|happens|do i do|should i do)\b|\bnext\b|\bthen\b|\bfail\w*|\bdie\w*|\bbreak\w*|\bgo(?:es)? off\b|\bwent off\b|\bwrong\b/i),
     did: re(new RegExp(`\\b${(F.appShort || "kryozyn").toLowerCase().replace(/[^a-z0-9]/g, "")}\\b|\\bdid for\\b|\\bdone for\\b|\\bdo for\\b|\\bsummary\\b|\\bweek\\w*|\\brecap\\b|\\bworth\\b|\\bvalue\\b|\\bhow did we do\\b|\\bhow (?:did|have) we (?:do|done|get on|been doing)\\b|\\bdone\\b|\\bsaved\\b`, "i")),
@@ -4507,7 +5067,7 @@
     history: (t) => pastPeriod(t) || PAST_READING.test(t) || /\bhistory\b|\bpast\b|\bprevious\b|\bold\b|\bearlier\b|\byesterday\b|\bgraph\w*|\bchart\w*|\btrend\w*|\blog\b|\blast\b|\btoday\b|\bweekend\b/i.test(t),
     sitescope: re(/\bonly\b|\bjust\b|\bown\b/i),
     celsius: re(/\bcelsius\b|\bfahrenheit\b|\bcentigrade\b|°|\bmetric\b|\bunit\b|\bscale\b|\bin c\b|\bc\b|\bf\b/i),
-    security: re(/\bswitch\b[^?]*\boff\b|\bturn\b[^?]*\boff\b|\bthrough (?:your|the) app\b|\bremotely\b|\bhack\w*|\bcyber\w*|\btamper\w*|\bsecur\w*|\bcontrol\w*|\bswitch\w* off\b|\bturn\w* off\b|\bshut\w* off\b|\bchang\w*|\badjust\w*|\balter\w*|\bfake\b|\bsteal\w*|\bstolen\b|\bencrypt\w*|\bsafe\b|\bkeys?\b|\bmess\w*|\binterfer\w*/i),
+    security: re(/\battack\w*|\bransomware\b|\bmalware\b|\bspoof\w*|\bbreak\w* in\w*|\bswitch\b[^?]*\boff\b|\bturn\b[^?]*\boff\b|\bthrough (?:your|the) app\b|\bremotely\b|\bhack\w*|\bcyber\w*|\btamper\w*|\bsecur\w*|\bcontrol\w*|\bswitch\w* off\b|\bturn\w* off\b|\bshut\w* off\b|\bchang\w*|\badjust\w*|\balter\w*|\bfake\b|\bsteal\w*|\bstolen\b|\bencrypt\w*|\bsafe\b|\bkeys?\b|\bmess\w*|\binterfer\w*/i),
     whotold: re(/\btold\b|\btell\b|\bnotif\w*|\balert\w*|\btext\w*|\bmessag\w*|\bping\w*|\bcontact\w*|\binform\w*|\bwarn\w*|\breceiv\w*|\bgot\b|\bget\b|\bknew\b|\breach\w*|\bsent\b|\bsend\b|\bgo to\b|\bwent to\b|\bsms\b|\balarm\w*|\bcalled\b|\bphoned\b/i),
     closedhand: re(/\bby hand\b|\banyway\b/i),
     textsoff: (t) => /\btext\w*|\bsms\b/i.test(t) && /\boff\b|\bbanner\b|\bdisabled\b|\bnot (?:switched|turned) on\b|\bworking\b/i.test(t),
@@ -4516,7 +5076,7 @@
     channels: re(/\bwhats ?app\b|\btelegram\b|\bmessenger\b|\bimessage\b|\bviber\b|\bwechat\b|\bsignal\b|\bfacebook\b/i),
     company: re(/\bregist\w*|\bincorporat\w*|\blegal\b|\blimited\b|\bllc\b|\bltd\b|\binc\b|\bcompany\b|\bbusiness\b|\bfirm\b|\boutfit\b|\blegit\w*|\breal\b|\bgenuine\b|\bbehind\b|\bwho (?:makes|made|owns|runs|built|created|developed|are you)\b|\bregistered\b|\bside (?:project|hustle|gig)\b|\bhobby\b|\bscam\b|\btrust\w*|\bone[\s-]man\b|\bstart-?up\b|\bwho owns\b|\bwho built\b/i),
     usage: re(/\bhow many\b|\bleft\b|\bremaining\b|\bused\b|\busing\b|\blimit\b|\ballowance\b|\bcap\b|\bnear\b|\bout of\b|\bin use\b|\bquota\b|\bmax\w*/i),
-    worstsite: (t) => /\b(?:most|worst|least reliable|more|trouble\w*|grief|problems?|issues?|alarms?|alerts?|worry|reliable)\b/i.test(t) && (/\b(?:sites?|locations?|restaurants?|kitchens?|stores?|branch(?:es)?|places?|venues?|shops?|where|between)\b/i.test(t) || placeNamedNow(t)),
+    worstsite: (t) => unitRankAsked(t) || /\b(?:most|worst|least reliable|more|trouble\w*|grief|problems?|issues?|alarms?|alerts?|worry|reliable)\b/i.test(t) && (/\b(?:sites?|locations?|restaurants?|kitchens?|stores?|branch(?:es)?|places?|venues?|shops?|where|between)\b/i.test(t) || placeNamedNow(t)),
     seeing: re(/\bsee\w*|\bdemo\b|\bpretend\b|\bfake\b|\bkitchen\b|\bhappening\b|\bscreen\b|\bwhat is this\b|\bwhat am i\b/i),
     demo: re(/\bdemo\b|\blive\b|\btry\b|\bexamples?\b|\bpreview\b|\btour\b|\bsamples?\b|\bpretend\b|\bwatch\b|\bsee it\b|\blook\w*\b|\bshow me\b|\btest[\s-]?drive\b|\bwithout\b|\bpoke\b|\bexplore\b|\bnose\b|\bpeek\b/i),
     signin: re(/\bsign\w*|\blog\w*|\baccount\b|\be-?mail\b|\bpassword\b|\benter\b|\bget in\b/i),
@@ -4535,6 +5095,17 @@
     lapse: lapseAsked,
     roles: re(ROLES_ASK),
     cheapest: cheapAsked,
+    // 3.50.0.
+    bust: bustAsked,
+    control: controlAsked,
+    narrowrole: narrowAsked,
+    closeaccount: closeAsked,
+    paycard: cardAsked,
+    trialunits: trialCapAsked,
+    starter: starterAsked,
+    escalate: escalateAsked,
+    unitweek: unitWeekAsked,
+    nonfridge: nonFridgeAsked,
   };
   [["calls", WHO_NEXT], ["try", NO_SENSOR_YET], ["country", CITY_ABROAD], ["anyphone", NO_SMARTPHONE], ["next", FIRST_STEP], ["pause", LONG_CLOSE], ["pharmacy", PHARMACY_ASK], ["rename", NAME_WRONG], ["removeperson", TAKE_OFF], ["number", NUMBER_FORMAT], ["food", FOOD_USE], ["yearly", YEARLY_LATER]].forEach(([id, r]) => { const f = FITS[id]; FITS[id] = (t) => Boolean(f && f(t)) || r.test(String(t || "")); });
   function fits(topic, text) {
@@ -4650,7 +5221,7 @@
   const VAGUE_ONE = new Set(["ok", "okay", "fine", "good", "yes", "yeah", "yep", "no", "nope", "thank", "thanks", "cool", "great",
     "sure", "alright", "help", "hmm", "lol", "please", "sorry", "test", "wrong", "problem", "work", "working", "new", "set", "add"]);
   // Sure of it, and (3.47.0) it fits: the answer a question surely gets.
-  function sureTopic(text) { const plain = politeStrip(text); return fitted(plain, sureRaw(plain)); }
+  function sureTopic(text) { const plain = politeStrip(text); return keyed(plain, fitted(plain, sureRaw(plain))); }
   // A greeting, a sorry or a please around a question is not the question
   // (3.47.0): "hi there, what does it cost please" got the honest note.
   function politeStrip(text) {
@@ -4685,6 +5256,11 @@
     asking.route = null;
     const topic = sureTopic(asking.text);
     const asked = wordsIn(asking.text);
+    // 3.50.0: the answer's own link on the page ("Log for the inspector"
+    // on the console opens the log) takes it, as its label would: routed
+    // to another item, the two tied and neither was taken.
+    const own = topic ? pageItems().find((i) => !i.answers && TOPIC_OF[i.label] === topic) : null;
+    if (own && wordsIn(own.label).filter((w) => asked.includes(w)).length >= 2) return asking.route;
     if (topic && asked.length && asked.length <= 12) {
       const items = pageItems().filter((i) => i.answers);
       // A label's own words count for its item whatever it carries, so an
@@ -4740,7 +5316,8 @@
     const fill = (mine ? ["status", "alert", "food", "calls", "power"] : ["demo", "price", "what", "cafe", "sensors"])
       .map((id) => usable.find((t) => t.id === id)).filter(Boolean);
     const out = [];
-    [sure].filter((t) => usable.includes(t)).concat(hinted, scored, fill).forEach((t) => { if (t && out.length < n && !out.includes(t)) out.push(t); });
+    const off = offTopic(text);
+    (off ? fill : [sure].filter((t) => usable.includes(t)).concat(hinted, scored, fill)).forEach((t) => { if (t && out.length < n && !out.includes(t)) out.push(t); });
     return out;
   }
   // Little words that say nothing about which answer (3.49.0).
@@ -4764,6 +5341,15 @@
     [/\bdata\b|\bprivacy\b|\bgdpr\b|\bstored\b/i, ["privacy", "datawhere", "export"]],
   ];
   const askOf = (t) => t.ask || t.labels[0] || "";
+  // Not about fridges, alerts or this service at all (3.50.0): the
+  // weather, sport, a joke. Said plainly, with no "the two closest" (there
+  // are none) and the page's usual first questions under it.
+  const OFF_TOPIC = /\bweather\b|\bforecast for (?:today|tomorrow|the weekend)\b|\bfootball\b|\bsoccer\b|\bbaseball\b|\bbasketball\b|\bcricket\b|\bwho won\b|\bscore (?:of|in) the\b|\b(?:tell|know) (?:me )?(?:a )?jokes?\b|\bpoems?\b|\blimericks?\b|\bsongs?\b|\bcapital of\b|\bpresident\b|\bprime minister\b|\bbitcoin\b|\bcrypto\w*|\bstock (?:price|market)\b|\bshare price\b|\b(?:recommend|good) (?:a )?(?:film|movie|book|show|series)\b|\bfilms?\b|\bmovies?\b|\btranslate\b|\bwhat (?:is|'s) \d+ ?(?:times|plus|minus|divided by|x|\*) ?\d+\b|\bwhat time is it in\b|\bhoroscope\b|\bsourdough\b|\brecipes?\b|\bhow (?:do|to) (?:i )?(?:make|bake|cook) (?:a |an |some )?(?!.*\b(?:fridge|freezer|sensor|alert|log|report|account)\b)\w+|\bbest (?:chef|restaurant|pizza|burger|coffee|cafe|café) in\b|\bwrite (?:me )?(?:an? )?(?:email|letter|essay|story|poem)\b(?!.*\b(?:inspector|insurer|kryozyn)\b)|\bnews\b|\blottery\b|\bdating\b/i;
+  function offTopic(t) {
+    const text = String(t || "");
+    return OFF_TOPIC.test(text) && !/\bfridges?\b|\bfreezers?\b|\bsensors?\b|\balerts?\b|\balarms?\b|\btemp\w*|\bkryozyn\b|\bpilot\b|\binspector\b|\binsur\w*|\bwalk-?ins?\b|\bcoolers?\b/i.test(text);
+  }
+  const OUTSIDE = "That's outside what I can help with: I answer questions about your fridges and freezers, the alerts, and this service. Here are some things I can help with.";
   // The note in the chat when nothing fits (core 1.4.3's noKeyReply, read
   // as each question misses): which question, and that the two closest are
   // under it. A second miss says so in other words, so the chat changes:
@@ -4780,6 +5366,7 @@
       const again = lastMiss && sameLabel(lastMiss.text, text) ? lastMiss.again + 1 : (lastMiss ? 1 : 0);
       lastMiss = { text, from, again };
     }
+    if (offTopic(text)) return OUTSIDE;
     const quoted = text.replace(/\s+/g, " ").slice(0, 80) + (text.length > 80 ? "…" : "");
     const lead = lastMiss.again === 0 ? "I don't have a built-in answer for"
       : lastMiss.again % 2 ? "That one isn't built in either:" : "Still no built-in answer for";
@@ -4851,13 +5438,14 @@
       const typed = ctx && typeof ctx.label === "string" ? ctx.label : "";
       if (!typed || sameLabel(typed, label)) { lastTopic = idOf(label); return own(ctx); }
       const route = asking && sameLabel(asking.text, typed) ? typedRoute() : null;
-      if (route) { lastTopic = route.topic.id; return route.topic.answer(ctx); }
+      if (route && !keyIdeaMissed(politeStrip(typed), route.topic)) { lastTopic = route.topic.id; return route.topic.answer(ctx); }
       // Sure of it, as a typed question sent from the chat box would be.
       const sure = sureTopic(typed);
       if (sure) { lastTopic = sure.id; return sure.answer(ctx); }
       const mine = TOPIC_OF[label] || null;
-      // 3.47.0: the closest answer only where it fits the question.
-      const pick = fitted(politeStrip(typed), bestTopic(politeStrip(typed), mine));
+      // 3.47.0: the closest answer only where it fits the question; 3.50.0:
+      // and carries the idea it turns on.
+      const pick = keyed(politeStrip(typed), fitted(politeStrip(typed), bestTopic(politeStrip(typed), mine)));
       if (!pick && mine && mine.id === "status" && NOT_STATUS.test(typed)) {
         lastTopic = null;
         return `${missNote() || "I don't have a built-in answer for that."}`.replace(/ The two closest are first below\./, " Ask **Which fridges need me?** for your fridges now.");
@@ -4871,7 +5459,7 @@
       const phrased = Boolean(pick) && Boolean(phraseFor(typed));
       if (!pick || !(phrased || hits >= 2 || (pick === mine && hits === 1 && asked.length === 1 && !VAGUE_ONE.has(asked[0])))) {
         lastTopic = null;
-        return missNote() || "I don't have a built-in answer for that.";
+        return missNote() || (offTopic(typed) ? OUTSIDE : "I don't have a built-in answer for that.");
       }
       lastTopic = pick.id;
       return pick.answer(ctx);
@@ -5087,7 +5675,19 @@
       .filter((i) => !i.prompt);
   }
 
+  // "Your message is waiting in the box. It sends as soon as you add a
+  // key." (3.50.0): only for somebody who can add a key. A visitor reads it
+  // under every miss as a promise of an answer; the account holder adds the
+  // key (keyNoteShort). The class hides that line in the no-key row
+  // (theme.css); key settings still say it to anyone who opens them.
+  function markVisitor() {
+    try {
+      const root = document.documentElement;
+      if (root && root.classList) root.classList.toggle("pilot-visitor", !signedIn());
+    } catch (_) { /* no page to mark */ }
+  }
   function chips() {
+    markVisitor();
     // After a question nothing answered (3.37.0): the two answers closest
     // to it, as this page's suggestions, so they lead the row under the
     // note. Back to the page's own once anything is answered.

@@ -41,10 +41,10 @@ INDEX_HTML = (STATIC / "index.html").read_text()
     ("1 212 555 0100", "US", "+12125550100"),
     ("0412 345 678", "AU", "+61412345678"),
     ("089 1234567", "DE", "+49891234567"),
-    # Typed with + already: kept exactly as typed, so every number saved
-    # before 3.49.0 is the same number after it.
-    ("+1-555-0100", None, "+1-555-0100"),
-    ("+44 7700 900123", "US", "+44 7700 900123"),
+    # Typed with + already: saved compact since 3.50.0 (it was kept as
+    # typed in 3.49.0); test_round27 checks the rest of that.
+    ("+1-555-0100", None, "+15550100"),
+    ("+44 7700 900123", "US", "+447700900123"),
 ])
 def test_a_number_is_written_as_it_will_be_texted(raw, country, want):
     assert phones.normalize(raw, country) == want
@@ -298,7 +298,8 @@ def test_the_overview_carries_each_units_overnight(api, operator_factory, sensor
 # ---------------------------------------------------------------- trust
 
 def test_the_trial_case_is_said_beside_the_promise():
-    assert "Alerting never stops for money." in SIGNUP_HTML
+    # 3.50.0: the heading is true in every case now (test_round27).
+    assert "A late bill never switches alerts off while your agreement" in SIGNUP_HTML
     assert "A free trial is\n        not a bill: one that ends without a plan is watched for 14 more\n        days, then alerts stop until you choose one." in SIGNUP_HTML
     assert "A free trial is different: it isn't a bill." in PILOT
 
@@ -332,6 +333,6 @@ def test_the_console_hands_pilot_who_an_alert_reaches_by_first_name():
     assert "function whoAlertReaches()" in CONSOLE_JS and "function alertListNames()" in CONSOLE_JS
 
 
-def test_the_changelog_and_version_say_3_49_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.49.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.49.0")
+def test_the_changelog_says_3_49_0():
+    # Its own entry only: later rounds move VERSION on.
+    assert "## 3.49.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

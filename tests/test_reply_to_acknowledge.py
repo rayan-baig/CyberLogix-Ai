@@ -70,7 +70,7 @@ def test_a_reply_from_the_roster_acknowledges_and_stops_the_calls(
     assert "<Message>" in resp.text and "is yours." in resp.text
     incident = STORE.get_incident(incident_id)
     assert incident.acknowledged_at is not None
-    assert incident.acknowledged_by == "Cook 2, by text reply (+1-555-0112)"
+    assert incident.acknowledged_by == "Cook 2, by text reply (+15550112)"
     assert not incident.open
 
     # And the ladder has stopped: past the grace window, the sweep does
@@ -224,7 +224,7 @@ def test_an_off_duty_contact_cannot_acknowledge(api, business):
     reply from them is not an answer to it."""
     headers, _, incident_id = business()
     contact = next(c for c in api.get("/api/contacts", headers=headers).json()["contacts"]
-                   if c["phone"] == "+1-555-0112")
+                   if c["phone"] == "+15550112")
     off = api.patch(f"/api/contacts/{contact['contact_id']}", headers=headers,
                     json={"active": False})
     assert off.status_code == 200, off.text

@@ -50,7 +50,7 @@ def test_a_sensor_gone_quiet_is_texted_about_once(api, tenant_factory, sensor_fa
     first = automation.sweep_tenant(t)
 
     assert len(texts) == 1
-    assert texts[0]["to"] == "+1-555-0100"
+    assert texts[0]["to"] == "+15550100"  # 3.50.0: saved and sent compact
     assert "FRZ-1" in texts[0]["body"]
     assert any(a["action"] == "sensor_offline_alerted" for a in first["actions"])
 

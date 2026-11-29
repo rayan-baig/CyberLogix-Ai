@@ -718,7 +718,10 @@ def alerts_due(today: Optional[date] = None) -> Dict[str, Dict[str, Any]]:
         # the offboarding checklist the owner already has.
         if not phone or phone not in rosters[tenant_id]:
             continue
-        numbers = [rosters[tenant_id][phone]]
+        import phones
+
+        # Spaced as a person reads it (3.50.0: numbers are saved compact).
+        numbers = [phones.display(rosters[tenant_id][phone])]
         try:
             gone = max(0, (today - _parse_day(row["left_on"])).days)
         except (KeyError, ValueError):

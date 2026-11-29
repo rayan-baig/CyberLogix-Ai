@@ -170,6 +170,10 @@ class SignupRequest(BaseModel):
     # (phones.COUNTRIES). A number typed with no + is read in it, and the
     # business keeps it for the numbers it adds later.
     phone_country: Optional[str] = Field(None, max_length=2)
+    # The browser's own time zone (3.50.0), an IANA name. Outside the US it
+    # becomes the business's clock and readings start in °C; in the US
+    # nothing changes (°F, and the reader's own clock).
+    time_zone: Optional[str] = Field(None, max_length=64)
     industry_vertical: Optional[str] = Field(
         None, description="Which sector, so the console opens on the right limits."
     )
@@ -207,6 +211,31 @@ COMMON_KINDS = [
 OTHER_KIND = {"key": "other", "name": "Other / not listed", "sector": "restaurant",
               "hint": "A florist, a caterer or anything else: food fridge and freezer limits to start, changeable per unit."}
 _KIND_TO_SECTOR = {k["key"]: k["sector"] for k in COMMON_KINDS + [OTHER_KIND]}
+
+
+def signup_defaults(country: Optional[str], time_zone: Optional[str]):
+    """(temperature unit, business time zone) for a new business (3.50.0).
+
+    A UK sign-up (London's clock, a UK mobile) opened on °F with the
+    rotation's clock suggesting New York. Outside the US, by the country
+    picked or the browser's clock, readings start in °C and the browser's
+    clock is the business's; in the US, °F and no clock saved, as always.
+    A zone this server doesn't know is ignored."""
+    import oncall
+
+    zone = (time_zone or "").strip()
+    try:
+        if zone:
+            oncall.zone(zone)
+    except ValueError:
+        zone = ""
+    neutral = {"UTC", "Etc/UTC", "GMT", "Etc/GMT", "Universal", "Zulu"}
+    zone_country = phones.country_for_zone(zone) if zone and zone not in neutral else None
+    outside = bool((country and country != "US")
+                   or (zone and zone not in neutral and zone_country != "US"))
+    if not outside:
+        return "F", ""
+    return "C", zone
 
 
 @router.get("/sectors")
@@ -311,6 +340,7 @@ def start_trial(payload: SignupRequest, request: Request):
     except phones.PhoneError as err:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
     country = phones.known_country(payload.phone_country) or phones.country_of(contact_phone) or country
+    unit, zone = signup_defaults(country, payload.time_zone)
 
     # Checked before anything is made: a code that is wrong or is the
     # caller's own is said so, and nothing is left behind.
@@ -344,6 +374,8 @@ def start_trial(payload: SignupRequest, request: Request):
         industry_vertical=vertical or None,
         business_kind=kind,
         country=country,
+        temperature_unit=unit,
+        time_zone=zone,
     )
 
     try:
