@@ -54,6 +54,7 @@ async function boot() {
         `${info.yearly.headline}. ${info.chain_discounts || ""} `
         + `If you cancel: ${info.yearly.cancellation}`;
     }
+    phonePicker(info.phones);
     $("pw-hint").textContent =
       `At least ${info.min_password_length} characters.`;
     $("password").minLength = info.min_password_length;
@@ -178,7 +179,7 @@ function showDone(body) {
   $("panel").classList.add("done");
   $("panel").innerHTML = `
     <h2>${esc(body.tenant.company_name)} is live</h2>
-    <p class="sub">${esc(body.message)}</p>
+    <p class="sub">${esc(body.message)} ${esc(body.phone_words || "")}</p>
 
     <div class="keybox">
       <p class="lbl">Your API key — shown once, and never again. Copy it now.</p>
@@ -212,6 +213,42 @@ function showDone(body) {
   $("open-console").addEventListener("click", () => {
     location.href = "/console";
   });
+}
+
+/* The country beside the mobile number (3.49.0), starting on the browser's
+   own time zone, and the number as it will be texted, said under the box
+   while it is typed: "We'll text +44 7700 900123", or why it can't be.
+   The server reads it again when the trial starts; this only shows it. */
+function phonePicker(phones) {
+  const pick = $("phone_country");
+  if (!phones || !Array.isArray(phones.countries) || !pick) return;
+  pick.innerHTML = phones.countries.map((c) =>
+    `<option value="${esc(c.code)}">${esc(c.dial)} ${esc(c.name)}</option>`).join("");
+  let zone = "";
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) { zone = ""; }
+  const zones = phones.zones || {};
+  const first = zones[zone] || (/^Australia\//.test(zone) ? "AU" : /^(?:America|US)\//.test(zone) ? "US" : "")
+    || phones.default || "US";
+  pick.value = first;
+  let timer = null;
+  let asked = 0;
+  const check = () => {
+    const box = $("contact_phone");
+    const hint = $("phone-hint");
+    const number = box.value.trim();
+    if (!number) { hint.textContent = ""; hint.className = "hint"; return; }
+    const mine = ++asked;
+    fetch(`/api/signup/phone-check?phone=${encodeURIComponent(number)}&country=${encodeURIComponent(pick.value)}`)
+      .then((r) => r.json()).then((out) => {
+        if (mine !== asked) return;
+        hint.textContent = out.ok ? `${out.words} After this, Send a test alert in the console checks it arrives.` : out.error;
+        hint.className = `hint ${out.ok ? "is-good" : "is-bad"}`;
+      }).catch(() => {});
+  };
+  const later = () => { clearTimeout(timer); timer = setTimeout(check, 350); };
+  $("contact_phone").addEventListener("input", later);
+  $("contact_phone").addEventListener("blur", check);
+  pick.addEventListener("change", check);
 }
 
 $("form").addEventListener("submit", async (event) => {

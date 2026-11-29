@@ -130,6 +130,8 @@ def _send_every_kind(api, tenant_factory, owner_headers, sensor_factory):
                     json={"sensor_id": "RACK-01", "temperature_fahrenheit": 140.0})
     assert resp.status_code in (200, 201), resp.text                 # incident-alert
     the_tenant = STORE.get_tenant(tenant["tenant_id"])
+    assert api.post("/api/licenses/me/plan/move-down", headers=owner,
+                    json={"plan": "growth"}).status_code == 200      # move-down
     import contracts
 
     contracts.send_renewal_reminder(                                 # renewal
@@ -293,6 +295,7 @@ KINDS = {
     "repair-lead:": "must",
     "repair-statement:": "must",
     "pause-reminder:": "must",
+    "move-down:": "must",
     "repair-application:": "manage",
     "repair-dispute:": "manage",
     "licence-alert:": "manage",

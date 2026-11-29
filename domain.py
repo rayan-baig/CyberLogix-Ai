@@ -445,7 +445,11 @@ INDUSTRY_PROFILES: Dict[str, Dict[str, Any]] = {
         "asset_plural": "walk-ins",
         "shortcut_name": "Health Inspector Temperature Log",
         "shortcut_description": (
-            "Formats temperature logs into official local health department audit sheets."
+            # 3.49.0: it said "official local health department audit
+            # sheets". It is our own sheet of the readings, which no
+            # health department has issued or approved.
+            "Puts your temperature readings and every excursion on one "
+            "sheet to show a health inspector: a record, not a certificate."
         ),
     },
     "logistics": {

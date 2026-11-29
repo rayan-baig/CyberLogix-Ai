@@ -790,7 +790,13 @@ def set_weekly_text_route(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="A number is needed to send a text to.",
         )
-    row = set_weekly_text(tenant.tenant_id, payload.phone, payload.enabled)
+    phone = payload.phone
+    if phone.strip():
+        # Written as it will be texted (3.49.0), like every other number.
+        from contacts import texted_as
+
+        phone = texted_as(phone, tenant)
+    row = set_weekly_text(tenant.tenant_id, phone, payload.enabled)
     write_audit(tenant, operator, "digest.weekly_text",
                 "on" if payload.enabled else "off")
     return {"enabled": row["enabled"], "phone": row["phone"],

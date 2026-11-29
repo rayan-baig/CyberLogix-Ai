@@ -75,7 +75,9 @@
         data.</li>
       <li><b>Alerting never stops for money.</b> Even a badly overdue
         account keeps being monitored. That is written into the
-        <a href="/legal">agreement</a>, not just meant.</li>
+        <a href="/legal">agreement</a>, not just meant. A free trial is
+        not a bill: one that ends without a plan is watched for 14 more
+        days, then alerts stop until you choose one.</li>
       <li><b>Leave whenever.</b> Download everything, or delete it all,
         with one button. No need to ask us.</li>
     </ul>
@@ -102,10 +104,20 @@
         <input id="email" name="email" type="email" required
                autocomplete="email">
       </div>
+      <!-- 3.49.0: the country beside the number. "07700 900123" was saved
+           as typed and texted as typed; now it is read in this country and
+           shown as it will be texted, before the trial starts. -->
       <div class="field">
         <label for="contact_phone">Mobile number — where alerts will reach you</label>
-        <input id="contact_phone" name="contact_phone" type="tel" required
-               maxlength="40" autocomplete="tel" placeholder="+1 555 010 0000">
+        <div class="phone-row">
+          <select id="phone_country" name="phone_country" aria-label="Country of the mobile number">
+            <option value="US">+1 United States</option>
+          </select>
+          <input id="contact_phone" name="contact_phone" type="tel" required
+                 maxlength="40" autocomplete="tel-national" placeholder="Mobile number"
+                 aria-describedby="phone-hint">
+        </div>
+        <span class="hint" id="phone-hint" aria-live="polite"></span>
       </div>
       <div class="field">
         <label for="password">Password</label>

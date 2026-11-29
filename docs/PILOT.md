@@ -394,6 +394,19 @@ answer an alert; on a phone every page keeps its last lines clear of the robot w
 The suggestions on the welcome and above the conversation, and what a task fills in, are
 written for a café or small restaurant first.
 
+**3.49.0: signed in on any page, who an alert reaches, and last night (app config only, no core
+change).** A person signed in is known as signed in on the public pages too (the same session the
+console keeps), so nobody signed in is pitched the free trial anywhere; Pilot still sees no fridges
+there. The console hands Pilot two more things, first names only and never a number: who a real
+alert reaches now (`KryozynConsole.escalation`, the live preview under Who gets alerts: texted
+now, then rung in order) and who is on Who gets alerts (`KryozynConsole.alertList`), so "who gets
+texted if nobody answers" and "who is Theo" are answered from them. The console overview gives each
+unit its warmest and coldest reading between 10 PM and 6 AM on the business's clock
+(`console_api.overnight_for`), so "which fridge was warmest overnight" gets the real figure. The
+notices line (`#notice-line`) is on the avoid list: the robot's handle sat on its edge at 375 and
+320px. A miss offers the answers its topic is plainly near (`CLOSE_HINTS`), never one that shares
+only a little word with it.
+
 **3.37.0: what a typed question is after, and every miss answered (app config only, no core
 change).**
 

@@ -315,6 +315,9 @@ MUST_SEND = (
     "repair-lead:",
     "repair-statement:",
     "pause-reminder:",
+    # A business asking to move down a plan at renewal (licenses.py,
+    # 3.49.0), to the operator who makes the move: their own work.
+    "move-down:",
 )
 
 # Mail that is neither must-send nor marketing says where its reader

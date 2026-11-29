@@ -152,6 +152,11 @@ class Tenant:
     # The street address an insurance pack shows (3.35.0), optional. A
     # location's own address comes first where the business has several.
     site_address: str = ""
+    # The country picked beside the mobile number at sign-up (3.49.0), an
+    # ISO code (phones.COUNTRIES): a number later typed with no + is read
+    # in it. "" before 3.49.0, and then the sign-up number's own country
+    # code, or the business's time zone, says it (phones.default_country).
+    country: str = ""
 
     @property
     def expired(self) -> bool:
@@ -181,6 +186,7 @@ class Tenant:
             "industry_vertical": self.industry_vertical,
             "business_kind": self.business_kind,
             "site_address": self.site_address,
+            "country": self.country,
         }
 
     @classmethod
@@ -202,6 +208,7 @@ class Tenant:
             industry_vertical=row.get("industry_vertical"),
             business_kind=row.get("business_kind"),
             site_address=row.get("site_address") or "",
+            country=row.get("country") or "",
         )
 
     def public(self, sensor_count: int) -> Dict[str, Any]:
@@ -224,6 +231,7 @@ class Tenant:
             "industry_vertical": self.industry_vertical,
             "business_kind": self.business_kind,
             "site_address": self.site_address or None,
+            "country": self.country or None,
             # What the console's "Add a fridge" says the limits are for,
             # when the sector's own name would be wrong for this business
             # (KIND_LIMIT_WORDS); None means the sector's name fits.
@@ -273,6 +281,9 @@ class Sensor:
     # readings in a row over the limit that alerts sooner.
     alert_after_minutes: Optional[float] = None
     alert_after_readings: Optional[int] = None
+    # Renamed by a person on the console (3.49.0): a name a device reports
+    # no longer replaces the one somebody chose.
+    named_by_person: bool = False
 
     def bounds(self) -> tuple:
         """The thresholds actually applied to this sensor.
@@ -353,6 +364,7 @@ class Sensor:
             "unit_kind": self.unit_kind,
             "alert_after_minutes": self.alert_after_minutes,
             "alert_after_readings": self.alert_after_readings,
+            "named_by_person": self.named_by_person,
             "defaults_version": SENSOR_DEFAULTS_VERSION,
         }
 
@@ -389,6 +401,7 @@ class Sensor:
             unit_kind=row.get("unit_kind"),
             alert_after_minutes=row.get("alert_after_minutes"),
             alert_after_readings=row.get("alert_after_readings"),
+            named_by_person=bool(row.get("named_by_person", False)),
         )
 
     # How far ahead of us a device's last contact may sit before we treat
@@ -1784,7 +1797,13 @@ class Contact:
         return cls(**row)
 
     def public(self) -> Dict[str, Any]:
-        return self.to_row()
+        # The number as it will be texted, and (3.49.0) whether it says its
+        # country: one saved before numbers were written with their country
+        # code may reach nobody, and the roster says so beside it.
+        import phones
+
+        return dict(self.to_row(), phone_display=phones.display(self.phone),
+                    phone_has_country=phones.has_country_code(self.phone))
 
 
 @dataclass

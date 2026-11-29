@@ -247,7 +247,9 @@ def test_plain_words_on_setup_and_proof():
     assert "<span>Recent activity</span>" in CONSOLE_HTML
     for jargon in ("Issue attestation", "Estate digest", "links re-derived", "Attestation issued"):
         assert jargon not in CONSOLE_HTML + CONSOLE_JS, jargon
-    assert 'placeholder="Mobile, +1 555…"' in CONSOLE_HTML and 'placeholder="Mobile, e.g.' not in CONSOLE_HTML
+    # 3.49.0: the country is picked beside the box, so the box says only
+    # what goes in it; still short enough for a 320px phone.
+    assert 'placeholder="Mobile number"' in CONSOLE_HTML and 'placeholder="Mobile, e.g.' not in CONSOLE_HTML
     assert "#contact-form .row > input { flex: 1 1 150px; }" in (STATIC / "theme.css").read_text()
 
 

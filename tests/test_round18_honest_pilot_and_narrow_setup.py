@@ -113,7 +113,8 @@ def test_change_number_keeps_the_place_and_remove_is_for_owners(demo, api):
     assert ">Change number</button>" in roster and "data-contact-phone=" in roster
     team = _function(CONSOLE_JS, "renderTeam")
     assert 'state.user && state.user.role === "owner"' in team and "data-disable-user=" in team and ">Remove</button>" in team
-    assert 'method: "PATCH", body: JSON.stringify({ phone: phone.trim() })' in CONSOLE_JS
+    # 3.49.0: with the country picked under Add who gets alerts.
+    assert 'method: "PATCH", body: JSON.stringify({ phone: phone.trim(), phone_country: $("ct-country").value })' in CONSOLE_JS
     assert "/disable`, {" in CONSOLE_JS
     # The routes they call do what the answers say.
     owner = _owner(api)

@@ -108,6 +108,6 @@ def test_the_money_tab_reads_plan_bill_then_the_rest():
     assert "<summary class=\"card-note\">Add-ons" in opp
 
 
-def test_the_changelog_and_version_say_3_48_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.48.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.48.0")
+def test_the_changelog_says_3_48_0():
+    # Its own entry only: later rounds move VERSION on.
+    assert "## 3.48.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

@@ -47,6 +47,7 @@ from collections import deque
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 
+import phones
 from accounts import MIN_PASSWORD_LENGTH
 from ratelimit import wait_words
 from domain import mask_email
@@ -165,6 +166,10 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=MIN_PASSWORD_LENGTH, max_length=200)
     contact_phone: str = Field(..., min_length=5, max_length=40)
+    # The country picked beside the mobile number (3.49.0), an ISO code
+    # (phones.COUNTRIES). A number typed with no + is read in it, and the
+    # business keeps it for the numbers it adds later.
+    phone_country: Optional[str] = Field(None, max_length=2)
     industry_vertical: Optional[str] = Field(
         None, description="Which sector, so the console opens on the right limits."
     )
@@ -229,6 +234,11 @@ def sectors():
         # None when it is off, and then nothing is said about it.
         "founder": founder_offer(),
         "min_password_length": MIN_PASSWORD_LENGTH,
+        # The country picker beside the mobile number (3.49.0): each country
+        # with its code, and the usual country of a time zone, so the
+        # browser's own zone picks the first choice.
+        "phones": {"countries": phones.countries(), "zones": phones.zone_countries(),
+                   "default": phones.DEFAULT_COUNTRY},
         # Shown first, in plain words; every sector follows under "Other".
         "common": [{"key": k["key"], "name": k["name"], "sector": k["sector"],
                     "hint": k["hint"]}
@@ -246,6 +256,14 @@ def sectors():
             )
         ],
     }
+
+
+@router.get("/phone-check")
+def phone_check(phone: str = "", country: Optional[str] = None):
+    """A mobile number as it will be texted, while it is typed (3.49.0):
+    "We'll text +44 7700 900123", or why it can't be texted. Saves nothing;
+    sign-up and Who gets alerts check it again when it is saved."""
+    return phones.check(phone[:40], country)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -284,6 +302,16 @@ def start_trial(payload: SignupRequest, request: Request):
             ),
         )
 
+    # The mobile number as it will be texted (3.49.0): "07700 900123" was
+    # saved as typed and became the alert contact. Read in the country
+    # picked beside it; refused, with why, when it can't be made whole.
+    country = phones.known_country(payload.phone_country) or phones.DEFAULT_COUNTRY
+    try:
+        contact_phone = phones.normalize(payload.contact_phone, country)
+    except phones.PhoneError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
+    country = phones.known_country(payload.phone_country) or phones.country_of(contact_phone) or country
+
     # Checked before anything is made: a code that is wrong or is the
     # caller's own is said so, and nothing is left behind.
     referrer = None
@@ -305,16 +333,17 @@ def start_trial(payload: SignupRequest, request: Request):
         elif insurers.is_partner_code(code):
             partner = insurers.check_at_signup(code, email)
         else:
-            referrer = referrals.check_at_signup(code, email, payload.contact_phone)
+            referrer = referrals.check_at_signup(code, email, contact_phone)
 
     tenant = STORE.create_tenant(
         company_name=payload.company_name.strip(),
         contact_name=payload.full_name.strip(),
-        contact_phone=payload.contact_phone.strip(),
+        contact_phone=contact_phone,
         contact_email=email,
         plan=PUBLIC_PLAN,
         industry_vertical=vertical or None,
         business_kind=kind,
+        country=country,
     )
 
     try:
@@ -393,6 +422,9 @@ def start_trial(payload: SignupRequest, request: Request):
         ),
         "founder": bool(founder),
         "referred": referrer is not None or partner is not None,
+        # The number alerts will go to, as it will be texted (3.49.0), for
+        # the done screen: "We'll text +44 7700 900123", and the test text.
+        "phone_words": f"We'll text {phones.display(contact_phone)}.",
         "token": session.secret,
         "expires_at": iso(session.expires_at),
         "user": user.public(),

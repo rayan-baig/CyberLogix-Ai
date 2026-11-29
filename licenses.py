@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import secrets
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -36,7 +36,9 @@ from store import (
     SeatClaimRefused,
     Tenant,
     User,
+    iso,
     resolve_vertical,
+    utc_now,
 )
 
 router = APIRouter(prefix="/api/licenses", tags=["Corporate License Management"])
@@ -90,6 +92,15 @@ class ThresholdOverride(BaseModel):
     danger_below: Optional[Finite] = Field(
         None, description="Lower bound in °F. Null restores the sector default."
     )
+
+
+class UnitName(BaseModel):
+    """A unit's new name, as the console shows it (3.49.0)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    location_name: str = Field(..., min_length=1, max_length=120,
+                               description="The new name, e.g. \"Bar fridge 2\".")
 
 
 class AlertRule(BaseModel):
@@ -276,10 +287,17 @@ def onboard_tenant(
     """
     plan = _validate_plan(payload.plan)
     _require_provisioning(provisioning_key, plan)
+    import phones
+
+    try:
+        # Written as it will be texted (3.49.0).
+        contact_phone = phones.normalize(payload.contact_phone)
+    except phones.PhoneError as err:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(err))
     tenant = STORE.create_tenant(
         company_name=payload.company_name,
         contact_name=payload.contact_name,
-        contact_phone=payload.contact_phone,
+        contact_phone=contact_phone,
         contact_email=str(payload.contact_email),
         plan=plan,
     )
@@ -642,6 +660,134 @@ def change_plan(
     return tenant.public(sensor_count=seats_used)
 
 
+# ---- moving down at renewal (3.49.0) ------------------------------------
+#
+# Moving down is not a button: doing it mid-term changes what was agreed
+# (_refuse_self_service_downgrade), and the operator makes it with the
+# provisioning key. What an owner could not do was ask, except by email.
+# Now they ask here: the request is recorded, said in Who did what, shown
+# as pending on the Money tab, and sent to the operator's inbox when one is
+# set. Nothing about the plan or the price changes when it is asked.
+
+PLAN_REQUEST_KIND = "plan_request"
+
+
+class MoveDown(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plan: str = Field(..., description="The plan to move down to at renewal, e.g. starter.")
+
+
+def renewal_at(tenant: Tenant):
+    """When the plan renews: the end of the contract's term, else the end
+    of the paid-up licence."""
+    sub = STORE.active_subscription(tenant.tenant_id)
+    return sub.ends_at if sub is not None else tenant.expires_at
+
+
+def _fits(tenant: Tenant, plan: str) -> str:
+    """"" when the business fits the plan now, else what doesn't."""
+    if plan == "starter":
+        try:
+            refuse_what_starter_cannot_hold(tenant)
+        except HTTPException:
+            sensors = len(STORE.sensors_for(tenant.tenant_id))
+            sites = len(STORE.sites_for(tenant.tenant_id))
+            return (f"Starter holds one location and up to {PLAN_TIERS['starter']['max_sensors']} "
+                    f"units; you have {sensors} unit{'s' if sensors != 1 else ''}"
+                    f"{f' at {sites} locations' if sites > 1 else ''}, so some must come "
+                    "off before then.")
+        return ""
+    used = STORE.seat_count(tenant.tenant_id)
+    cap = PLAN_TIERS[plan]["max_sensors"]
+    return "" if used <= cap else (
+        f"{PLAN_TIERS[plan]['name']} holds up to {cap} units and you have {used}.")
+
+
+def plan_request(tenant: Tenant) -> Optional[Dict[str, Any]]:
+    """The pending move down, as the Money tab and Pilot say it, or None."""
+    from invoicing import invoice_date
+
+    row = STORE._db.get(PLAN_REQUEST_KIND, tenant.tenant_id)
+    if not row or row.get("plan") not in PLAN_TIERS:
+        return None
+    plan = row["plan"]
+    when = invoice_date(renewal_at(tenant))
+    fits = _fits(tenant, plan)
+    name = PLAN_TIERS[plan]["name"]
+    return {
+        "plan": plan,
+        "plan_name": name,
+        "requested_at": row.get("requested_at"),
+        "requested_by": row.get("requested_by"),
+        "renews_on": when,
+        "fits_now": not fits,
+        "words": (f"Pending: you asked to move to {name} at renewal, on {when}. "
+                  "Support makes the move then; until then nothing changes, "
+                  "and the price stays as it is."
+                  + (f" {fits}" if fits else "")),
+    }
+
+
+@router.post("/me/plan/move-down")
+def ask_to_move_down(
+    payload: MoveDown,
+    tenant: Tenant = Depends(require_tenant_any_state),
+    owner: User = Depends(require_role("owner")),
+):
+    """Ask to move down a plan at renewal (3.49.0). Recorded and shown as
+    pending; nothing about the plan or the price changes now."""
+    plan = _validate_plan(payload.plan)
+    if tenant.plan == "trial":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A trial picks its plan straight away under What you pay: there is nothing to move down from.")
+    if plan == "trial" or PLAN_RANK.get(plan, 0) >= PLAN_RANK.get(tenant.plan, 0):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(f"{PLAN_TIERS[plan]['name']} isn't a move down from "
+                    f"{PLAN_TIERS[tenant.plan]['name']}. Moving up is under What you pay."))
+    STORE._db.put(PLAN_REQUEST_KIND, tenant.tenant_id, {
+        "tenant_id": tenant.tenant_id, "plan": plan, "from_plan": tenant.plan,
+        "requested_at": iso(utc_now()), "requested_by": owner.full_name})
+    pending = plan_request(tenant)
+    write_audit(tenant, owner, "plan.move_down_requested",
+                f"Asked to move from {PLAN_TIERS[tenant.plan]['name']} to "
+                f"{pending['plan_name']} at renewal, on {pending['renews_on']}.")
+    from digest import OPERATOR_EMAIL
+
+    if OPERATOR_EMAIL:
+        import mail
+
+        mail.send(
+            to_address=OPERATOR_EMAIL,
+            subject=f"{tenant.company_name} asks to move to {pending['plan_name']} at renewal",
+            body=(f"{tenant.company_name} ({tenant.tenant_id}) asked to move from "
+                  f"{PLAN_TIERS[tenant.plan]['name']} to {pending['plan_name']} at renewal, "
+                  f"on {pending['renews_on']}. Asked by {owner.full_name}.\n\n"
+                  + ("It fits now." if pending["fits_now"] else pending["words"])),
+            dedupe_key=f"move-down:{tenant.tenant_id}:{plan}:{pending['requested_at']}",
+            tenant_id=tenant.tenant_id,
+        )
+    return {"message": pending["words"], "plan_request": pending}
+
+
+@router.delete("/me/plan/move-down")
+def withdraw_move_down(
+    tenant: Tenant = Depends(require_tenant_any_state),
+    owner: User = Depends(require_role("owner")),
+):
+    """Take back a request to move down at renewal."""
+    pending = plan_request(tenant)
+    if pending is None:
+        return {"message": "There was no request to move down.", "plan_request": None}
+    STORE._db.delete(PLAN_REQUEST_KIND, tenant.tenant_id)
+    write_audit(tenant, owner, "plan.move_down_withdrawn",
+                f"No longer asking to move to {pending['plan_name']} at renewal.")
+    return {"message": f"Withdrawn: you stay on {PLAN_TIERS[tenant.plan]['name']}.",
+            "plan_request": None}
+
+
 @router.post("/me/temperature-unit")
 def set_temperature_unit(
     payload: UnitPreference,
@@ -862,6 +1008,42 @@ def set_alert_rule(
             + (f" or {readings} readings in a row" if readings else "")
             + ", or at once if it is far past its limit."
         ),
+    }
+
+
+@router.post("/me/sensors/{sensor_id}/name")
+def rename_unit(
+    sensor_id: str,
+    payload: UnitName,
+    tenant: Tenant = Depends(require_tenant),
+    operator: Optional[User] = Depends(optional_operator),
+    _: object = Depends(require_role_or_machine("operator")),
+):
+    """Rename a unit (3.49.0). Only its name changes: the same sensor, key,
+    readings, alerts and limits, so its history and the log read on under
+    the new name. Written in Who did what, with the old name and the new.
+
+    There was no rename: the way round it was to add the unit again and
+    remove the old one, which deleted the old one's readings."""
+    sensor = STORE.get_sensor(sensor_id)
+    if sensor is None or sensor.tenant_id != tenant.tenant_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Sensor '{sensor_id}' is not registered to this tenant.",
+        )
+    name = " ".join(payload.location_name.split())
+    if not name:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Type the unit's new name.")
+    was = sensor.location_name
+    if name == was:
+        return {"sensor": sensor.public(tenant.temperature_unit),
+                "message": f"It is already called {name}."}
+    STORE.rename_sensor(sensor, name)
+    write_audit(tenant, operator, "sensor.renamed", f"“{was}” renamed “{name}”.")
+    return {
+        "sensor": sensor.public(tenant.temperature_unit),
+        "message": f"Renamed {name}. Its readings, alerts, limits and sensor stay as they were.",
     }
 
 
