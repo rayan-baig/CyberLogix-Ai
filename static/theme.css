@@ -1609,6 +1609,9 @@ body[data-stale] #offline-banner {
 .test-result .sub { color: var(--muted); }
 .sim-zone { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-lit); }
 .sim-head { margin-bottom: 6px; }
+/* 3.55.0: "1 of 3" wrapped onto three lines beside SIMULATED at 375px:
+   it keeps its own width, and the buttons go under it instead. */
+.sim-head #sim-note { flex: 1 0 auto; white-space: nowrap; }
 .sim-notice { margin: 0 0 12px; }
 /* A pretend unit is dashed, stamped, and never mistaken for a real one,
    even cropped out of a screenshot. */

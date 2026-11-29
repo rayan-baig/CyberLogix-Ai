@@ -6,6 +6,141 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.55.0 — 2026-11-29
+
+Pilot reads an estate whole. The reviewer's top problem was wrong site
+and unit counts giving wrong bills, said confidently: "2 shops, one has 3
+fridges the other 12, price?" was priced as 3 fridges ($298, not $328),
+and the demo owner's "3 sites now + 2 new ones with 8 fridges each" as 24
+fridges at their 3 sites ($447 "no change", not $670.50 at 5 locations
+with the chain discount). Each wording had been read by a parser of its
+own, so each new one could fall between them. An estate is now read
+once, in one place, and held to the server's own pricing over 552
+generated wordings. Follow-ups that change one number carry the last
+what-if, concept routes need their own concept, the plan pair asked
+about is the pair compared, and the account's own data answers more
+questions. No price, brand, sector or currency has changed, and the
+agreement's text is unchanged.
+
+- **One estate reader (est32).** A question is read as a list of
+  locations with a count at each: a header ("2 shops", "3 sites now"),
+  a location by its anchor ("one has 3", "the other 12", "the first has
+  4", "soho has 4", "site 1: 3 fridges", "a cafe with 3", "one of them
+  has 16"), a count before its anchor ("3 at one and 12 at the other"),
+  a list ("with 3 and 12 fridges", "10 fridges and 11 fridges", "3/12",
+  "3 + 12", "respectively"), groups ("three with 6 and one with 14",
+  "the other two have four each", "the others have 5 each", "all with 4
+  except one with 16") and locations added ("+ 2 new ones with 8 each",
+  "plus 1 more", "opening another 1 with 5"). Number words, "a dozen" and
+  "one" as a count ("camden has one") are read too. Signed in, locations
+  added to "the 3 sites we have now", or added with no header ("if we
+  open 2 new sites with 12 each"), start from the account's own units.
+  It is routed first of all (R32_PHRASES), and a count at each location
+  is priced by the invoice's own sum (priceFor): the chain discount from
+  5 locations, each unit past a location's 10 at $15, not discounted.
+  Before, a different count at each location was never given the chain
+  discount.
+- **Held to pricing.quote_monthly.** tests/test_round32_estimate_grid.py
+  generates 552 wordings with known counts (number words and digits;
+  "one has X the other Y"; "X at one and Y at the other"; first and
+  second; "A has X, B has Y"; "+N new ones with M each"; "N sites now
+  plus M more"; counts below, at and above each location's 10 and the
+  chain discount's 5; with and without follow-ups), asks each on the page
+  a visitor, a trial or the demo owner would ask it on, and holds the
+  figure Pilot leads with to quote_monthly for the same estate.
+- **Follow-ups carry the what-if.** A follow-up that changes one count
+  ("and if that 4th site had 14 instead": $656; "what if the second had
+  13", "make the first one 12", "and a third cafe with 3", "and if it had
+  13 instead", "with 12 each", "what about 5 of them", "and 8 more
+  there"), asks by the year ("what would that be paid annually": $5,370
+  for 3 restaurants with 12 fridges at each) or switches the kind of unit
+  ("and for a freezer?" after the fridge limit in °C: -12.2°C, not "Sign
+  in to see your fridges") gets the new figure. The tax that follows
+  applies to the corrected bill ("with sales tax 8.875%": $357.11, and
+  $730.01 for the owner's five locations), and a tax with an estate in
+  the same question works out that estate's price first. A new full
+  sentence ("add a 4th site with 12 fridges") starts afresh from the
+  account, at that location's own count ($626, not 12 shared out).
+- **Concept routes need their concept.** "we run a doggy daycare with a
+  fridge for raw food" got the breast-milk answer: the milk answer now
+  needs the milk itself, and a raw-food, pet-food, medicines, fish or
+  fermenting fridge gets how to set its own range.
+- **The plan pair asked about.** "whats the diff between growth and
+  enterprise" compared Starter and Growth; now the two named are
+  compared (Growth and Enterprise are the same rate card, $149 a location;
+  Enterprise is for more than 50 sensors). Signed in, "is starter or
+  growth cheaper for us" says Growth, because Starter can't cover 3
+  locations, from the account's own units; "would starter work for us"
+  is a "No" with why. What Enterprise costs, how many locations Growth
+  takes (no limit; it caps sensors) and whether Starter has calls are
+  answered.
+- **The account's own data.** "which site has the most fridges" (and
+  the fewest, the most freezers, the biggest and smallest site: a tie
+  said as one, with each location's fridges and freezers), the highest
+  battery, the fewest alerts, which units are freezers, which unit is
+  closest to its limit; "how many readings were out of range this week"
+  from the dashboard's own tiles (31 of 40,320 in the last 7 days, 99.9%
+  in range); "can priya see the money tab" from the roles (yes, everyone
+  who can sign in sees the plan and the bills; only an owner changes the
+  plan, pauses or cancels); "what's the bakery fridge in C" (8.1°C); "is
+  anyone getting phoned right now" from the open alert's call step (no:
+  it reached the call step, and calls are off on this server); "is
+  anyone on the bakery alert" (no, nobody has answered yet); and on
+  /today "what does heard from 2 minutes ago mean".
+- **Another language.** "do you have it in german? my staff dont read
+  english well" and "Gibt es das auf Deutsch?" both say "No: Kryozyn is
+  in English only", as do Spanish, French, Polish, Portuguese and Arabic
+  asked any way. A German chef's mobile is still a phone question.
+- **Trades, from the sign-up kinds and the pricing page.** A Konditorei,
+  pâtisserie or Bäckerei is a bakery or café (Restaurant or café); an ice
+  cream van picks Restaurant or café; a fishmonger, cheese shop or corner
+  shop picks Shop or grocery; a vet or dentist Clinic or vet; a florist,
+  brewery, nursery, day care, kennel or groomer Other / not listed. The
+  price follows the pricing page: restaurants, cafés and shops per
+  location, pharmacies and clinics per pharmacy, every other trade by
+  quote. A nursery was "priced like a café: Starter $59" while florists
+  and breweries got "ask for a quote"; now a nursery is by quote too, and
+  a trade priced by quote stays by quote with a count of fridges. A
+  brewery's fermenters at 18°C: a range of its own, the highest with
+  **Change limit** and the lowest through the API's thresholds call
+  (`danger_below`), as the console and the API do it.
+- **Wording.** "whats the catch" said "Texts and calls are included"
+  right after Starter, which has no calls: now texts on every plan, calls
+  on Growth and Enterprise, and the catch of one plan named leads with
+  what that plan lacks. "whats 5c in f" said "5°C is 5°C (41°F)": a
+  conversion is said as asked ("5°C is 41°F"; on a °C account, "5°C is
+  41 degrees Fahrenheit (41°F)"), and "8 degrees c in fahrenheit" and
+  "how hot is 10c in f" are converted too. A sector's price asked leads
+  with the price.
+- **A number by its country.** "050 123 4567 for dubai" is read in the
+  United Arab Emirates, and a UAE number is grouped as it is written
+  there: phones.display and Pilot's copy say +971 50 123 4567 (a mobile)
+  and +971 4 123 4567 (a landline), not +971 501 234 567.
+- **No key pill for an anonymous visitor.** On the home and pricing
+  pages "Add my AI key" opened a panel saying "No key yet. Add one to
+  start chatting" while the built-in chat already worked and only an
+  account holder can add a key. The welcome's key pill is now shown on
+  the console and /today and to anyone signed in, not to an anonymous
+  visitor. The panel's own words, and the key pill the core puts under a
+  missed question, belong to the shared Pilot core, which the tests pin
+  unchanged (core 1.4.3), so they are left for a core release.
+- **Small fixes.** The simulated units' "1 of 3" stayed on one line
+  beside SIMULATED at 375px instead of wrapping onto three; the sample
+  alert says "15.1°C", to one decimal as the cards do, not "15.11°C"; a
+  regular expression that compared against a stray control character
+  ("does it phone the owner or the whole team") now reads the words.
+- **Tests.** Round 32's table, 308 new phrasings (282 hard) across the
+  eight places, scored before anything was changed: 583 of 1,715
+  question-and-page pairs right (34.0%), 752 confident wrong, 380 honest
+  notes. After the fixes, an unseen batch of 124 more (118 hard), scored
+  once: 637 of 713 right (89.3%), 34 confident wrong, 42 honest notes.
+  Now all of both (tests/js/kryozyn-pilot-r32.test.js), with the
+  reviewer's repros word for word, the follow-ups that carry a what-if
+  and the key pill; the estimate grid above; and
+  tests/test_round32_estates_read_whole.py. The round 31 version test
+  checks only its own CHANGELOG entry, as the older ones do.
+
+
 ## 3.54.0 — 2026-11-29
 
 Pilot reads concepts first. The reviewer's fresh wordings broke in four

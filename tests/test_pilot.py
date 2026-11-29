@@ -354,7 +354,7 @@ def test_pilot_in_node():
     for script in scripts:
         subprocess.run([node, "--check", str(script)], check=True)
     for suite in ("pilot.test.js", "kryozyn-pilot.test.js", "kryozyn-pilot-r29.test.js", "kryozyn-pilot-r30.test.js",
-                  "kryozyn-pilot-r31.test.js"):
+                  "kryozyn-pilot-r31.test.js", "kryozyn-pilot-r32.test.js"):
         result = subprocess.run([node, "--test", "--test-reporter=tap", str(ROOT / "tests/js" / suite)],
                                 capture_output=True, text=True, timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
@@ -488,13 +488,13 @@ def test_cyberlogixs_own_welcome():
         ("bolt", "How do I connect a sensor?", "answer", True), ("help", "Who gets the texts?", "answer", True),
         ("key", "Add my AI key", "settings", False)]
     assert visitor == [("chat", "Will it work for my café?", "answer", True), ("bars", "What does it cost?", "answer", True),
-        ("spark", "See it live", "link /demo", True), ("help", "What sensors do I need?", "answer", True),
-        ("key", "Add my AI key", "settings", False)]
+        ("spark", "See it live", "link /demo", True), ("help", "What sensors do I need?", "answer", True)]
     for labels in (own, visitor):
         assert all(len(label) <= 40 for _i, label, _k, _m in labels)
         # Only the key pill is left for the AI: nothing on the welcome asks
-        # for a key before it has helped.
-        assert [kind for _i, _l, kind, _m in labels].count("settings") == 1
+        # for a key before it has helped. 3.55.0: and none at all for an
+        # anonymous visitor, who can't add one (the built-in answers work).
+        assert [kind for _i, _l, kind, _m in labels].count("settings") == (1 if labels is own else 0)
         # Each that needs no key carries its own words for a typed question.
         assert all(has == (kind != "settings") for _i, _l, kind, has in labels)
     assert 'get answerMore() { return signedIn() ? "Want more? Add your AI key to ask anything." : false; },' in config
