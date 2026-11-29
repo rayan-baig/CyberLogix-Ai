@@ -111,5 +111,5 @@ def test_pilot_makes_the_words_plain_before_it_matches_them():
 
 
 def test_the_version_is_3_53_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.53.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.53.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

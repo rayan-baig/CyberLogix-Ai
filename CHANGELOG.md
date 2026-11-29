@@ -6,6 +6,117 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.54.0 — 2026-11-29
+
+Pilot reads concepts first. The reviewer's fresh wordings broke in four
+ways, each a class rather than a sentence: a narrow idea beaten by an
+earlier, broader route ("what does one alert cost me on the trial" got
+the food thrown away, "nr of sensors with low batt" the count of every
+unit), an abbreviation read wrong, a follow-up that lost what it
+followed, and a visitor told less than a signed-in owner about the same
+rule. Each class is now handled once, in front of every answer. Each
+plan's sensor cap is kept, units are summed over unequal sites, a tax
+at a given rate is worked out, and a few honest answers are added for
+questions that had none. The "Add your AI key" line under a built-in
+answer is only shown to someone signed in, and the sign-up form's
+longest country fits at 320px. No price, brand, sector or currency has
+changed, and the agreement's text is unchanged.
+
+- **Concepts first (R31_PHRASES).** A narrow idea is detected from its
+  concepts and routed before any broader phrase can take it, the same on
+  every page: a cost and a message (what one alert, text or call costs:
+  nothing, it's in the plan's price; on the trial, nothing at all); a
+  call and a "when" ("when does it start phoning people", "how long till
+  it rings me", "when do the calls kick in": after 10 minutes with no
+  answer, with what the account's plan does about calls); offline and a
+  "how long" (after 30 minutes with no reading, for a visitor on /help as
+  for an owner); a battery (the low ones counted, the lowest, or one
+  unit's level, never the count of every unit); a rate and a tax; the
+  coldest unit (the mirror of the warmest, by kind and place too); which
+  button closes an alert (It's fixed); the trial's days left in any
+  words; Growth's cap; the site in another language; a limit in °C;
+  GDPR; breast milk or a nursery; "what's the catch"; the inspector's
+  log for one location; a vet's or dentist's practice; a forgotten
+  password; the wait before a fridge alerts; the open alerts counted;
+  who the owner is; and a few more.
+- **More abbreviations made plain.** batt, batts, lvl, qty, approx,
+  cost/mo, per mo, p/m, "$ for 2 fridges", chg, frzr, frdg, pasword,
+  passwrd, wkly, incl, inc tax, MwSt (and BTW, IVA or TVA after a
+  percentage) as VAT, and "r" before offline, online or open.
+- **Follow-ups carry more.** The one unit an answer named is kept, so
+  "which fridge is too warm right now" then "how long has it been like
+  that" (or "since when?", "is the food in it ok", "and its battery?")
+  is about that unit. A what-if's own sites are kept, so "and 5 more
+  fridges at the second one" adds there, and "and a freezer too" adds to
+  the last count. The figure an answer led with is kept, so "plus VAT at
+  20%?" after a $149 quote is $178.80. A follow-up to a what-if from
+  scratch stays from scratch on a trial account too. A unit's whole name
+  said picks that unit even when its words name others.
+- **Each plan's sensor cap (domain.PLAN_TIERS).** Growth takes up to 50
+  sensors in all; past that it is Enterprise, up to 1,000 at the same
+  rate card, with a contract and invoices for a chain or an estate, as
+  the pricing page's plan table says, with a link to talk to us; past
+  1,000, a quote. "8 restaurants with 8 fridges each, which plan and
+  price" got Growth for 64; it is Enterprise, $1,072.80 a month. Kept by
+  every path that names a plan: the plain price, the what-if bill, a
+  count at each site and the plan for a count. Enterprise's cap is on
+  Pilot's script tag (main.pilot_facts, enterprise-units).
+- **Units summed over unequal sites.** "one with 2 fridges, the other
+  with 5", "the first has 3, the second has 2", "one has 11, the other
+  has 4", "a bakery with 3 fridges and a deli with 6", "with 1, 2 and 3
+  fridges", "12 in one and 3 in the other": the units at each site,
+  summed and priced site by site. "I run 2 cafes, one with 2 fridges,
+  the other with 5" said 2 units; it is 7, $298 a month.
+- **Tax at a rate, worked out.** "$149 plus 19% MwSt" is $177.31; "$447
+  plus 8.25% sales tax" $483.88; "what's my bill with 7% sales tax" the
+  account's own $447 with it, $478.29; a plan or an estate named with
+  the rate is priced first. Worked in cents with halves up, the tax
+  shown, and a note that the rate is the asker's. With no rate, prices
+  are still "before any tax".
+- **Honest answers where there were none.** A vet's, doctor's or
+  dentist's practice signs up as "Clinic or vet", which is priced and set
+  up as a pharmacy (signup.COMMON_KINDS). The site, console, texts and
+  Pilot are in English only; no German version. A fridge's limit in °C
+  is 5°C (41°F), a freezer's -12.2°C (10°F). The privacy statement
+  doesn't mention GDPR or claim compliance with it, so Pilot doesn't:
+  it says what the statement does say (where it's stored, what is kept,
+  who else gets a part, download and delete). Breast milk at a nursery:
+  no preset for it; a fridge with a limit you set, and what Kryozyn can
+  and can't tell you. "What's the catch": the price, the sensors bought
+  separately, the trial with no card, and the cancellation rule. The
+  inspector's log has no filter for one location (it covers every unit,
+  grouped by location), said so. Someone signed in who forgot their
+  password is told to sign out and press Forgot your password?. A
+  person's quiet hours by name, and when they end.
+- **The key line only for someone signed in.** A visitor was offered
+  "Want more? Add your AI key to ask anything." with Key settings under
+  a built-in answer; it is now shown only to someone signed in.
+- **The sign-up form at 320px.** "+971 United Arab Emirates", the
+  longest country, lost its last letter: on a phone the form's card and
+  the country box give back some side padding, and the page's side
+  gutter is 16px at 360px and below.
+- **Tests.** Round 31's table (tests/js/kryozyn-pilot-r31.test.js): 328
+  new phrasings on eight pages (the home page, /pricing and /help as a
+  visitor; the demo owner on the console and /today; the US, UK and
+  German trials), 254 of them hard, written before anything was changed
+  and scored as it stood: 1,009 of 1,862 question-and-page pairs right
+  (54.2%), 405 confident wrong (a wrong answer or a wrong lead), 448
+  honest notes; 185 of the 328 phrasings right on every page. Now all
+  1,862. An unseen batch of 140 more (124 hard), written after those
+  fixes and scored once: 709 of 837 pairs right (84.7%), 58 confident
+  wrong, 78 honest notes; 117 of the 140 right on every page. Now all
+  837. Besides: the reviewer's repros word for word, a grid of plan
+  caps on every path, a grid of tax sums in cents, a grid of unequal
+  sites in seven wordings, round 31's abbreviations, the same rules for
+  a visitor and an owner, and the key line. Three rows of older tables
+  now expect the better answer ("whats the catch", and "I forgot my
+  password" signed in). The eight pages are shared in
+  tests/js/pilot-harness.js (AT8).
+- Not done: a per-location filter on the inspector's log (it would need
+  the log's endpoint, the console's form and its link to change, not a
+  small change); Pilot says honestly that there isn't one.
+
+
 ## 3.53.0 — 2026-11-29
 
 Pilot is robust to wording: general steps in front of every answer

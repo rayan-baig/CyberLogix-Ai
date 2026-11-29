@@ -927,6 +927,10 @@ def pilot_facts() -> Dict[str, str]:
         # Growth takes in all (domain.PLAN_TIERS).
         "referral-days": _referral_days(),
         "growth-units": _growth_units(),
+        # 3.54.0, for Pilot's "8 restaurants with 8 fridges each, which
+        # plan": how many sensors Enterprise takes, so a count past
+        # Growth's is Enterprise, and past Enterprise's a quote.
+        "enterprise-units": _enterprise_units(),
         # 3.52.0, for Pilot's what-if bill ("if I add a 4th location what
         # does my bill become"): every chain discount step, Starter's own
         # price and how many locations it takes, so Pilot prices a change
@@ -976,6 +980,12 @@ def _growth_units() -> str:
     from domain import PLAN_TIERS
 
     return str(PLAN_TIERS["growth"]["max_sensors"])
+
+
+def _enterprise_units() -> str:
+    from domain import PLAN_TIERS
+
+    return str(PLAN_TIERS["enterprise"]["max_sensors"])
 
 
 def _phone_countries() -> str:
