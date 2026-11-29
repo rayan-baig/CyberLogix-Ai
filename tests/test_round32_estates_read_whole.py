@@ -23,7 +23,7 @@ THEME = (ROOT / "static" / "theme.css").read_text()
 
 
 def test_the_version_is_3_55_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.55.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.55.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()
 
 

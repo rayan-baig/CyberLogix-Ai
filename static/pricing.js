@@ -354,6 +354,41 @@ if (typeof document !== "undefined") {
     paint();
   });
 
+  // Filled in from a link (3.56.0): Pilot's "check it in the price
+  // calculator" sends ?calc=4,11 (the fridges and freezers at each
+  // location), &trade=pharmacy and &pay=yearly, so the estimate it worked
+  // out is on the page to check. Each count becomes a row: how many
+  // locations have it, and the units at each.
+  try {
+    const params = new URLSearchParams(location.search);
+    const counts = String(params.get("calc") || "").split(",").map((x) => Math.floor(Number(x)))
+      .filter((n) => Number.isFinite(n) && n >= 0 && n <= 10000).slice(0, 200);
+    if (counts.length) {
+      const groups = new Map();
+      counts.forEach((n) => groups.set(n, (groups.get(n) || 0) + 1));
+      const first = rows.querySelector(".calc-row");
+      const trade = String(params.get("trade") || "restaurant");
+      const pick = (row) => {
+        const select = row.querySelector(".calc-sector");
+        const found = [...select.options].findIndex((o) => o.value === trade);
+        if (found >= 0) select.selectedIndex = found;
+      };
+      [...groups.entries()].forEach(([each, places], k) => {
+        const row = k === 0 ? first : first.cloneNode(true);
+        pick(row);
+        row.querySelector(".calc-count").value = String(places);
+        row.querySelector(".calc-each").value = String(Math.max(1, each));
+        if (k > 0) rows.append(row);
+        label(row);
+      });
+      document.getElementById("calc-locations").value = String(counts.length);
+      if (params.get("pay") === "yearly") {
+        const yearly = form.querySelector('input[name="calc-pay"][value="yearly"]');
+        if (yearly) yearly.checked = true;
+      }
+    }
+  } catch (_) { /* no link figures: the calculator as it starts */ }
+
   paint();
 }
 
