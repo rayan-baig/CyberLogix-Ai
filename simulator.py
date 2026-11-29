@@ -26,6 +26,7 @@ a sensor even out of context.
 from __future__ import annotations
 
 import math
+import re
 import threading
 import time
 from dataclasses import dataclass, field
@@ -123,6 +124,17 @@ def reading_at(unit: SimUnit, tick: int) -> float:
     return round(value, 1)
 
 
+def _one_place(value: Optional[float]) -> str:
+    """A reading to one decimal place, as the cards show it: "15.1"."""
+    return "not reported" if value is None else f"{round(float(value), 1):.1f}"
+
+
+def _one_place_text(text: str) -> str:
+    """Each "15.11°C" in a sentence to one place: "15.1°C"."""
+    return re.sub(r"(-?\d+\.\d{2,})°([FC])",
+                  lambda m: f"{round(float(m.group(1)), 1):.1f}°{m.group(2)}", text or "")
+
+
 def _tick_now(unit: SimUnit) -> int:
     return int((clock() - unit.started) // TICK_SECONDS)
 
@@ -143,10 +155,13 @@ def describe(unit: SimUnit, tenant: Tenant) -> Dict[str, Any]:
         # Who a real breach would have reached. Read, never written: the
         # roster is the account's, and the demo only names it.
         names = [c.full_name for c in STORE.sms_recipients(tenant)]
+        # 3.55.0: "15.11°C" was a °C account's reading to two places; the
+        # cards and the console say one ("15.1°C"), and so does this.
+        shown = display_temperature(current, temp_unit)
         would = {
             "text": (f"SIMULATED. A real breach would text: {tenant.company_name}: "
-                     f"{unit.name} is at {display_temperature(current, temp_unit)}"
-                     f"°{temp_unit}. {reason}"),
+                     f"{unit.name} is at {_one_place(shown)}°{temp_unit}. "
+                     f"{_one_place_text(reason)}"),
             "recipients": names,
             "sent": False,
         }

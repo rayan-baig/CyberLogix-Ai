@@ -986,8 +986,10 @@ test("Kryozyn's own welcome: its tagline, a visitor's five on the public pages a
     ["How do I connect a sensor?", "answer"], ["Who gets the texts?", "answer"], ["Add my AI key", "settings"]];
   // 3.32.0: the price and the sensors are answered from the real figures,
   // with their pages linked in the answer.
+  // 3.55.0: an anonymous visitor gets no key pill (the built-in answers
+  // work, and only an account holder can add a key); the console keeps it.
   const visitor = [["Will it work for my café?", "answer"], ["What does it cost?", "answer"],
-    ["See it live", "link /demo"], ["What sensors do I need?", "answer"], ["Add my AI key", "settings"]];
+    ["See it live", "link /demo"], ["What sensors do I need?", "answer"]];
   for (const [pathname, want] of [["/", visitor], ["/pricing", visitor], ["/help", visitor], ["/console", own], ["/today", own]]) {
     let given = null;
     vm.runInNewContext(cfg, { window: { Pilot: { mount: (c) => { given = c; } }, location: { pathname }, localStorage: { getItem: () => null } },

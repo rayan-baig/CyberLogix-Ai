@@ -19,7 +19,7 @@ SIGNUP_CSS = (ROOT / "static" / "signup.css").read_text()
 
 
 def test_the_version_is_3_54_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.54.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.54.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()
 
 

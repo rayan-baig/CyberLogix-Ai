@@ -193,8 +193,7 @@ def test_pilot_greets_a_visitor_on_the_public_pages():
     # console's five on the person's own pages.
     for pathname in ("/", "/pricing", "/help"):
         assert _welcome_in_node(pathname) == [("chat", "Will it work for my café?", "answer", True), ("bars", "What does it cost?", "answer", True),
-        ("spark", "See it live", "link /demo", True), ("help", "What sensors do I need?", "answer", True),
-        ("key", "Add my AI key", "settings", False)], pathname
+        ("spark", "See it live", "link /demo", True), ("help", "What sensors do I need?", "answer", True)], pathname
     for pathname in ("/console", "/today"):
         assert _welcome_in_node(pathname) == [("bars", "Which fridges need me?", "answer", True), ("chat", "Is the food still OK?", "answer", True),
         ("bolt", "How do I connect a sensor?", "answer", True), ("help", "Who gets the texts?", "answer", True),
@@ -210,8 +209,8 @@ def test_the_welcome_buttons_pass_the_cores_own_check_in_node():
     this site, so none of them waits for a key."""
     pills = _welcome_in_node("/")
     assert [p[1] for p in pills][:3] == ["Will it work for my café?", "What does it cost?", "See it live"]
-    assert pills[-1][2] == "settings"
-    assert all(kind != "settings" for _i, _l, kind, _m in pills[:-1])
+    # 3.55.0: no key pill at all for an anonymous visitor (the console keeps it).
+    assert all(kind != "settings" for _i, _l, kind, _m in pills)
     assert all(icon != "spark" or label == "See it live" for icon, label, _k, _m in pills)
 
 

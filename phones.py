@@ -248,6 +248,12 @@ def display(number: Optional[str]) -> str:
         return f"+1 {rest[:3]} {rest[3:6]} {rest[6:]}"
     if dial == "44" and len(rest) == 10:
         return f"+44 {rest[:4]} {rest[4:]}"
+    # 3.55.0: a UAE mobile is written +971 50 123 4567 and a landline
+    # +971 4 123 4567; the general groups made "+971 501 234 567".
+    if dial == "971" and len(rest) == 9:
+        return f"+971 {rest[:2]} {rest[2:5]} {rest[5:]}"
+    if dial == "971" and len(rest) == 8:
+        return f"+971 {rest[:1]} {rest[1:4]} {rest[4:]}"
     sizes = {7: (3, 4), 8: (4, 4), 9: (3, 3, 3), 10: (3, 3, 4), 11: (3, 4, 4), 12: (4, 4, 4)}.get(len(rest))
     groups = []
     if sizes:
