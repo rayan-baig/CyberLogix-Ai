@@ -112,10 +112,12 @@ function placeToasts(box) {
   const shown = (node) => !node.hidden && node.getClientRects().length;
   const avoid = Array.from(document.querySelectorAll("[data-toast-avoid]")).filter(shown)
     .map((node) => node.getBoundingClientRect());
-  if (!avoid.length) { box.classList.remove(...TOAST_SPOTS); return; }
-  // Buttons count too, a little: the top corner sat on "Add me".
+  // Buttons count too, a little: the top corner sat on "Add me". Since
+  // 3.48.0 always, not only beside a sensor key: on a phone "Added you"
+  // sat on the "Add it" button below it.
   const buttons = Array.from(document.querySelectorAll("main button, main a.btn, .needs-bar button"))
     .filter(shown).map((node) => node.getBoundingClientRect());
+  if (!avoid.length && !buttons.length) { box.classList.remove(...TOAST_SPOTS); return 0; }
   const area = (r, a) => Math.max(0, Math.min(r.right, a.right) - Math.max(r.left, a.left))
     * Math.max(0, Math.min(r.bottom, a.bottom) - Math.max(r.top, a.top));
   let best = "";
@@ -131,6 +133,8 @@ function placeToasts(box) {
   }
   box.classList.remove(...TOAST_SPOTS);
   if (best) box.classList.add(best);
+  // What it still covers, for toast() to go sooner (3.48.0).
+  return least;
 }
 const TOAST_SPOTS = ["toasts-top", "toasts-left", "toasts-top-left"];
 
@@ -148,9 +152,12 @@ function toast(message, kind = "") {
   el.className = "toast " + kind;
   el.textContent = message;
   box.appendChild(el);
-  placeToasts(box);
+  // Nowhere free of a button (a phone's narrow screen): it goes in half
+  // the time, and a tap goes through it to the button underneath (theme.css
+  // #toasts), so it never blocks one (3.48.0).
+  const covering = placeToasts(box);
   state.lastToast = { message, kind, at: Date.now() };
-  setTimeout(() => el.remove(), 5200);
+  setTimeout(() => el.remove(), covering > 0 && kind !== "err" ? 2600 : 5200);
   logToConsole(message, kind === "err" ? "err" : kind === "ok" ? "ok" : "info");
 }
 
@@ -3166,10 +3173,19 @@ function browserZone() {
   catch (_) { return ""; }
 }
 
+/* The business's own clock (the overview's time_zone: sitewide.site_timezone
+   through console_api.business_time_zone), else the reader's (3.48.0).
+   Quiet hours started on the reader's zone, so a browser set to UTC
+   offered UTC to a business in Central time. */
+function businessZone() {
+  const zone = state.data && state.data.time_zone;
+  return zone || browserZone();
+}
+
 function rotaDefaults() {
   if (ROTA.ready) return;
   ROTA.ready = true;
-  const zone = browserZone();
+  const zone = businessZone();
   if (!$("rot-tz").value) $("rot-tz").value = zone;
   if (!$("qh-tz").value) $("qh-tz").value = zone;
   let zones = [];
@@ -3334,7 +3350,7 @@ function loadQuietHours(contactId) {
   const quiet = person && person.quiet_hours;
   $("qh-start").value = quiet ? quiet.start : "22:00";
   $("qh-end").value = quiet ? quiet.end : "07:00";
-  $("qh-tz").value = quiet ? quiet.timezone : ($("qh-tz").value || browserZone());
+  $("qh-tz").value = quiet ? quiet.timezone : businessZone();
 }
 
 $("find-on-call-rotation").addEventListener("click", (event) => {
@@ -3680,8 +3696,12 @@ function opportunities(pipeline, contract) {
   const rows = offered.slice(0, 4);
   if (!rows.length) return "";
   const yearly = offered.reduce((sum, o) => sum + (Number(o.annual_usd) || 0), 0);
-  return `<div class="u-mt-14">
-    <div class="card-note u-mb-4">
+  // 3.48.0: folded under "Add-ons", after the plan and the bill: the
+  // priced rows and their Add buttons took more of the Money tab than what
+  // the business pays now. Prices unchanged.
+  return `<details class="addons u-mt-14">
+    <summary class="card-note">Add-ons <span class="u-c-muted">(${rows.length} more${yearly ? ", up to $" + Math.round(yearly).toLocaleString() + " a year" : ""})</span></summary>
+    <div class="card-note u-mb-4 u-mt-8">
       Not on this contract${yearly ? " — $" + Math.round(yearly).toLocaleString() + " a year" : ""}
     </div>
     ${rows.map((o) => `<div class="opp">
@@ -3694,7 +3714,7 @@ function opportunities(pipeline, contract) {
              >Add</button>`
           : ""}
       </div>`).join("")}
-  </div>`;
+  </details>`;
 }
 
 /* Buying is the whole set, not a delta: two people clicking at once must
@@ -6411,6 +6431,9 @@ function historyChart(detail) {
 }
 
 function renderTeam(team) {
+  // Kept for Pilot's "can Theo answer alerts?" (3.48.0), first names and
+  // roles only (KryozynConsole.people).
+  state.team = team;
   $("team-note").textContent = `${team.count} with access`;
   $("team-body").innerHTML = team.users.map((u) => `
     <div class="u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${u.disabled ? " u-o-5" : ""}">
@@ -8384,6 +8407,14 @@ function discardNote(id) {
    report only after the person presses Allow on its card. Nothing here
    changes the plan, deletes anything, changes who gets called, or sends a
    text or a call. */
+/* First names and roles of the people who can sign in, for Pilot: never
+   an email or a surname. */
+function teamFirstNames(team) {
+  return ((team && team.users) || []).filter((u) => u && !u.disabled)
+    .map((u) => ({ name: String(u.full_name || "").trim().split(/\s+/)[0] || "", role: String(u.role || "") }))
+    .filter((p) => p.name);
+}
+
 window.KryozynConsole = Object.freeze({
   signedIn: () => Boolean(state.token),
   api: (path, options) => api(path, options),
@@ -8402,6 +8433,16 @@ window.KryozynConsole = Object.freeze({
   // Pilot's "why didn't my test text come?" (3.46.0): true, false, or null
   // before the health check has answered.
   textsOff: () => (typeof state.textsOff === "boolean" ? state.textsOff : null),
+  // Who can sign in, by first name and role (3.48.0), for Pilot's "can
+  // Theo answer alerts?": the Team card's list, or null until it has
+  // loaded. loadPeople() fetches it once when Pilot is asked first; a
+  // viewer, who may not read it, gets null and the general answer.
+  people: () => (state.token && state.team ? teamFirstNames(state.team) : null),
+  loadPeople: () => {
+    if (!state.token) return Promise.resolve(null);
+    if (state.team) return Promise.resolve(teamFirstNames(state.team));
+    return api("/api/accounts/users").then((team) => { state.team = team; return teamFirstNames(team); }, () => null);
+  },
   tab: () => {
     const on = document.querySelector('.f-tab[aria-pressed="true"]');
     return on ? on.textContent.trim() : "";

@@ -84,8 +84,9 @@ night?"). The `avoid` list also has a fridge's status label wherever it is shown
 look of a visit glows wherever placement puts the robot instead of showing it whole on top of the
 page's words; the tucked-away robot is never smaller than a 44px tap target (it was about 24px on
 a phone); and since the welcome has this app's own key pill, there is no second key card and the
-key wording says "AI key". The config's `keyNoteShort` is the welcome's one line ("AI keys are
-for grown-ups (18+)."); the full `keyNote` is its tooltip and stays beside the key settings.
+key wording says "AI key". The config's `keyNoteShort` is the welcome's one line ("The account
+holder adds the AI helper key." since 3.48.0); the full `keyNote` is its tooltip and stays beside
+the key settings, with the AI companies' own rule that a key holder be 18 or over.
 
 **Three visitor pills need no key (3.26.0).** On the public pages **See it live**, **What does
 it cost?** and **What sensors do I need?** went to their page, key or no key. Core 1.3.0 had no

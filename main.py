@@ -889,7 +889,27 @@ def pilot_facts() -> Dict[str, str]:
         # tried again, for Pilot's "is there a limit to how many texts?".
         "sector-count": str(len(_sector_pages())),
         **_message_caps(),
+        # 3.48.0, for Pilot's "are you a registered company?": where
+        # customers write (helpdesk.support_address), "" when none is set.
+        # Pilot has no registration detail to quote, so it says so and
+        # points here and to the agreements page.
+        "support-email": _support_email(),
+        # And for "can you guarantee you'll catch every failure?": the
+        # uptime the Service Level Commitment promises (legal.py).
+        "uptime-target": _uptime_target(),
     }
+
+
+def _uptime_target() -> str:
+    from legal import UPTIME_TARGET_PERCENT
+
+    return f"{UPTIME_TARGET_PERCENT:g}"
+
+
+def _support_email() -> str:
+    from helpdesk import support_address
+
+    return support_address() or ""
 
 
 def _message_caps() -> Dict[str, str]:

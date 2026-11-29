@@ -442,7 +442,8 @@ def test_the_robot_keeps_clear_of_the_tabs_the_alert_bar_and_the_first_screen():
     # spans a phone's screen and sent the robot onto the logo (see
     # tests/test_round7_console_and_pilot.py).
     assert '"#first-day"' not in avoid
-    assert "An AI key is a private code you make on" in config
+    # 3.48.0: in a business tool's words: the account holder makes it.
+    assert "An AI key is a private code the account holder makes on" in config
     assert "usually under API keys" in config
 
 

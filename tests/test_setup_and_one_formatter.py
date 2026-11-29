@@ -149,9 +149,9 @@ def test_sign_up_lists_four_plain_choices_then_something_else():
 
 def test_sign_up_four_choices_are_the_plain_ones(api):
     common = api.get("/api/signup/sectors").json()["common"]
+    # 3.48.0: short enough for a 320px picker; the detail is each one's hint.
     assert [k["name"] for k in common] == [
-        "Restaurant or café", "Shop, grocery or convenience store", "Pharmacy",
-        "Clinic (doctor, dentist, vet or vaccines)"]
+        "Restaurant or café", "Shop or grocery", "Pharmacy", "Clinic or vet"]
 
 
 def test_the_step_count_is_the_same_on_sign_up_the_console_and_the_front_page():

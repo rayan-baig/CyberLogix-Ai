@@ -788,17 +788,20 @@
           <div id="bill-body"></div>
         </section>
 
-        <!-- Bring a friend (referrals.py). Owners only: it is about the
-             bill. The business that joined is shown by its name only. -->
-        <section class="card" id="find-referrals" data-group="money" data-find="bring a friend referral code refer a business invite free month credit reward" data-label="Bring a friend">
+        <!-- 3.48.0: the money tab reads plan, bill, then the rest: Bills
+             right after What you pay, and Bring a friend last. -->
+        <section class="card" id="find-invoices" data-group="money" data-find="bills invoices bills paid unpaid owed receipt founding member founder code discount" data-label="Bills">
           <div class="card-head">
-            <span class="card-title">Bring a friend</span>
-            <span class="card-note" id="referral-note">Owners only</span>
+            <span class="card-title">Bills</span>
+            <span class="card-note" id="invoice-note"></span>
           </div>
-          <p class="card-plain">Give another business your code. They get a
-             longer free trial, and when they pay their first invoice you
-             get a month free on one location.</p>
-          <div id="referral-body"></div>
+          <p class="card-plain">What has been charged, what is paid, and what is late.</p>
+          <div id="founder-box" class="founder-box" hidden></div>
+          <div id="invoice-body"></div>
+          <p class="card-note u-mt-10">
+            Bills come from your plan automatically. You cannot raise or
+            change one here.
+          </p>
         </section>
 
         <section class="card" id="find-on-call-roster" data-group="people" data-find="who gets called on-call roster contacts who gets called escalation phone" data-label="Who gets called">
@@ -1051,19 +1054,19 @@
           <div id="pause-body"></div>
         </section>
 
-        <section class="card" id="find-invoices" data-group="money" data-find="bills invoices bills paid unpaid owed receipt founding member founder code discount" data-label="Bills">
+        <!-- Bring a friend (referrals.py). Owners only: it is about the
+             bill. The business that joined is shown by its name only. -->
+        <section class="card" id="find-referrals" data-group="money" data-find="bring a friend referral code refer a business invite free month credit reward" data-label="Bring a friend">
           <div class="card-head">
-            <span class="card-title">Bills</span>
-            <span class="card-note" id="invoice-note"></span>
+            <span class="card-title">Bring a friend</span>
+            <span class="card-note" id="referral-note">Owners only</span>
           </div>
-          <p class="card-plain">What has been charged, what is paid, and what is late.</p>
-          <div id="founder-box" class="founder-box" hidden></div>
-          <div id="invoice-body"></div>
-          <p class="card-note u-mt-10">
-            Bills come from your plan automatically. You cannot raise or
-            change one here.
-          </p>
+          <p class="card-plain">Give another business your code. They get a
+             longer free trial, and when they pay their first invoice you
+             get a month free on one location.</p>
+          <div id="referral-body"></div>
         </section>
+
 
 
         <!-- Proof of monitoring (proofreports.py). Owners only: sharing a

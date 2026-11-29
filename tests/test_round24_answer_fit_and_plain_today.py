@@ -95,5 +95,5 @@ def test_the_trial_count_reads_as_words():
 
 
 def test_the_changelog_and_version_say_3_47_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.47.0"
-    assert (ROOT / "CHANGELOG.md").read_text().split("## ")[1].startswith("3.47.0")
+    # 3.48.0 followed; its entry stays in the changelog.
+    assert "## 3.47.0" in (ROOT / "CHANGELOG.md").read_text()
