@@ -50,7 +50,7 @@ def test_breach_sends_the_sms_to_the_tenant(api, tenant_factory, sensor_factory,
 
     assert body["sms_delivery"]["delivered"] is True
     assert body["sms_delivery"]["provider_sid"] == "SM1"
-    assert sent["sms"][0]["to"] == "+1-555-0100"
+    assert sent["sms"][0]["to"] == "+15550100"  # 3.50.0: saved and sent compact
     assert sent["sms"][0]["body"] == body["dispatched_sms_text"]
     # Usage is attributed, so the cost report can bill it to someone.
     assert sent["sms"][0]["tenant_id"].startswith("TEN-")
@@ -78,7 +78,7 @@ def test_escalation_places_the_call(api, tenant_factory, sensor_factory, sent):
         f"/api/voice/escalate/{incident_id}?force=true", headers=headers
     ).json()
     assert body["voice_delivery"]["delivered"] is True
-    assert sent["voice"][0]["to"] == "+1-555-0100"
+    assert sent["voice"][0]["to"] == "+15550100"  # 3.50.0: saved and sent compact
     assert sent["voice"][0]["spoken"] == body["voice_script"]
 
 

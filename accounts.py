@@ -526,7 +526,20 @@ def change_role(
             ),
         )
 
+    # Never the last owner (3.50.0, now that the console changes a role in
+    # place): somebody must always be able to run the business.
+    if target.role == "owner" and role != "owner":
+        owners = [u for u in STORE.users_for(owner.tenant_id)
+                  if u.role == "owner" and not u.disabled and u.user_id != target.user_id]
+        if not owners:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="That is the business's only owner. Make someone else an owner first.",
+            )
+
     previous = target.role
+    if previous == role:
+        return target.public()
     STORE.set_user_role(target, role)
     audit(owner, "account.role_changed", f"{target.email}: {previous} -> {role}.")
     return target.public()

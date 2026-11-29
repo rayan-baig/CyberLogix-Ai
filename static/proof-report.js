@@ -36,7 +36,7 @@ function pct(value) {
 // The business's own clock (3.42.0): the report's "timezone", from its
 // on-call rotation; UTC for a report made before it was written down.
 // The times in the report stay UTC; only how they are shown changes.
-const CLOCK = { zone: "UTC" };
+const CLOCK = { zone: "UTC", days: "UTC" };
 function stamp(iso) {
   if (!iso) return "";
   const at = new Date(iso);
@@ -53,12 +53,20 @@ function stamp(iso) {
     }) + " UTC";
   }
 }
-// A day of the report's month: the month is counted in UTC, so its
-// first and last days are written as UTC dates.
+// A day of the report's month. Since 3.50.0 the month runs midnight to
+// midnight on the business's clock (month_clock "business"), and its days
+// are written on that clock, so "Made Nov 28, 9:52 PM CST" never sits
+// beside "to Nov 29". A report made before counted the month in UTC, and
+// its days stay UTC dates.
 function day(iso) {
   const at = new Date(iso);
-  return isNaN(at) ? "" : at.toLocaleDateString("en-US", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  if (isNaN(at)) return "";
+  const opts = { day: "numeric", month: "short", year: "numeric" };
+  try {
+    return at.toLocaleDateString("en-US", { ...opts, timeZone: CLOCK.days });
+  } catch (_) {
+    return at.toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+  }
 }
 
 function fail(html) {
@@ -72,7 +80,7 @@ function num(value) {
   return Number.isFinite(n) ? n.toLocaleString("en-US", { maximumFractionDigits: 1 }) : String(value ?? "");
 }
 
-function figs(s, place) {
+function figs(s, place, since) {
   const acknowledged = s.alerts
     ? `${s.alerts_acknowledged} of ${s.alerts} acknowledged`
     : "no alerts this month";
@@ -86,7 +94,7 @@ function figs(s, place) {
       ? (s.hours_watched === undefined ? "—" : "Not enough yet")
       : pct(s.online_percent),
      s.hours_watched === undefined ? "all sensors together"
-       : `of ${num(s.hours_watched)} sensor-hours watched`],
+       : `of ${num(s.hours_watched)} sensor-hours watched${since ? ` since ${since}` : ""}`],
     ["Temperature alerts", String(s.alerts), acknowledged],
     ["Typical answer", mins(s.median_minutes_to_acknowledge),
      s.slowest_minutes_to_acknowledge === null ? "time to acknowledge"
@@ -122,13 +130,19 @@ function render(seen) {
   const r = seen.report;
   const u = r.temperature_unit;
   CLOCK.zone = r.timezone || "UTC";
+  CLOCK.days = r.month_clock === "business" ? CLOCK.zone : "UTC";
   document.title = `Proof of monitoring, ${r.month_label} — ${r.business}`;
   $("business").textContent = r.business;
-  $("where").textContent = `${r.location.name} · ${r.month_label}${
-    r.month_complete ? "" : " (so far)"} · ${day(r.period_start)} to ${day(r.period_end)}`;
+  // When watching began, in the header (3.50.0): it was only in the small
+  // print, under "Nov 1 to Nov 29" and "100% online".
+  const since = r.watched_part && r.watched_from ? day(r.watched_from) : "";
+  const span = since ? `Watched since ${since}, to ${day(r.period_end)}`
+    : r.watched_from === null ? `Nothing watched, ${day(r.period_start)} to ${day(r.period_end)}`
+      : `${day(r.period_start)} to ${day(r.period_end)}`;
+  $("where").textContent = `${r.location.name} · ${r.month_label}${r.month_complete ? "" : " (so far)"} · ${span}`;
   $("state").textContent = seen.state_words;
   $("state").classList.toggle("bad", seen.state !== "genuine");
-  $("figs").innerHTML = figs(r.summary, r.location);
+  $("figs").innerHTML = figs(r.summary, r.location, since);
 
   $("sensors").innerHTML = r.sensors.map((s) => `<tr>
       <td>${esc(s.name)}<span class="sub">${esc(num(s.watched_hours))} hours watched</span></td>

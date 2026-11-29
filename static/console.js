@@ -1694,6 +1694,17 @@ function closeUnitEditor() {
   });
 }
 
+/* A unit's name split into the location written in front of it, when that
+   is its own location's ("Old Mill / Bar fridge" at Juniper Old Mill), and
+   its own name (3.50.0). */
+function unitNameParts(sensor) {
+  const full = String((sensor && sensor.location_name) || "").trim();
+  const m = /^(.+?)\s+\/\s+(.+)$/.exec(full);
+  const site = String((sensor && sensor.site_name) || "").toLowerCase();
+  if (m && site && site.includes(m[1].trim().toLowerCase())) return { prefix: `${m[1].trim()} / `, own: m[2].trim() };
+  return { prefix: "", own: full };
+}
+
 function openUnitEditor(sensorId, which) {
   const sensor = state.data.sensors.find((x) => x.sensor_id === sensorId);
   const box = document.querySelector(`.wait-edit[data-wait-for="${CSS.escape(sensorId)}"]`);
@@ -1704,13 +1715,16 @@ function openUnitEditor(sensorId, which) {
   const name = esc((sensor.location_name || "").trim() || sensor.sensor_id);
   if (which === "name") {
     // 3.49.0: a new name, and nothing else. The sensor, its key, readings,
-    // alerts and limits stay the same unit's.
+    // alerts and limits stay the same unit's. 3.50.0: the box holds the
+    // unit's own name only; a location written in front of it ("Old Mill /
+    // Bar fridge") is kept, and said so, unless the new name has its own.
+    const parts = unitNameParts(sensor);
     box.innerHTML = `<label for="name-in-${esc(sensorId)}">New name for ${name}</label>
       <div class="wait-row">
         <input id="name-in-${esc(sensorId)}" class="unit-name" type="text" maxlength="120" autocomplete="off"
-               value="${esc((sensor.location_name || "").trim())}">
+               enterkeyhint="done" value="${esc(parts.own)}">
       </div>
-      <p class="wait-help">Only the name changes: its readings, alerts, limits and sensor stay as they are.</p>
+      <p class="wait-help">${parts.prefix ? `“${esc(parts.prefix.trim())}” stays in front of it. ` : ""}Only the name changes: its readings, alerts, limits and sensor stay as they are.</p>
       <p class="wait-help wait-out" role="status"></p>
       <div class="wait-acts">
         <button class="btn btn-sm btn-go" type="button" data-edit-save="${esc(sensorId)}">Save</button>
@@ -2153,6 +2167,21 @@ document.addEventListener("keydown", (event) => {
   if (!$("drawer").hidden) closeDrawer();
 });
 $("scrim").addEventListener("click", closeDrawer);
+
+/* Enter in a card's own editor (the name, the limit, the wait) saves it,
+   as its Save button does; Escape closes it (3.50.0: Enter did nothing). */
+document.addEventListener("keydown", (event) => {
+  const input = event.target && event.target.closest ? event.target.closest(".wait-edit input") : null;
+  if (!input) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    const save = input.closest(".wait-edit").querySelector("[data-edit-save]");
+    if (save) save.click();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeUnitEditor();
+  }
+});
 
 /* A sensor id is a button for keyboard users too. */
 document.addEventListener("keydown", (event) => {
@@ -6073,9 +6102,8 @@ async function openDrawer(sensorId, options = {}) {
   $("drawer").innerHTML = `
     <div class="drawer-head">
       <div class="grow">
-        <div class="drawer-title" id="drawer-title">${esc(s.sensor_id)}</div>
-        <div class="drawer-sub">${esc(s.location_name)}${
-          s.site_name ? " · " + esc(s.site_name) : ""} · ${esc(s.industry_name)}</div>
+        <div class="drawer-title" id="drawer-title">${esc((s.location_name || "").trim() || s.sensor_id)}</div>
+        <div class="drawer-sub">${s.site_name ? esc(s.site_name) + " · " : ""}${esc(s.industry_name)} · sensor ${esc(s.sensor_id)}</div>
       </div>
       <button class="btn btn-sm" id="drawer-close">Close</button>
     </div>
@@ -6538,7 +6566,7 @@ function historyChart(detail) {
                fill="var(--critical)"/>` : "").join("");
 
   return `<svg class="history" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"
-       role="img" aria-label="Reading history for ${esc(detail.sensor.sensor_id)}">
+       role="img" aria-label="Reading history for ${esc((detail.sensor.location_name || "").trim() || detail.sensor.sensor_id)}">
     <rect x="0" y="${bandTop.toFixed(1)}" width="${W}"
           height="${Math.max(0, bandBottom - bandTop).toFixed(1)}"
           fill="rgba(126,154,114,0.09)"/>
@@ -6547,6 +6575,30 @@ function historyChart(detail) {
     ${dots}
   </svg>`;
 }
+
+/* An owner changes someone's role where they are listed (3.50.0): asked
+   first, written in Who did what by the server, which never lets the last
+   owner be made something else. */
+document.addEventListener("change", (event) => {
+  const pick = event.target && event.target.closest ? event.target.closest("[data-role-user]") : null;
+  if (!pick) return;
+  const who = pick.dataset.name || "this person";
+  const was = pick.dataset.was || "";
+  const role = pick.value;
+  if (role === was) return;
+  const can = { viewer: "see everything and change nothing", operator: "answer alerts and change units, limits and Who gets alerts",
+    owner: "do all of that, and the plan, the bills, who can sign in, the pause and Download everything" }[role] || "";
+  if (!confirm(`Make ${who} ${role === "operator" || role === "owner" ? "an" : "a"} ${role}? They will ${can}.`)) {
+    pick.value = was;
+    return;
+  }
+  pick.disabled = true;
+  api(`/api/accounts/users/${encodeURIComponent(pick.dataset.roleUser)}/role`, { method: "POST", body: JSON.stringify({ role }) })
+    .then(() => { toast(`${who} is now ${role === "operator" || role === "owner" ? "an" : "a"} ${role}.`, "ok"); return api("/api/accounts/users"); })
+    .then((team) => { if (team) renderTeam(team); })
+    .catch((err) => { pick.value = was; toast(err.message, "err"); })
+    .finally(() => { pick.disabled = false; });
+});
 
 function renderTeam(team) {
   // Kept for Pilot's "can Theo answer alerts?" (3.48.0), first names and
@@ -6560,6 +6612,11 @@ function renderTeam(team) {
         <span class="u-d-block u-fs-11-5 u-c-muted">
           ${esc(u.email)} · ${esc(u.role)}${u.disabled ? " · disabled" : ""}
         </span>
+        ${!u.disabled && u.user_id !== (state.user && state.user.user_id) && state.user && state.user.role === "owner"
+          ? `<label class="u-d-block u-fs-11-5 u-c-muted u-mt-3">Role <select class="role-pick" data-role-user="${esc(u.user_id)}"
+               data-name="${esc(u.full_name || u.email)}" data-was="${esc(u.role)}" aria-label="Role for ${esc(u.full_name || u.email)}">${
+               ["viewer", "operator", "owner"].map((r) => `<option value="${r}"${r === u.role ? " selected" : ""}>${r}</option>`).join("")
+             }</select></label>` : ""}
       </span>
       ${u.disabled || u.user_id === (state.user && state.user.user_id)
         ? ""
@@ -7606,8 +7663,10 @@ document.addEventListener("click", (event) => {
     if (!sensor || !box) return;
     const which = box.dataset.which;
     if (which === "name") {
-      const typed = box.querySelector("input").value.replace(/\s+/g, " ").trim();
-      if (!typed) { box.querySelector(".wait-out").textContent = "Type the new name."; return; }
+      const own = box.querySelector("input").value.replace(/\s+/g, " ").trim();
+      if (!own) { box.querySelector(".wait-out").textContent = "Type the new name."; return; }
+      const parts = unitNameParts(sensor);
+      const typed = parts.prefix && !/\s\/\s/.test(own) ? `${parts.prefix}${own}` : own;
       act(async () => {
         const res = await api(`/api/licenses/me/sensors/${encodeURIComponent(sensor.sensor_id)}/name`,
           { method: "POST", body: JSON.stringify({ location_name: typed }) });

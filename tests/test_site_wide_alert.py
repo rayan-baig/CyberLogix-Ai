@@ -38,7 +38,7 @@ import wording
 from records import SITE_WIDE_KIND
 from store import STORE, utc_now
 
-OWNER_PHONE = "+1-555-0100"  # tenant_factory's contact_phone
+OWNER_PHONE = "+15550100"  # tenant_factory's contact_phone, saved compact (3.50.0)
 
 
 # ---- an estate to break --------------------------------------------------

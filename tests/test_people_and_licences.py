@@ -498,7 +498,7 @@ def test_a_leaver_still_on_the_roster_is_urgent_and_names_the_number(
 
     body = licence_mail(tenant["contact_email"])[-1].body
     assert "still on the on-call roster" in body
-    assert "555-0100" in body
+    assert "+1 555 0100" in body  # spaced for reading; saved compact since 3.50.0
 
 
 def test_a_leaver_off_the_roster_produces_no_email(api, kitchen, dana):

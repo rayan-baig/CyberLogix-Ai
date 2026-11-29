@@ -52,11 +52,11 @@ def test_empty_roster_falls_back_to_the_tenant_contact(
     headers, _, _ = operator_factory()
     body = breach(api, headers, sensor_factory)
 
-    assert sent["sms"] == ["+1-555-0100"]
+    assert sent["sms"] == ["+15550100"]  # 3.50.0: saved and sent compact
     assert body["sms_delivery"]["delivered"] is True
 
     preview = api.get("/api/contacts/preview", headers=headers).json()
-    assert preview["sms_recipients"][0]["phone"] == "+1-555-0100"
+    assert preview["sms_recipients"][0]["phone"] == "+15550100"  # 3.50.0: saved compact
 
 
 def test_sms_goes_to_everyone_on_the_roster(

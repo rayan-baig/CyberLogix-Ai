@@ -23,7 +23,7 @@ def test_muting_the_last_person_warns_and_emails_the_owner(api, operator_factory
     assert resp.status_code == 200, resp.text
     warnings = resp.json()["warnings"]
 
-    assert any("alert text" in w and "+1-555-0100" in w for w in warnings)
+    assert any("alert text" in w and "+1 555 0100" in w for w in warnings)
     assert api.get("/api/contacts/preview", headers=headers).json()["warnings"] == warnings
     owner_mail = mailbox.to("ops@example.com")
     assert len(owner_mail) == 1

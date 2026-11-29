@@ -225,8 +225,11 @@ def _next_month(first: date) -> date:
     return (first.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
-def _at(day: date) -> datetime:
-    return datetime.combine(day, time.min, tzinfo=timezone.utc)
+def _at(day: date, zone=None) -> datetime:
+    """Midnight starting `day`, on the business's clock (3.50.0: the month
+    was counted in UTC, so a report made at 9:52 PM in Chicago on the 28th
+    said "to Nov 29"); UTC where the account names no clock."""
+    return datetime.combine(day, time.min, tzinfo=zone or timezone.utc).astimezone(timezone.utc)
 
 
 # ---- what a report says ------------------------------------------------------
@@ -383,11 +386,12 @@ def _who_is_alerted(tenant: Tenant, site_id: Optional[str],
 
 def _zone_name(tenant: Tenant, site_id: Optional[str]) -> str:
     """The IANA name of the business's clock, or "UTC" when the account
-    names none."""
+    names none: the site's rotation or quiet hours, else (3.50.0) the
+    time zone the business signed up in."""
     import oncall
     from sitewide import site_timezone
 
-    name = site_timezone(tenant, site_id, "UTC")
+    name = site_timezone(tenant, site_id, getattr(tenant, "time_zone", "") or "UTC")
     try:
         oncall.zone(name)
     except ValueError:
@@ -401,14 +405,18 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
     from inspector import _breach, _readings
     from omniarmor import _person_words, safe_text
 
+    import oncall
+
     now = now or utc_now()
-    period_start = _at(first)
-    month_end = _at(_next_month(first))
+    site = STORE.get_site(site_id) if site_id else None
+    zone_name = _zone_name(tenant, site.site_id if site else None)
+    zone = oncall.zone(zone_name)
+    period_start = _at(first, zone)
+    month_end = _at(_next_month(first), zone)
     period_end = min(month_end, now)
     words = _person_words(tenant)
     unit_label = tenant.temperature_unit
 
-    site = STORE.get_site(site_id) if site_id else None
     sensors = [s for s in STORE.sensors_for(tenant.tenant_id)
                if (site is None or s.site_id == site.site_id)
                and (s.registered_at is None or s.registered_at < period_end)]
@@ -428,6 +436,11 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
     alerts: List[Dict[str, Any]] = []
     total_watched = total_offline = 0.0
     longest_gap: Optional[Dict[str, Any]] = None
+    # When watching really began in this period (3.50.0): the earliest of
+    # the sensors' own starts, each the later of the month's start, the
+    # sensor's first day and when gaps began to be written down. Said at
+    # the top of the report: "Watched since Nov 22", not small print.
+    watch_starts: List[datetime] = []
     for index, sensor in enumerate(sensors, start=1):
         name = safe_text(sensor.location_name, words) or f"Unit {index}"
         start = max(period_start, since,
@@ -435,6 +448,8 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
         watch = (_sensor_watch(sensor, gap_rows.get(sensor.sensor_id, []),
                                start, period_end, now)
                  if start < period_end else None)
+        if watch is not None:
+            watch_starts.append(start)
         mine = sorted((i for i in incidents if i.sensor_id == sensor.sensor_id),
                       key=lambda i: i.opened_at)
         online = None
@@ -494,6 +509,7 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
         longest_gap.pop("_seconds", None)
 
     covered = since <= period_start
+    watched_from = min(watch_starts) if watch_starts else None
     location_name = (safe_text(site.name, words) or "One location") if site else "Every location"
     # How many locations an every-location report covers (3.41.0): it said
     # "20 at this location".
@@ -511,7 +527,15 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
         # The business's own clock (3.42.0), for showing the times above
         # and below: they stay UTC here, and the page writes them in this
         # zone, labelled. From the on-call rotation (sitewide.site_timezone).
-        "timezone": _zone_name(tenant, site.site_id if site else None),
+        "timezone": zone_name,
+        # 3.50.0: the month runs midnight to midnight on that clock, and
+        # the page writes its days on it too ("month_clock"); a report
+        # made before has neither, and its days stay UTC dates.
+        "month_clock": "business",
+        # When watching began in the period (None: nothing was watched).
+        # The time online is worked out over the time watched from here.
+        "watched_from": iso(watched_from) if watched_from else None,
+        "watched_part": bool(watched_from is not None and watched_from > period_start),
         "temperature_unit": unit_label,
         "gap_threshold_minutes": GAP_RECORD_MINUTES,
         "summary": {
@@ -543,6 +567,10 @@ def build(tenant: Tenant, site_id: Optional[str], first: date,
                      "counted in the figures above."),
         },
         "how_measured": (
+            "Time online is worked out over the time each sensor was "
+            "watched in the period: from the latest of the month's start, "
+            "the sensor's first day and when gaps began to be written "
+            "down, to the end of the period. "
             f"A sensor counts as online when it has reported in the last "
             f"{SENSOR_OFFLINE_AFTER_MINUTES} minutes. Every silence of "
             f"{GAP_RECORD_MINUTES} minutes or more is written down when it "
@@ -647,6 +675,10 @@ def public_view(row: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         "period_start": body.get("period_start"),
         "period_end": body.get("period_end"),
         "month_complete": body.get("month_complete"),
+        # 3.50.0: when watching began, and the clock its day is written in.
+        "watched_from": body.get("watched_from"),
+        "watched_part": body.get("watched_part"),
+        "timezone": body.get("timezone"),
         "issued_at": body.get("issued_at"),
         "covers": "one location" if (body.get("location") or {}).get("scope") == "one"
                   else "every location",
@@ -686,6 +718,20 @@ def _hours(value: Any) -> str:
     return text[:-2] if text.endswith(".0") else text
 
 
+def _day_on_clock(stamp: Optional[str], zone_name: Optional[str]) -> str:
+    """"Nov 22, 2026", the day of a UTC time on the business's clock."""
+    import oncall
+
+    at = _parse(stamp)
+    if at is None:
+        return ""
+    try:
+        at = at.astimezone(oncall.zone(zone_name or "UTC"))
+    except ValueError:
+        pass
+    return f"{at.strftime('%b')} {at.day}, {at.year}"
+
+
 def online_words(summary: Dict[str, Any]) -> str:
     """"Time online" with the hours it is a share of, never a bare 100%."""
     hours = summary.get("hours_watched")
@@ -718,6 +764,8 @@ def render_verify_html(result: Dict[str, Any], code: str) -> str:
     rows = [
         ("Business", result["business"]),
         ("Month", result["month_label"] + ("" if result["month_complete"] else " (so far)")),
+        *([("Watched since", _day_on_clock(result.get("watched_from"), result.get("timezone")))]
+          if result.get("watched_part") and result.get("watched_from") else []),
         ("Covers", result["covers"]),
         ("Sensors watched", str(s["sensors_watched"])),
         ("Time online", online),

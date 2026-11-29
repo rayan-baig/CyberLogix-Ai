@@ -248,6 +248,9 @@ def console_overview(
         # fridge was warmest overnight?": the readings between 10 PM and
         # 6 AM on the business's clock, or None when there were none.
         row["overnight"] = overnight_for(sensor, night, unit)
+        # This week's warmest and coldest (3.50.0), for Pilot's "what was
+        # the coldest the ice-cream freezer got this week?".
+        row["week"] = week_for(sensor, now, unit, night["time_zone"])
         row["spark_at"] = [iso(r.recorded_at) for r in history]
         site = sites.get(sensor.site_id) if sensor.site_id else None
         row["site_name"] = site.name if site else None
@@ -526,6 +529,52 @@ def overnight_for(sensor, night: Dict[str, Any], unit: str) -> Optional[Dict[str
     }
 
 
+# A unit's last 7 days (3.50.0), worked out again only when a new reading
+# has come or 10 minutes have passed: the overview is asked for every 30
+# seconds, a week is a few thousand readings a unit, and past the newest
+# few hundred they are read from the database.
+WEEK_DAYS = 7
+WEEK_CACHE_SECONDS = 600
+_week_cache: Dict[str, Any] = {}
+
+
+def week_for(sensor, now, unit: str, time_zone: str = "") -> Optional[Dict[str, Any]]:
+    """One unit's warmest and coldest reading in the last 7 days, in the
+    account's scale, with when each came; None with no reading.
+
+    `partial` is true when the unit was added inside the week, so "this
+    week" is said as "since its first reading"."""
+    registered = getattr(sensor, "registered_at", None)
+    sig = (unit, iso(registered) if registered else "", iso(sensor.last_seen) if sensor.last_seen else "",
+           int(now.timestamp() // WEEK_CACHE_SECONDS))
+    cached = _week_cache.get(sensor.sensor_id)
+    if cached is not None and cached[0] == sig:
+        return cached[1]
+    start = now - timedelta(days=WEEK_DAYS)
+    readings = [r for r in STORE.readings_for(sensor.sensor_id, since=start, complete=True, until=now)
+                if start <= r.recorded_at <= now]
+    value: Optional[Dict[str, Any]] = None
+    if readings:
+        hottest = max(readings, key=lambda r: r.temperature_fahrenheit)
+        coldest = min(readings, key=lambda r: r.temperature_fahrenheit)
+        first = min(r.recorded_at for r in readings)
+        value = {
+            "max_display": display_temperature(hottest.temperature_fahrenheit, unit),
+            "max_at": iso(hottest.recorded_at),
+            "min_display": display_temperature(coldest.temperature_fahrenheit, unit),
+            "min_at": iso(coldest.recorded_at),
+            "readings": len(readings),
+            "from": iso(max(start, first)),
+            "to": iso(now),
+            "partial": bool(registered is not None and registered > start),
+            "time_zone": time_zone,
+        }
+    if len(_week_cache) > 20000:
+        _week_cache.clear()
+    _week_cache[sensor.sensor_id] = (sig, value)
+    return value
+
+
 def site_time_zone(tenant: Tenant, site_id: Optional[str]) -> str:
     """The IANA name of a site's clock as the proof report finds it
     (sitewide.site_timezone), or "" when the account names none or names
@@ -556,6 +605,11 @@ def business_time_zone(tenant: Tenant) -> str:
             if rotation.timezone:
                 oncall.zone(rotation.timezone)
                 return rotation.timezone
+        # 3.50.0: the clock the business signed up on, outside the US.
+        own = getattr(tenant, "time_zone", "") or ""
+        if own:
+            oncall.zone(own)
+            return own
     except Exception:  # noqa: BLE001
         return ""
     return ""

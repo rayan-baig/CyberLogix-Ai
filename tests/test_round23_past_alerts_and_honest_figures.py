@@ -168,7 +168,7 @@ def test_a_proof_report_old_or_new_still_checks_as_genuine(api):
 
 def test_pilot_reads_texts_off_from_the_page():
     assert 'textsOff: () => (typeof state.textsOff === "boolean" ? state.textsOff : null),' in CONSOLE_JS
-    assert "textsOff: () => (meAsked ? textsOff : null) });" in SIMPLE_JS
+    assert "textsOff: () => (meAsked ? textsOff : null)," in SIMPLE_JS
 
 
 # --- the version ------------------------------------------------------------------------

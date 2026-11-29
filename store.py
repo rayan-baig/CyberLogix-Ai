@@ -658,6 +658,8 @@ class HubStore:
         industry_vertical: Optional[str] = None,
         business_kind: Optional[str] = None,
         country: str = "",
+        temperature_unit: str = "F",
+        time_zone: str = "",
     ) -> Tenant:
         with self._lock:
             now = utc_now()
@@ -675,6 +677,8 @@ class HubStore:
                 industry_vertical=industry_vertical,
                 business_kind=business_kind,
                 country=country,
+                temperature_unit=temperature_unit if temperature_unit in ("F", "C") else "F",
+                time_zone=time_zone or "",
             )
             self._tenants[tenant.tenant_id] = tenant
             self._keys[tenant.key_hash] = tenant.tenant_id

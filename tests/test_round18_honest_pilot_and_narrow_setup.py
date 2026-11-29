@@ -124,7 +124,7 @@ def test_change_number_keeps_the_place_and_remove_is_for_owners(demo, api):
     assert changed.status_code == 200, changed.text
     after = api.get("/api/contacts", headers=owner).json()["contacts"]
     assert [c["full_name"] for c in after] == [c["full_name"] for c in contacts]
-    assert next(c for c in after if c["full_name"] == "Priya Lund")["phone"] == "+1 555 010 0199"
+    assert next(c for c in after if c["full_name"] == "Priya Lund")["phone"] == "+15550100199"  # saved compact since 3.50.0
     users = api.get("/api/accounts/users", headers=owner).json()["users"]
     theo = next(u for u in users if u["full_name"].startswith("Theo"))
     assert api.post(f"/api/accounts/users/{theo['user_id']}/disable", headers=owner).status_code == 200

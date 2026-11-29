@@ -135,7 +135,10 @@ def roster_gaps(tenant: Tenant) -> List[str]:
     roster = STORE.contacts_for(tenant.tenant_id)
     if not roster:
         return _rotation_gaps(tenant, roster) + _numbers_without_country(tenant, roster)
-    fallback = f"{tenant.contact_name} on {tenant.contact_phone}"
+    import phones
+
+    # Spaced as a person reads it (3.50.0: numbers are saved compact).
+    fallback = f"{tenant.contact_name} on {phones.display(tenant.contact_phone)}"
     channels = [("sms", "alert text")]
     from costs import calls_allowed
 
