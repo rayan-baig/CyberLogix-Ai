@@ -755,8 +755,9 @@ test("the chat window 1.1.1: suggestions come first once chatting; the grown-ups
   // This app's own note says what an AI key is and where to get one (the
   // MTRX Horizyn site checks its own note and its Genesis rows here).
   const cfg = fs.readFileSync(app("pilot-kryozyn.js"), "utf8");
-  assert.ok(cfg.includes(`keyNote: "An AI key is a private code you make on an AI company's website`));
-  assert.ok(cfg.includes("AI keys are for grown-ups (the AI companies require 18+)."));
+  // 3.48.0: in a business tool's words, the AI companies' age rule kept.
+  assert.ok(cfg.includes(`keyNote: "An AI key is a private code the account holder makes on an AI company's website`));
+  assert.ok(cfg.includes("its terms ask that the key holder be 18 or over."));
   // On Kryozyn the Needs you now bar, the front page's first-screen facts
   // and a fridge's status label are kept clear too (the console's search box
   // and tabs since core 1.4.1 by the core itself: it hides rather than cover).
@@ -1087,9 +1088,10 @@ test("welcome 1.3.0/1.4.1: a one-line grown-ups note when the app gives one (alw
   // Shorter screens get the tighter welcome: desktops up to 900 px tall, phones up to 760 px.
   assert.match(css, /@media \(min-width: 721px\) and \(max-height: 900px\)/);
   assert.match(css, /@media \(max-width: 720px\) and \(max-height: 760px\)/);
-  // This app's short line keeps the meaning: an AI key is for grown-ups.
+  // This app's short line keeps the meaning: the account holder adds the key
+  // (3.48.0: "AI keys are for grown-ups" read oddly in a business tool).
   const cfg = fs.readFileSync(app("pilot-kryozyn.js"), "utf8");
-  assert.ok(cfg.includes('keyNoteShort: "AI keys are for grown-ups (18+).",'));
+  assert.ok(cfg.includes('keyNoteShort: "The account holder adds the AI helper key.",'));
 });
 
 test("tap target 1.3.0: the tucked-away robot is never smaller than 44 px each way", () => {

@@ -6,6 +6,97 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.48.0 — 2026-11-29
+
+Every "Yes" or "No" at the start of a Pilot answer now follows what was
+asked, proof of monitoring for an insurer has its own answer, and Pilot
+says who closed an alert and why. It answers what Kryozyn does, the
+sensors you pay for, renaming a unit, changing plan, a chef with no
+smartphone and working outside the US, each as the code has it. A
+shorter sign-up picker, a 320px pack address that fits, quiet hours on
+the business's clock, a toast that never blocks a button, the robot kept
+off cards, and the Money tab's add-ons folded away. No price, plan,
+brand or sector offered has changed.
+
+- **Pilot: the lead follows the question.** "Is my data sold to anyone"
+  got "Yes. ... Nothing is sold". The privacy answer now starts "No." to
+  sold, sell, share, a third party, adverts or training, "Yes." to safe,
+  secure, private or protected, and nothing otherwise. Every answer that
+  wrote a leading Yes or No was checked the same way: "do I need a sensor
+  to try it", "do my staff need training", "do I need a computer", "do I
+  need a separate account for each site", "is the alert wait fixed", "do
+  I have to pay yearly", "is it Fahrenheit only" and "is it only for
+  restaurants" each start "No"; "does Starter include phone calls" and
+  "is it texts only" say what Starter and the other plans do.
+- **Pilot: proof of monitoring.** "How do I give the insurance company
+  proof we monitor 24/7" got the food-loss insurance pack. Prove, proof
+  or evidence that the units are watched (24/7, around the clock, all the
+  time, monitored), or the report by name, is checked before anything
+  about insurance: **Proof** tab, **Proof of monitoring**, pick the
+  location and month, **Make the report**, then share its link and code.
+- **Pilot: who closed it and why.** "Who closed it and why" and "who shut
+  the bakery alert and what reason did they give" tell the latest closed
+  alert's story (or the named unit's): who closed it, by first name, and
+  the reason given, or that none was written. The week's list says who
+  closed each alert and the reason ("closed by hand ..., by Morgan
+  (“Called for a repair”)"). A unit with its last problem ("when did the
+  Old Mill freezer last have a problem") is the story of its latest alert.
+- **Pilot: roles without opening the Team tab.** "Is Theo allowed to
+  acknowledge alerts" only knew Theo's role once the Team card had loaded;
+  the console's bridge never handed the list over. Now it does (first
+  names and roles only), and fetches it once when Pilot is asked first.
+  "Is Priya an owner?" says "No: Priya is an operator."; a name nobody
+  signs in with is said so.
+- **Pilot answers the rest of the review:** limits, caps or a maximum on
+  texts (the daily text ceiling, never a unit's temperature limit); a
+  registered company (who makes it, that Pilot has no registration detail
+  to give, and the agreements page and the support address); the phone
+  call on the trial (one answer: the trial has 5 alert calls, and **Send a
+  test alert** with **and ring the first person** rings one now; Starter
+  sends texts only; Growth and Enterprise have calls); what Kryozyn does
+  (the home page's four steps); how many sensors you pay for (from the
+  bill: "Growth, 3 locations (20 sensors), $447 a month"); renaming a unit
+  (there is no rename: add it again with the new name and remove the old
+  one, whose readings go with it); a cheaper plan (a trial or Starter
+  changes plan on the Money tab; a move down is not a button and goes to
+  support); a chef with no smartphone (any mobile that gets texts); the
+  UK and other countries (any number with its country code, °C, your own
+  limits, prices in US dollars); the warmest or coldest overnight (the log
+  and History, and a unit with no alert said so); what an alert cost (what
+  your team wrote down); the average time to answer; "mute Priya
+  tonight"; the cheapest plan with phone calls; and whether anything can
+  promise to catch every failure (no, and what the agreement does promise,
+  with its uptime figure read from legal.py).
+- **Sign-up picker.** "Clinic (doctor, dentist, vet or vacc..." was cut
+  off at 375 and 320px. The choices are "Restaurant or café", "Shop or
+  grocery", "Pharmacy", "Clinic or vet" and "Other / not listed", and the
+  detail is a hint under the picker that follows the choice. The keys and
+  sectors are the same.
+- **320px:** the pack address box no longer runs past its card: a row is
+  never wider than its form, and no box in a row wider than the row.
+- **Quiet hours** start on the business's own time zone (the one the
+  console's times use), not the browser's: a browser set to UTC offered
+  UTC to a business in Central time. A rotation's form too.
+- **The "Added you" toast** no longer covers the button under it on a
+  phone: it weighs every button, not only beside a sensor key, goes in
+  half the time where nowhere is free, and a tap goes through it.
+- **The AI key note** reads "The account holder adds the AI helper key";
+  the full note keeps the AI companies' own rule that a key holder be 18
+  or over. Nothing in Kryozyn checks an age, and nothing does now.
+- **The robot** keeps off the demo's cards, /today's cards and the
+  console's tiles at 375 and 320px, and steps aside to its handle at the
+  screen's edge where no corner is free.
+- **Money tab:** What you pay, then Bills; the agreement's add-ons are
+  folded under "Add-ons", and Bring a friend comes last. No price has
+  changed.
+- **The method, as before.** Round 25's table of 268 new phrasings, in the
+  four places Pilot is asked, scored 592 of 1,072 right (131 confident
+  wrong, every wrong Yes or No lead counted) before anything was changed;
+  it passes now. An unseen batch of 102, written after, scored 316 of 408
+  (22 confident wrong) once before any further fix; it passes now. Every
+  earlier table passes; five rows of the earlier tables now accept the
+  answers this round adds (a country, a rename, a change of plan).
+
 ## 3.47.0 — 2026-11-28
 
 Every Pilot answer now says what a question must ask for it to fit, and

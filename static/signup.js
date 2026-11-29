@@ -73,6 +73,10 @@ async function boot() {
       option.textContent = kind.name;
       select.appendChild(option);
     }
+    // The detail of each choice (3.48.0), under the picker: the names are
+    // kept short enough for a 320px phone.
+    for (const kind of common) KIND_HINTS[kind.key] = kind.hint || "";
+    if (info.other) KIND_HINTS[OTHER] = "Any other kind of business: pick it in the next list.";
     const rest = info.sectors.filter((sector) => !listed.has(sector.key));
     // "Other / not listed", last, for florists, caterers and the like.
     if (info.other) rest.push(info.other);
@@ -108,12 +112,17 @@ async function boot() {
 }
 
 const OTHER = "__other";
+// Each plain choice's detail, from /api/signup/sectors (3.48.0).
+const KIND_HINTS = {};
 
-/* "Something else" opens the second list; anything else folds it. */
+/* "Something else" opens the second list; anything else folds it. The
+   hint under the picker says what the choice covers. */
 function showOther() {
-  const open = $("industry_vertical").value === OTHER;
+  const value = $("industry_vertical").value;
+  const open = value === OTHER;
   $("other-field").hidden = !open;
   $("industry_other").required = open;
+  $("industry-hint").textContent = KIND_HINTS[value] || "";
 }
 
 function stepsHtml(next) {

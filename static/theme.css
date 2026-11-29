@@ -683,7 +683,10 @@ body.has-terminal main { padding-bottom: 148px; }
 #term-body .info { color: var(--ink-2, var(--ink)); }
 #term-body .term-empty .info { color: var(--muted); }
 
-#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px; }
+#toasts { position: fixed; right: 18px; bottom: 96px; z-index: 80; display: grid; gap: 8px;
+  /* A toast is words only: a tap goes through it to whatever is under it
+     ("Added you" sat on the "Add it" button on a phone, 3.48.0). */
+  pointer-events: none; }
 /* Off the sensor key and its instructions (console.js, placeToasts). */
 #toasts.toasts-top, #toasts.toasts-top-left { top: 76px; bottom: auto; }
 #toasts.toasts-left, #toasts.toasts-top-left { right: auto; left: 18px; }
@@ -2046,3 +2049,16 @@ html .pilot-foot > .pilot-compose { min-width: 0; }
   .fc-row > .grow, .site-row > .grow { flex: 1 1 100%; }
   .site-row { flex-wrap: wrap; }
 }
+
+/* A 320px phone (3.48.0). The pack address box (#claims-address) still
+   ran 3px past its card: the input's own width (20 characters) set the
+   row's, and the row, a grid item in its form, grew past the form. A row
+   is never wider than what holds it, and no box in a row is wider than
+   the row. */
+.row { min-width: 0; }
+.row input, .row select, .row textarea { min-width: 0; max-width: 100%; }
+
+/* The Money tab's add-ons, folded (3.48.0): a quiet line under the
+   agreement, opened when wanted. */
+details.addons > summary { cursor: pointer; list-style: revert; }
+details.addons[open] > summary { margin-bottom: 4px; }

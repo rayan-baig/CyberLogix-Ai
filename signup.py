@@ -181,18 +181,26 @@ class SignupRequest(BaseModel):
 # picker and in their own words. Each is one of the sectors underneath: a
 # shop's fridges are a kitchen's fridges, and a clinic's vaccine fridge is
 # a pharmacy's. Chosen here, the sector key is what is stored.
+#
+# 3.48.0: the names are short enough for a 320px phone's picker ("Clinic
+# (doctor, dentist, vet or vacc..." was cut off); the detail is the hint
+# under the picker, shown for the one chosen. Keys and sectors unchanged.
 COMMON_KINDS = [
-    {"key": "restaurant", "name": "Restaurant or café", "sector": "restaurant"},
-    {"key": "shop", "name": "Shop, grocery or convenience store", "sector": "restaurant"},
-    {"key": "pharmacy", "name": "Pharmacy", "sector": "pharmacy"},
-    {"key": "clinic", "name": "Clinic (doctor, dentist, vet or vaccines)", "sector": "pharmacy"},
+    {"key": "restaurant", "name": "Restaurant or café", "sector": "restaurant",
+     "hint": "A restaurant, café, bar or bakery: food fridge and freezer limits to start."},
+    {"key": "shop", "name": "Shop or grocery", "sector": "restaurant",
+     "hint": "A shop, grocery or convenience store: food fridge and freezer limits to start."},
+    {"key": "pharmacy", "name": "Pharmacy", "sector": "pharmacy",
+     "hint": "A pharmacy's vaccine and medicine fridges: their own limits to start."},
+    {"key": "clinic", "name": "Clinic or vet", "sector": "pharmacy",
+     "hint": "A doctor's, dentist's or vet's practice, or a vaccine clinic: vaccine fridge limits to start."},
 ]
 # At the end of "Something else", for florists, caterers, bakeries with a
 # shop, ice cream parlours and every other business not named: the food
 # fridge and freezer limits (41°F and 10°F, 20 and 30 minutes' wait),
 # which suit any cold room of flowers or food. Changeable per fridge.
-OTHER_KIND = {"key": "other", "name": "Other / not listed (florist, caterer and similar)",
-              "sector": "restaurant"}
+OTHER_KIND = {"key": "other", "name": "Other / not listed", "sector": "restaurant",
+              "hint": "A florist, a caterer or anything else: food fridge and freezer limits to start, changeable per unit."}
 _KIND_TO_SECTOR = {k["key"]: k["sector"] for k in COMMON_KINDS + [OTHER_KIND]}
 
 
@@ -222,7 +230,8 @@ def sectors():
         "founder": founder_offer(),
         "min_password_length": MIN_PASSWORD_LENGTH,
         # Shown first, in plain words; every sector follows under "Other".
-        "common": [{"key": k["key"], "name": k["name"], "sector": k["sector"]}
+        "common": [{"key": k["key"], "name": k["name"], "sector": k["sector"],
+                    "hint": k["hint"]}
                    for k in COMMON_KINDS],
         # Last in the "Something else" list.
         "other": dict(OTHER_KIND),
