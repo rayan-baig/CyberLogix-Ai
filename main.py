@@ -935,6 +935,10 @@ def pilot_facts() -> Dict[str, str]:
         # storage trade starts a cellar on, for "what temperature for a
         # wine cellar".
         **_calculator_facts(),
+        # 3.53.0, for Pilot's "my freezer defrosts every night, will that
+        # wake me up": the longest a learned defrost is ever held for
+        # before it alerts (patterns.DEFROST_MAX_MINUTES).
+        "defrost-max": _defrost_max(),
     }
 
 
@@ -954,6 +958,12 @@ def _calculator_facts() -> Dict[str, str]:
         "wine-low": number(wine.get("danger_below")),
         "wine-high": number(wine.get("danger_above")),
     }
+
+
+def _defrost_max() -> str:
+    from patterns import DEFROST_MAX_MINUTES
+
+    return f"{float(DEFROST_MAX_MINUTES):g}"
 
 
 def _referral_days() -> str:

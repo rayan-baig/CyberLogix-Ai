@@ -1162,6 +1162,10 @@ function render(d, health) {
     : d.subscription
       ? `$${d.subscription.monthly_total_usd.toLocaleString()}/mo`
       : "—";
+  // 3.53.0: "Free trial: 9 days left (ends Dec 7)", only on a trial.
+  const trialWords = CLXWords.trialBadge(d.account);
+  $("chip-trial").textContent = trialWords;
+  $("chip-trial").hidden = !trialWords;
   $("chip-delivery").textContent =
     health.message_delivery === "twilio" ? "SMS + voice live" : "Delivery: dry run";
   $("unit-toggle").textContent = `°${state.unit}`;

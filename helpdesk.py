@@ -240,7 +240,9 @@ def faq() -> List[Dict[str, Any]]:
     e = html.escape
     trial = PLAN_TIERS["trial"]
     with_calls = [t["name"] for t in PLAN_TIERS.values() if t["voice_escalation"]]
-    without_calls = [t["name"] for t in PLAN_TIERS.values() if not t["voice_escalation"]]
+    # 3.53.0: the trial is not "texts only": it has TRIAL_CALLS_TOTAL calls
+    # to try, said in the same answer.
+    without_calls = [t["name"] for key, t in PLAN_TIERS.items() if not t["voice_escalation"] and key != "trial"]
     published = [v for v in PRICE_BOOK if not custom_quote(v)]
     add_on_names = ", ".join(
         f"{e(a['name'])} ({_money(a['monthly_usd'])} a month"
@@ -374,8 +376,12 @@ def faq() -> List[Dict[str, Any]]:
                 "people. " + " ".join(
                     f"{e(t['name'])}: up to {t['max_sensors']:,} sensors"
                     + (", with phone calls." if t["voice_escalation"]
+                       # 3.53.0: the trial has a few real calls to try
+                       # (costs.TRIAL_CALLS_TOTAL), which the escalation
+                       # answer below says; it said "text alerts only".
+                       else f", with {TRIAL_CALLS_TOTAL} phone calls to try." if key == "trial"
                        else ", text alerts only.")
-                    for t in PLAN_TIERS.values()),
+                    for key, t in PLAN_TIERS.items()),
                 f"{e(starter['name'])} is {e(starter['monthly_label'])} a month "
                 f"for one location, with texts and the site-wide alert. A "
                 f"unit past {starter['max_units']}, or a second location, asks "
@@ -415,7 +421,7 @@ def faq() -> List[Dict[str, Any]]:
                 f"{e(' and '.join(with_calls))} plans; the "
                 f"{e(' and '.join(without_calls))} "
                 f"plan{'s send' if len(without_calls) > 1 else ' sends'} texts only. "
-                f"The free trial includes {TRIAL_CALLS_TOTAL} phone calls in "
+                f"The free {e(trial['name'])} includes {TRIAL_CALLS_TOTAL} phone calls in "
                 "all (about a minute each), so you can hear what an alert "
                 "call sounds like.",
                 "If a text fails to send, we try it again "

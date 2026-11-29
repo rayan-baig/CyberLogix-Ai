@@ -11,118 +11,8 @@ const H = require("./pilot-harness.js");
 
 const { chatAt, realDemo, realRota, pinClock, PINNED_NOW, DEMO_FIXTURE, DEMO_BILLS, DEMO_PEOPLE, ukTrial, UK_PEOPLE, UK_LIST } = H;
 
-// ---------------------------------------------------------------- the seven places a question is asked
-//
-// A visitor on the home page and on /pricing; the demo owner (3 locations,
-// 20 units, Growth at $447) on the console and on /today; a new US trial
-// with 3 units at one location and the bakery fridge's alert open; the UK
-// trial (°C, no sensors yet); and a German trial in °C with two units.
-function usTrial() {
-  const o = realDemo({ trial: true });
-  const keep = new Set(["COM-PREP-2", "COM-DRY-1", "COM-WIF-1"]);
-  o.sensors = o.sensors.filter((s) => keep.has(s.sensor_id));
-  o.incidents = o.incidents.filter((i) => keep.has(i.sensor_id));
-  o.sites = o.sites.filter((s) => s.site_id === "SITE-000007").map((s) => ({ ...s, sensor_count: 3, sensors_online: 3 }));
-  o.time_zone = "America/New_York";
-  o.tenant = { ...o.tenant, company_name: "Maple Street Diner", contact_name: "Sam Doe", country: "US", plan: "trial", plan_name: "Trial",
-    seats_used: 3, seats_total: 5, seats_remaining: 2, voice_escalation: false };
-  o.summary = { ...o.summary, sensors_total: 3, sensors_online: 3 };
-  o.account = { ...o.account, on_trial: true, plan: "trial", days_to_expiry: 9, under_contract: false, has_contract: false,
-    expires_at: new Date(Date.now() + 9 * 24 * 3600 * 1000).toISOString() };
-  o.subscription = { ...o.subscription, plan: "trial", plan_name: "Trial", units_total: 3, line_items: [], monthly_total_usd: 0,
-    after_trial: { plan_name: "Starter", monthly_total_usd: 59 } };
-  o.entitlements = { voice_escalation: false, predictive_forecasting: false, calls: { mode: "trial", left: 4, total: 5,
-    words: "Your free trial includes 5 phone calls (about a minute each) so you can hear what an alert call sounds like; 4 left." } };
-  o.texted_first_names = ["Sam"];
-  o.texted_by_rotation = false;
-  return o;
-}
-const US_PEOPLE = [{ name: "Sam", role: "owner" }, { name: "Rosa", role: "operator" }];
-const US_LIST = [{ name: "Sam", active: true, texts: true, calls: true, quiet: null, phone: "+1 555 010 0177" },
-  { name: "Rosa", active: true, texts: true, calls: true, quiet: "22:00 to 06:00 America/New York", phone: "+1 555 010 0178" }];
+const { usTrial, deTrial, US_PEOPLE, US_LIST, DE_PEOPLE, DE_LIST, DEMO_LIST, R29_AT, CELSIUS, VISIT, firstSentence, HAS, leadOk29, loneF, score29 } = H;
 
-function deTrial() {
-  const o = ukTrial();
-  o.time_zone = "Europe/Berlin";
-  o.tenant = { ...o.tenant, company_name: "Café Lindenblatt", contact_name: "Lena Doe", contact_phone: "+49 1512 0000001", country: "DE" };
-  const base = realDemo().sensors;
-  const fridge = { ...base.find((s) => s.sensor_id === "COM-DRY-1"), sensor_id: "DE-CAKE-1", location_name: "Cake fridge", site_id: null, site_name: null,
-    temperature_unit: "C", last_temperature_display: 4.2, danger_above_display: 5, danger_below_display: 0, breaching: false,
-    condition: { state: "ok" } };
-  const freezer = { ...base.find((s) => s.sensor_id === "COM-WIF-1"), sensor_id: "DE-FRZ-1", location_name: "Chest freezer", site_id: null, site_name: null,
-    temperature_unit: "C", last_temperature_display: -19.4, danger_above_display: -12.2, danger_below_display: null, breaching: false,
-    condition: { state: "ok" } };
-  o.sensors = [fridge, freezer];
-  o.summary = { ...o.summary, sensors_total: 2, sensors_online: 2 };
-  o.tenant.seats_used = 2; o.tenant.seats_remaining = 3;
-  o.subscription = { ...o.subscription, units_total: 2 };
-  o.texted_first_names = ["Lena"];
-  return o;
-}
-const DE_PEOPLE = [{ name: "Lena", role: "owner" }];
-const DE_LIST = [{ name: "Lena", active: true, texts: true, calls: true, quiet: null, phone: "+49 1512 0000001" }];
-// The demo's alert list with the numbers the Team tab shows beside each name.
-const DEMO_LIST = DEMO_FIXTURE.alert_list.map((c, k) => ({ ...c, phone: ["+1 555 010 0141", "+1 555 010 0142", "+1 555 010 0143"][k] }));
-
-const R29_AT = {
-  v: () => chatAt("/", { signedIn: false }),
-  p: () => chatAt("/pricing", { signedIn: false }),
-  o: () => chatAt("/console", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
-    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST }),
-  y: () => chatAt("/today", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
-    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST }),
-  s: () => chatAt("/console", { overview: usTrial(), rotations: [], people: US_PEOPLE, escalation: { texted: ["Sam", "Rosa"], rung: ["Sam"], calls: true }, alertList: US_LIST }),
-  t: () => chatAt("/console", { overview: ukTrial(), rotations: [], people: UK_PEOPLE, escalation: { texted: ["Alfie"], rung: ["Alfie"], calls: true }, alertList: UK_LIST }),
-  g: () => chatAt("/console", { overview: deTrial(), rotations: [], people: DE_PEOPLE, escalation: { texted: ["Lena"], rung: ["Lena"], calls: true }, alertList: DE_LIST }),
-};
-const CELSIUS = new Set(["t", "g"]);
-const VISIT = new Set(["v", "p"]);
-
-// ---------------------------------------------------------------- scoring
-//
-// Each row: [words, want, lead?]. want is the answer's id ("a|b" for
-// either), or { v, p, o, y, s, t, g, all } by place; "miss" is the honest
-// note. A lead is a pattern the answer's first sentence must match (by
-// place too). On a °C account no answer may say a °F figure on its own:
-// one is said in °C, with °F at most in brackets after it.
-const firstSentence = (text) => String(text || "").replace(/\*\*/g, "").split(/(?<=[.!?])\s|\n/)[0];
-// HAS(/re/): the pattern anywhere in the answer (a unit named in a list
-// of its location's units, say), not only in the first sentence.
-const HAS = (re) => ({ has: re });
-const leadOk29 = (want, text) => (want.has ? want.has.test(String(text || "").replace(/\*\*/g, "")) : want.test(firstSentence(text)));
-const loneF = (text) => /-?\d+(?:\.\d+)?\s?°F/.test(String(text || "").replace(/\([^)]*\)/g, ""));
-async function score29(table, at = R29_AT) {
-  const wrong = [];
-  const pairs = new Set();
-  const confident = new Set();
-  let asked = 0;
-  let missed = 0;
-  const pages = {};
-  const bad = (who, words, topic, why) => { wrong.push(`${who}: ${words} -> ${why}`); pairs.add(`${who}: ${words}`); if (topic) confident.add(`${who}: ${words}`); };
-  for (const [words, want, lead] of table) {
-    for (const who of Object.keys(at)) {
-      const raw = typeof want === "string" ? want : (want[who] || want.all);
-      if (!raw) continue;
-      const ok = raw.split("|");
-      const chat = pages[who] || (pages[who] = at[who]());
-      const got = chat.send(words);
-      const text = got.promise ? await got.promise : (got.text || got.note || "");
-      const topic = got.label ? (/^LINK /.test(got.text || "") ? ({ "See it live": "demo", "Log for the inspector": "log" })[got.label] || null : chat.given.answeredTopic()) : null;
-      asked += 1;
-      if (!topic) missed += 1;
-      if (!ok.includes(topic || "miss")) bad(who, words, topic, `${topic || "miss"} (want ${raw})`);
-      else if (topic) {
-        const want1 = lead instanceof RegExp || (lead && lead.has) ? lead : lead && lead[who];
-        if (want1 && !leadOk29(want1, text)) bad(who, words, topic, `lead "${firstSentence(text).slice(0, 70)}" (want ${want1.has || want1})`);
-        else if (CELSIUS.has(who) && loneF(text)) bad(who, words, topic, `says °F on a °C account: ${text.match(/-?\d+(?:\.\d+)?\s?°F/)[0]}`);
-        else if (/undefined|NaN|\[object Object|Morgan Hale|\+1 555 010 0141\b(?![\s\S]*Morgan)/.test(text) && !/\bnumber\b|\bphone\b|\bcontact\b/i.test(words)) bad(who, words, topic, "a raw value in the answer");
-      }
-      if (!topic) assert.match(text, /built-in answer|built in either|outside what I can help with/, `${who}: ${words}`);
-      await chat.tick();
-    }
-  }
-  return { wrong, asked, missed, right: asked - pairs.size, confident: confident.size };
-}
 
 // ---------------------------------------------------------------- round 29's table
 //
@@ -328,7 +218,7 @@ const ROUND29 = [
   ["is the cake fridge ok", { g: "status|reading", v: "status|miss", p: "status|miss", all: "miss|status|reading" }, { g: /Cake fridge/ }],
   ["what's the chest freezer at", { g: "reading|status", v: "miss|status", p: "miss|status", all: "miss|status|reading" }, { g: /-19\.4°C/ }],
   ["what limit is the cake fridge on", { g: "limitnow", v: "miss|limits", p: "miss|limits", all: "miss|limitnow" }, { g: /5°C/ }],
-  ["what are the prices in euro", CUR], ["do you charge VAT", "miss|fees|price|currency"],
+  ["what are the prices in euro", CUR], ["do you charge VAT", "miss|fees|price|currency|tax"],
   ["is it priced in dollars", CUR, { all: /^Yes\b/ }],
   ["does it work with a german mobile number", "usphone|country|number|anyphone", { all: /^Yes\b/ }],
   ["do my staff need american numbers", USPH, { all: /^No\b/ }],

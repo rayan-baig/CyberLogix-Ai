@@ -147,5 +147,12 @@ footer a:hover, footer a:focus-visible { color: var(--ink); }
 .phone-row { display: flex; gap: 8px; align-items: stretch; width: 100%; min-width: 0; }
 .phone-row select { flex: 0 0 40%; width: 40%; max-width: 40%; min-width: 0; }
 .phone-row input { flex: 1 1 0; width: auto; min-width: 0; }
+/* 3.53.0: on a phone, side by side read "+1 Un" at 320px and "+1 Unitec"
+   at 375px, and cut the number short; the country goes above the number,
+   each the full width of the form. */
+@media (max-width: 420px) {
+  .phone-row { flex-direction: column; gap: 8px; }
+  .phone-row select, .phone-row input { flex: 0 0 auto; width: 100%; max-width: 100%; }
+}
 #phone-hint.is-bad { color: var(--warning, #f59e0b); }
 #phone-hint.is-good { color: var(--ink-2, inherit); }
