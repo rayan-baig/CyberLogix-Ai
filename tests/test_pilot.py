@@ -259,7 +259,8 @@ def test_no_model_name_is_written_anywhere():
         ROOT / "static" / n for n in ("pilot-kryozyn.js", "pilot-kryozyn-pack.js")] + [
         ROOT / "docs/PILOT.md", ROOT / "alertkey.py", ROOT / "tests/js/pilot.test.js",
         ROOT / "tests/js/kryozyn-pilot.test.js", ROOT / "tests/js/kryozyn-pilot-r29.test.js",
-        ROOT / "tests/js/kryozyn-pilot-r30.test.js", ROOT / "tests/js/pilot-harness.js", ROOT / "tests/test_alert_ai_key.py"]
+        ROOT / "tests/js/kryozyn-pilot-r30.test.js", ROOT / "tests/js/kryozyn-pilot-r31.test.js", ROOT / "tests/js/pilot-harness.js",
+        ROOT / "tests/test_alert_ai_key.py"]
     for f in files:
         hits = MODEL_NAMES.findall(f.read_text())
         assert not hits, (f.name, hits)
@@ -352,7 +353,8 @@ def test_pilot_in_node():
         ROOT / "static" / n for n in ("pilot-kryozyn.js", "pilot-kryozyn-pack.js", "console.js")]
     for script in scripts:
         subprocess.run([node, "--check", str(script)], check=True)
-    for suite in ("pilot.test.js", "kryozyn-pilot.test.js", "kryozyn-pilot-r29.test.js", "kryozyn-pilot-r30.test.js"):
+    for suite in ("pilot.test.js", "kryozyn-pilot.test.js", "kryozyn-pilot-r29.test.js", "kryozyn-pilot-r30.test.js",
+                  "kryozyn-pilot-r31.test.js"):
         result = subprocess.run([node, "--test", "--test-reporter=tap", str(ROOT / "tests/js" / suite)],
                                 capture_output=True, text=True, timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
@@ -495,7 +497,7 @@ def test_cyberlogixs_own_welcome():
         assert [kind for _i, _l, kind, _m in labels].count("settings") == 1
         # Each that needs no key carries its own words for a typed question.
         assert all(has == (kind != "settings") for _i, _l, kind, has in labels)
-    assert 'answerMore: "Want more? Add your AI key to ask anything.",' in config
+    assert 'get answerMore() { return signedIn() ? "Want more? Add your AI key to ask anything." : false; },' in config
     assert "get welcomePills() { return ownPage ? OWN_PILLS() : VISITOR_PILLS(); }," in config
     assert 'hideKeySections: ["image", "video"],' in config
     assert 'modals: [".menu[open] > nav"],' in config

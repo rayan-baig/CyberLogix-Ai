@@ -94,7 +94,7 @@ function chatAt(pathname, opts = {}) {
     alertList: () => (signedIn && opts.alertList !== undefined ? opts.alertList : null) };
   const doc = { getElementById: () => ({ dataset: { ...NAMES, ...DATA, restaurantPrice: "149", pharmacyPrice: "199",
     unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, phoneCountries: PHONE_DATA,
-    referralDays: "30", growthUnits: "50",
+    referralDays: "30", growthUnits: "50", enterpriseUnits: "1000",
     // 3.52.0: the what-if bill's rules and a wine cellar's range (main._calculator_facts).
     chainTiers: "5:10;20:20", starterPrice: "59", starterLocations: "1", wineLow: "50", wineHigh: "60", defrostMax: "45",
     ...(opts.data || {}) } }), title: "Restaurants",
@@ -333,5 +333,35 @@ async function score29(table, at = R29_AT) {
   return { wrong, asked, missed, right: asked - pairs.size, confident: confident.size };
 }
 
+// ---------------------------------------------------------------- the eight places a question is asked
+//
+// Round 29's seven (a visitor on the home page and on /pricing, the demo
+// owner on the console and on /today, the US, UK and German trials) and
+// the help page (3.53.0; shared since 3.54.0), with every country phones.COUNTRIES knows on the script
+// tag, as main.pilot_facts puts it there.
+const PHONES_ALL = ["US|United States|1|1|10|10", "CA|Canada|1|1|10|10", "GB|United Kingdom|44|0|9|10", "IE|Ireland|353|0|7|9",
+  "AU|Australia|61|0|9|9", "NZ|New Zealand|64|0|8|10", "DE|Germany|49|0|6|13", "FR|France|33|0|9|9", "ES|Spain|34||9|9",
+  "IT|Italy|39||6|11", "NL|Netherlands|31|0|9|9", "BE|Belgium|32|0|8|9", "PT|Portugal|351||9|9", "CH|Switzerland|41|0|9|9",
+  "AT|Austria|43|0|4|13", "SE|Sweden|46|0|7|9", "NO|Norway|47||8|8", "DK|Denmark|45||8|8", "FI|Finland|358|0|5|12",
+  "PL|Poland|48||9|9", "GR|Greece|30||10|10", "CZ|Czechia|420||9|9", "MX|Mexico|52||10|10", "BR|Brazil|55|0|10|11",
+  "ZA|South Africa|27|0|9|9", "NG|Nigeria|234|0|8|10", "KE|Kenya|254|0|9|9", "AE|United Arab Emirates|971|0|8|9",
+  "IL|Israel|972|0|8|9", "IN|India|91|0|10|10", "SG|Singapore|65||8|8", "HK|Hong Kong|852||8|8", "JP|Japan|81|0|9|10",
+  "PH|Philippines|63|0|10|10"].join(";");
+const D = { data: { phoneCountries: PHONES_ALL } };
+const ESC_US = { texted: ["Sam", "Rosa"], rung: ["Sam"], calls: true };
+const AT8 = {
+  v: () => chatAt("/", { signedIn: false, ...D }),
+  p: () => chatAt("/pricing", { signedIn: false, ...D }),
+  h: () => chatAt("/help", { signedIn: false, ...D }),
+  o: () => chatAt("/console", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
+    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST, ...D }),
+  y: () => chatAt("/today", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
+    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST, ...D }),
+  s: () => chatAt("/console", { overview: usTrial(), rotations: [], people: US_PEOPLE, escalation: ESC_US, alertList: US_LIST, ...D }),
+  t: () => chatAt("/console", { overview: ukTrial(), rotations: [], people: UK_PEOPLE, escalation: { texted: ["Alfie"], rung: ["Alfie"], calls: true }, alertList: UK_LIST, ...D }),
+  g: () => chatAt("/console", { overview: deTrial(), rotations: [], people: DE_PEOPLE, escalation: { texted: ["Lena"], rung: ["Lena"], calls: true }, alertList: DE_LIST, ...D }),
+};
+
 module.exports = { NAMES, BASE, DATA, PANEL, Words, overviewWith, typedItems, SECTORS_DATA, PHONE_DATA, chatAt, DEMO_FIXTURE, ISO_AT, realDemo, realRota, PINNED_NOW, RealDate, pinClock, DEMO_BILLS, DEMO_PEOPLE, ukTrial, UK_PEOPLE, UK_LIST,
-  usTrial, deTrial, US_PEOPLE, US_LIST, DE_PEOPLE, DE_LIST, DEMO_LIST, R29_AT, CELSIUS, VISIT, firstSentence, HAS, leadOk29, loneF, score29 };
+  usTrial, deTrial, US_PEOPLE, US_LIST, DE_PEOPLE, DE_LIST, DEMO_LIST, R29_AT, CELSIUS, VISIT, firstSentence, HAS, leadOk29, loneF, score29,
+  PHONES_ALL, ESC_US, AT8 };

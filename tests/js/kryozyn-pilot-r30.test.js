@@ -15,32 +15,9 @@ const { chatAt, realDemo, realRota, pinClock, PINNED_NOW, DEMO_FIXTURE, DEMO_BIL
 
 // ---------------------------------------------------------------- the eight places a question is asked
 //
-// Round 29's seven (a visitor on the home page and on /pricing, the demo
-// owner on the console and on /today, the US, UK and German trials) and
-// the help page, with every country phones.COUNTRIES knows on the script
-// tag, as main.pilot_facts puts it there.
-const PHONES_ALL = ["US|United States|1|1|10|10", "CA|Canada|1|1|10|10", "GB|United Kingdom|44|0|9|10", "IE|Ireland|353|0|7|9",
-  "AU|Australia|61|0|9|9", "NZ|New Zealand|64|0|8|10", "DE|Germany|49|0|6|13", "FR|France|33|0|9|9", "ES|Spain|34||9|9",
-  "IT|Italy|39||6|11", "NL|Netherlands|31|0|9|9", "BE|Belgium|32|0|8|9", "PT|Portugal|351||9|9", "CH|Switzerland|41|0|9|9",
-  "AT|Austria|43|0|4|13", "SE|Sweden|46|0|7|9", "NO|Norway|47||8|8", "DK|Denmark|45||8|8", "FI|Finland|358|0|5|12",
-  "PL|Poland|48||9|9", "GR|Greece|30||10|10", "CZ|Czechia|420||9|9", "MX|Mexico|52||10|10", "BR|Brazil|55|0|10|11",
-  "ZA|South Africa|27|0|9|9", "NG|Nigeria|234|0|8|10", "KE|Kenya|254|0|9|9", "AE|United Arab Emirates|971|0|8|9",
-  "IL|Israel|972|0|8|9", "IN|India|91|0|10|10", "SG|Singapore|65||8|8", "HK|Hong Kong|852||8|8", "JP|Japan|81|0|9|10",
-  "PH|Philippines|63|0|10|10"].join(";");
-const D = { data: { phoneCountries: PHONES_ALL } };
-const ESC_US = { texted: ["Sam", "Rosa"], rung: ["Sam"], calls: true };
-const AT30 = {
-  v: () => chatAt("/", { signedIn: false, ...D }),
-  p: () => chatAt("/pricing", { signedIn: false, ...D }),
-  h: () => chatAt("/help", { signedIn: false, ...D }),
-  o: () => chatAt("/console", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
-    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST, ...D }),
-  y: () => chatAt("/today", { overview: realDemo(), rotations: realRota(), people: DEMO_PEOPLE, bills: DEMO_BILLS,
-    escalation: DEMO_FIXTURE.escalation, alertList: DEMO_LIST, ...D }),
-  s: () => chatAt("/console", { overview: usTrial(), rotations: [], people: US_PEOPLE, escalation: ESC_US, alertList: US_LIST, ...D }),
-  t: () => chatAt("/console", { overview: ukTrial(), rotations: [], people: UK_PEOPLE, escalation: { texted: ["Alfie"], rung: ["Alfie"], calls: true }, alertList: UK_LIST, ...D }),
-  g: () => chatAt("/console", { overview: deTrial(), rotations: [], people: DE_PEOPLE, escalation: { texted: ["Lena"], rung: ["Lena"], calls: true }, alertList: DE_LIST, ...D }),
-};
+// Round 29's seven and the help page, with every country phones.COUNTRIES
+// knows on the script tag (in pilot-harness.js since 3.54.0, AT8).
+const { PHONES_ALL, AT8: AT30 } = H;
 
 // ---------------------------------------------------------------- how a row says where it is asked
 //

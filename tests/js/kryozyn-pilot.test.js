@@ -2190,7 +2190,7 @@ const ADVERSARIAL = [
   ["is it safe to refreeze thawed meat", "miss|food"], ["do I need a thermometer in every fridge by law", "miss|log|haccp|sensors"],
   ["can it post to slack", "miss"], ["do you integrate with toast pos", "miss"], ["is there an api", "miss"],
   ["how do I log out", "miss"], ["what can a viewer do", plus("miss|addlogin", "roles", true)], ["is the food truck generator a problem", "power|cafe|miss"],
-  ["how do I change my password", plus({ v: "password", o: "miss", t: "miss" }, "pwchange", true)], ["I forgot my password", { v: "password", o: "miss", t: "miss" }],
+  ["how do I change my password", plus({ v: "password", o: "miss", t: "miss" }, "pwchange", true)], ["I forgot my password", { v: "password", o: "pwchange", t: "pwchange" }], // 3.54.0: signed in, how to get back in (was the note).
   ["how do I sign in", { v: "signin", o: "miss", t: "miss" }],
   // Your own fridges, signed in. Signed out, these say to sign in.
   ["which fridges need me", "status"], ["is the walk-in ok", "status"], ["how's the bar fridge doing", "status"],
@@ -2283,7 +2283,7 @@ const ADVERSARIAL = [
   ["what does the text message look like", "miss|alert|team|alerttext"], ["can I customise the alert message", "miss"],
   ["I run a catering company with 2 vans", "cafe|addsite|quote"], ["is this ok for a school kitchen", "sector|cafe|miss"],
   ["do you work with hospitals", "sector|pharmacy|miss"], ["can a pharmacy with 3 vaccine fridges use it", "pharmacy|quote"],
-  ["whats the catch", "fees|miss"], ["is it really free for 14 days", "trial"], ["do I get charged if I forget to cancel the trial", "trialafter|trial"],
+  ["whats the catch", "catch"], // 3.54.0: its own answer (was the setup fee or the note). ["is it really free for 14 days", "trial"], ["do I get charged if I forget to cancel the trial", "trialafter|trial"],
   ["will my data be deleted when the trial ends", "retention|trialafter"], ["how long do readings stay in the system", "retention"],
   ["how fast do you call if nobody answers", "calls|speed"], ["is there a delay before the text", "speed|door"],
   ["can it email me a weekly report", "did|miss"], ["send me a summary every monday", "did|miss"],
