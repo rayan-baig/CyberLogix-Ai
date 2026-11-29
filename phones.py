@@ -385,17 +385,97 @@ def default_country(tenant=None, asked: Optional[str] = None) -> str:
     return DEFAULT_COUNTRY
 
 
+# 3.58.0: a landline was taken as the number texts go to. "020 7946 0018"
+# at sign-up said "We'll text +44 20 7946 0018", and a text to a landline
+# fails (notifications: "a landline for a text"), so that owner would never
+# have had a text alert. Whether a number is a mobile is read from the first
+# digits of the number after its country code, for the countries in the
+# table where those digits say so: (mobile pattern, landline pattern). A
+# country where they don't (the United States and Canada, whose mobiles
+# and landlines share area codes; Denmark, Poland, Mexico and others) is
+# not here, and its numbers are "unknown": allowed, with no warning.
+_LINE_PREFIXES: Dict[str, Tuple[str, str]] = {
+    "44": (r"7[1-57-9]", r"[123]"),              # UK: mobiles 07...; 01, 02, 03 are landlines
+    "353": (r"8[3-9]", r"[124-79]"),            # Ireland: mobiles 083-089; 01, 021, 091... landlines
+    "61": (r"4", r"[2378]"),                    # Australia: mobiles 04; 02, 03, 07, 08 landlines
+    "64": (r"2", r"[34679]"),                   # New Zealand: mobiles 02x; 03, 04, 06, 07, 09 landlines
+    "49": (r"1[567]", r"[2-9](?!00)"),          # Germany: mobiles 015, 016, 017; area codes 02-09 landlines
+    "33": (r"[67]", r"[1-59]"),                 # France: mobiles 06, 07; 01-05 and 09 fixed lines
+    "34": (r"6|7[1-4]", r"[89][1-9]"),          # Spain: mobiles 6, 71-74; 8x and 9x landlines
+    "39": (r"3", r"0"),                         # Italy: mobiles 3xx; landlines keep their 0
+    "31": (r"6", r"[1-57]"),                    # Netherlands: mobiles 06; area codes 01-05, 07 landlines
+    "351": (r"9[1236]", r"2"),                  # Portugal: mobiles 91, 92, 93, 96; 2x landlines
+    "41": (r"7[5-9]", r"[2-6]|71"),             # Switzerland: mobiles 075-079; area codes landlines
+    "43": (r"6[5-9]", r"[1-57]"),               # Austria: mobiles 065x-069x; area codes landlines
+    "46": (r"7[02369]", r"[1-689]"),            # Sweden: mobiles 070, 072, 073, 076, 079
+    "47": (r"[49]", r"[2357]"),                 # Norway: mobiles 4x and 9x; 2x, 3x, 5x, 7x landlines
+    "30": (r"69", r"2"),                        # Greece: mobiles 69x; 2x landlines
+    "420": (r"60[1-8]|70[2-5]|7[2-9]", r"[2-5]"),  # Czechia: mobiles 601-608, 702-705, 72x-79x
+    "27": (r"[6-8]", r"[1-5]"),                 # South Africa: mobiles 06x-08x; 01x-05x landlines
+    "971": (r"5", r"[2-46-9]"),                 # UAE: mobiles 05x; 02, 03, 04, 06, 07, 09 landlines
+    "972": (r"5", r"[2-489]"),                  # Israel: mobiles 05x; 02, 03, 04, 08, 09 landlines
+    "91": (r"[6-9]", r"[1-5]"),                 # India: mobiles start 6-9; STD codes 1x-5x landlines
+    "65": (r"[89]", r"6"),                      # Singapore: mobiles 8, 9; 6 landlines
+    "852": (r"[5679]", r"[23]"),                # Hong Kong: mobiles 5, 6, 7, 9; 2, 3 landlines
+    "55": (r"\d\d9", r"\d\d[2-5]"),             # Brazil: after the two-digit area code, 9 is mobile
+}
+
+LANDLINE_WORDS = "This looks like a landline: texts won't arrive. Calls will still ring it."
+
+
+def line_kind(number: Optional[str]) -> str:
+    """"mobile", "landline" or "unknown" for a number with its country code,
+    from the first digits after the code (3.58.0). A country where those
+    digits can't tell (the United States, Canada, ...) is always "unknown",
+    as is a number with no country code."""
+    compact = e164(number)
+    if not compact:
+        return "unknown"
+    dial, rest = _dial_of(compact)
+    rule = _LINE_PREFIXES.get(dial)
+    if rule is None or not rest:
+        return "unknown"
+    mobile, landline = rule
+    if re.match(mobile, rest):
+        return "mobile"
+    if re.match(landline, rest):
+        return "landline"
+    return "unknown"
+
+
+def is_landline(number: Optional[str]) -> bool:
+    """Whether a number is plainly a landline: texts to it won't arrive."""
+    return line_kind(number) == "landline"
+
+
 def check(raw: str, country: Optional[str] = None) -> Dict[str, object]:
     """What the forms show while a number is typed: the number as it will
-    be texted ("We'll text +44 7700 900123"), or why it can't be."""
+    be texted ("We'll text +44 7700 900123"), or why it can't be.
+
+    3.58.0: a number that is plainly a landline is still accepted (calls
+    ring it, and saving is never blocked), but says so instead of "We'll
+    text": "landline": True and the warning in "words" and "warning"."""
     code = known_country(country) or DEFAULT_COUNTRY
     try:
         number = normalize(raw, code)
     except PhoneError as err:
         return {"ok": False, "error": str(err), "country": code}
     shown = display(number)
+    if is_landline(number):
+        return {"ok": True, "number": number, "display": shown, "country": code,
+                "landline": True, "warning": LANDLINE_WORDS,
+                "words": f"{shown}: {LANDLINE_WORDS}"}
     return {"ok": True, "number": number, "display": shown, "country": code,
             "words": f"We'll text {shown}."}
+
+
+def texted_words(number: Optional[str]) -> str:
+    """"We'll text +44 7700 900123." for a mobile; for a plain landline,
+    the warning instead (3.58.0), so no form says a landline will be texted."""
+    shown = display(number)
+    if is_landline(number):
+        return f"{shown}: {LANDLINE_WORDS}"
+    return f"We'll text {shown}."
 
 
 def countries() -> List[Dict[str, str]]:

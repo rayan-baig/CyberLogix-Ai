@@ -653,7 +653,9 @@ function renderDid(got) {
     $("did-note").textContent = sample.note;
     $("did-sample-lines").innerHTML = (sample.lines || []).map((line) => `<li>${esc(line)}</li>`).join("");
   }
-  $("did-log").href = got.log_link;
+  // 3.58.0: a copy with no log to open (the public demo) says so, rather than linking to an error page.
+  if (got.log_link) $("did-log").href = got.log_link;
+  else { $("did-log").removeAttribute("href"); $("did-log").textContent = "Print the log for these days (not in this demo)"; }
   document.querySelectorAll("[data-did]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.did === got.period)));
 }

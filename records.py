@@ -1810,8 +1810,11 @@ class Contact:
         # code may reach nobody, and the roster says so beside it.
         import phones
 
+        # 3.58.0: and whether it is plainly a landline, which calls ring and
+        # texts never reach: the Team tab says "Calls only (landline)".
         return dict(self.to_row(), phone_display=phones.display(self.phone),
-                    phone_has_country=phones.has_country_code(self.phone))
+                    phone_has_country=phones.has_country_code(self.phone),
+                    phone_landline=phones.is_landline(self.phone))
 
 
 @dataclass

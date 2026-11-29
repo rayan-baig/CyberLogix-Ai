@@ -658,6 +658,15 @@ def relink_pages(pages: dict) -> dict:
     with its anchor where the file has that id; one it has no copy of is
     shown as its words, marked as not in this demo. Literal links inside
     the page's own scripts are mapped the same way.
+
+    3.58.0: and so is every link the page's script builds from the demo's
+    own captured answers ("log_link": "/console?view=full#inspector-log?..."
+    is what "Print the log for these days" on /today's "What Kryozyn did
+    for you" was set to: an error page). A captured value under a key that
+    names a link (…_link, …_url, …_href, link, url, href) and starts with /
+    goes to the demo file that has it, or is emptied, and the page says the
+    link is not in this demo. An anchor the file has only as its card's id
+    ("inspector-log" for "find-inspector-log") goes to that card.
     """
     ids = {name: _ids(page) for name, page in pages.items()}
 
@@ -673,6 +682,8 @@ def relink_pages(pages: dict) -> dict:
             return None
         if name not in pages:
             return None
+        if anchor and anchor not in ids[name] and f"find-{anchor}" in ids[name]:
+            anchor = f"find-{anchor}"
         return name + (f"#{anchor}" if anchor and anchor in ids[name] else "")
 
     out = {}
@@ -701,6 +712,12 @@ def relink_pages(pages: dict) -> dict:
             return f"{match.group(1)}{to}{match.group(3)}" if to else match.group(0)
 
         scripts = [re.sub(r'(href=\\?")(/[a-z/-]*(?:\?[^"#\\$]*)?(?:#[a-z0-9-]+)?)(\\?")', script_link, x) for x in scripts]
+
+        def data_link(match: "re.Match[str]") -> str:
+            to = target(match.group(2))
+            return f"{match.group(1)}{to or ''}{match.group(3)}"
+
+        scripts = [re.sub(r'("(?:[a-z_]*_)?(?:link|url|href)":\s*")(/(?!/)[^"]*)(")', data_link, x) for x in scripts]
         out[name] = re.sub(r"\x00SCRIPT(\d+)\x00", lambda m: scripts[int(m.group(1))], markup)
     return out
 

@@ -475,7 +475,7 @@ def start_trial(payload: SignupRequest, request: Request):
         "referred": referrer is not None or partner is not None,
         # The number alerts will go to, as it will be texted (3.49.0), for
         # the done screen: "We'll text +44 7700 900123", and the test text.
-        "phone_words": f"We'll text {phones.display(contact_phone)}.",
+        "phone_words": phones.texted_words(contact_phone),
         "token": session.secret,
         "expires_at": iso(session.expires_at),
         "user": user.public(),

@@ -100,8 +100,9 @@ def texted_as(raw: str, tenant: Tenant, country: Optional[str] = None) -> str:
 def _texted_words(contact: Contact) -> str:
     import phones
 
-    return (f"We'll text {phones.display(contact.phone)}. Press Send a test "
-            "alert to check it arrives.")
+    # 3.58.0: a plain landline says so instead of "We'll text": calls ring
+    # it, texts never arrive. Saving it is never refused.
+    return f"{phones.texted_words(contact.phone)} Press Send a test alert to check it arrives."
 
 
 def _own_site(site_id: Optional[str], tenant: Tenant) -> Optional[str]:

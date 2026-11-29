@@ -11,7 +11,11 @@ to a file and anchor that exist, or an external https address. It also
 scans the pages for anything that must never be published.
 """
 
+import json
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -68,6 +72,69 @@ def test_every_link_in_the_demo_resolves(page):
         if anchor and anchor not in files[name]:
             bad.append(f"{where}: {href} (no id {anchor!r} in {name})")
     assert not bad, f"{page.name}:\n" + "\n".join(bad)
+
+
+def _resolves(href, page, files, live_ids):
+    """None when a link goes somewhere real, else why not."""
+    if href.startswith("https://") or href.startswith("data:"):
+        return None
+    if href.startswith("mailto:"):
+        if href == "mailto:" or re.fullmatch(r"mailto:[^@\s]+@[a-z0-9.-]+\.example(?:\?.*)?", href):
+            return None
+        return "not an .example address"
+    if href.startswith("/") or href.startswith("http:") or href.startswith("javascript:"):
+        return "not a file in docs/"
+    path, _, anchor = href.partition("#")
+    name = path or page
+    if name not in files:
+        return f"no such file in docs/: {name}"
+    ids = live_ids if name == page else files[name]
+    if anchor and anchor not in ids:
+        return f"no id {anchor!r} in {name}"
+    return None
+
+
+REQUIRED = os.environ.get("KRYOZYN_BROWSER_TESTS") == "required"
+
+
+def test_every_link_in_the_live_page_resolves_with_every_section_open():
+    """3.58.0: in a real browser, every collapsible section open, every a[href]
+    in the live DOM, including links a script builds from the demo's data
+    ("Print the log for these days" pointed at /console?view=full#inspector-log)."""
+    node = shutil.which("node")
+    if node is None:
+        (pytest.fail if REQUIRED else pytest.skip)("node is not installed")
+    done = subprocess.run([node, str(ROOT / "tests" / "js" / "demo-crawl.js"), str(DOCS)], capture_output=True, text=True, timeout=600)
+    if done.returncode != 0 and ("Cannot find module 'playwright'" in done.stderr or "Executable doesn't exist" in done.stderr):
+        (pytest.fail if REQUIRED else pytest.skip)("Playwright or its Chromium is not installed: " + done.stderr[-300:])
+    assert done.returncode == 0, done.stderr[-2000:]
+    live = json.loads(done.stdout)
+    files = {p.name: _ids(p.read_text()) for p in PAGES}
+    assert set(live) == set(files)
+    bad = []
+    for page, got in live.items():
+        assert not got["errors"], (page, got["errors"])
+        for href in got["hrefs"]:
+            why = _resolves(href, page, files, set(got["ids"]) | files[page])
+            if why:
+                bad.append(f"{page}: {href} ({why})")
+    assert not bad, "\n".join(bad)
+    # The script-built link is there, and goes to the demo's console.
+    assert any(h.startswith("console.html") for h in live["index.html"]["hrefs"])
+    assert live["index.html"]["details"] >= 1 and live["help.html"]["details"] >= 1
+
+
+def test_a_link_built_from_the_demos_data_goes_to_a_demo_file():
+    pages = {"index.html": '<script>const DEMO = {"/api/console/did-for-you": {"body": {"log_link": "/console?view=full#inspector-log?from=2026-11-22&to=2026-11-29&open=1", "pay_url": "/nowhere"}}};</script>',
+             "console.html": '<section id="find-inspector-log"></section>'}
+    out = build_public_demo.relink_pages(pages)["index.html"]
+    assert '"log_link": "console.html#find-inspector-log"' in out
+    assert '"pay_url": ""' in out and "/console?view=full" not in out
+    for page in ("index.html", "console.html"):
+        text = (DOCS / page).read_text()
+        assert "/console?view=full#inspector-log" not in text, page
+    simple = (ROOT / "static" / "simple.js").read_text()
+    assert "(not in this demo)" in simple
 
 
 def test_the_four_dead_links_are_gone():
