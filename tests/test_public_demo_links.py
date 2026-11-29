@@ -11,11 +11,8 @@ to a file and anchor that exist, or an external https address. It also
 scans the pages for anything that must never be published.
 """
 
-import json
 import os
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -96,19 +93,71 @@ def _resolves(href, page, files, live_ids):
 
 REQUIRED = os.environ.get("KRYOZYN_BROWSER_TESTS") == "required"
 
+try:  # pragma: no cover - depends on the machine
+    from playwright.sync_api import sync_playwright
+except Exception:  # noqa: BLE001
+    sync_playwright = None
+
+# Every collapsible section open, hidden ones too.
+_OPEN_ALL = """() => {
+  document.querySelectorAll("details").forEach((d) => { d.hidden = false; d.open = true; });
+  document.querySelectorAll('[aria-expanded="false"][aria-controls]').forEach((b) => {
+    const panel = document.getElementById(b.getAttribute("aria-controls"));
+    if (panel) { panel.hidden = false; b.setAttribute("aria-expanded", "true"); }
+  });
+}"""
+_COLLECT = """() => ({
+  hrefs: Array.from(document.querySelectorAll("a[href]")).map((a) => a.getAttribute("href")),
+  ids: Array.from(document.querySelectorAll("[id]")).map((e) => e.id),
+  details: document.querySelectorAll("details").length,
+})"""
+
+
+def _skip(why: str):
+    if REQUIRED:
+        pytest.fail(why)
+    pytest.skip(why)
+
+
+def _crawl() -> dict:
+    """Load each demo page in a real browser, open every section, and return
+    every a[href] in the live DOM with the ids the page has once its scripts ran."""
+    live = {}
+    with sync_playwright() as p:
+        try:
+            # KRYOZYN_CHROMIUM: a Chromium already on the machine, where
+            # Playwright's own build of it is not installed.
+            browser = p.chromium.launch(executable_path=os.environ.get("KRYOZYN_CHROMIUM") or None)
+        except Exception as err:  # noqa: BLE001 - no browser on this machine
+            _skip(f"no Chromium for Playwright: {err}")
+        try:
+            for path in PAGES:
+                page = browser.new_page(viewport={"width": 1280, "height": 900})
+                errors = []
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                # Nothing leaves the machine: the demo answers from its own data.
+                page.route(re.compile(r"^https?://"), lambda route: route.abort())
+                page.goto(path.resolve().as_uri(), wait_until="load")
+                page.wait_for_timeout(1200)
+                for _ in range(3):
+                    page.evaluate(_OPEN_ALL)
+                    page.wait_for_timeout(300)
+                got = page.evaluate(_COLLECT)
+                got["errors"] = errors
+                live[path.name] = got
+                page.close()
+        finally:
+            browser.close()
+    return live
+
 
 def test_every_link_in_the_live_page_resolves_with_every_section_open():
     """3.58.0: in a real browser, every collapsible section open, every a[href]
     in the live DOM, including links a script builds from the demo's data
     ("Print the log for these days" pointed at /console?view=full#inspector-log)."""
-    node = shutil.which("node")
-    if node is None:
-        (pytest.fail if REQUIRED else pytest.skip)("node is not installed")
-    done = subprocess.run([node, str(ROOT / "tests" / "js" / "demo-crawl.js"), str(DOCS)], capture_output=True, text=True, timeout=600)
-    if done.returncode != 0 and ("Cannot find module 'playwright'" in done.stderr or "Executable doesn't exist" in done.stderr):
-        (pytest.fail if REQUIRED else pytest.skip)("Playwright or its Chromium is not installed: " + done.stderr[-300:])
-    assert done.returncode == 0, done.stderr[-2000:]
-    live = json.loads(done.stdout)
+    if sync_playwright is None:
+        _skip("Playwright is not installed")
+    live = _crawl()
     files = {p.name: _ids(p.read_text()) for p in PAGES}
     assert set(live) == set(files)
     bad = []
