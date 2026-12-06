@@ -29,6 +29,7 @@ from domain import (
     hash_secret,
     _parse,
     mask_email,
+    display_limit,
     display_temperature,
     INDUSTRY_PROFILES,
     LEGACY_DANGER_ABOVE,
@@ -443,8 +444,8 @@ class Sensor:
             "last_temperature_display": display_temperature(
                 self.last_temperature, unit
             ),
-            "danger_above_display": display_temperature(above, unit),
-            "danger_below_display": display_temperature(below, unit),
+            "danger_above_display": display_limit(above, unit),
+            "danger_below_display": display_limit(below, unit),
             "sensor_id": self.sensor_id,
             "tenant_id": self.tenant_id,
             "danger_above": above,

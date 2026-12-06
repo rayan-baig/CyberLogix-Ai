@@ -6,6 +6,72 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.61.0 — 2026-12-06
+
+Pilot holds every price it gives to one last check, and when it can't be
+sure it hands over the calculator with what it understood instead of a
+figure. It reads more German, answers more of the owner's questions from
+the account, and the landing page is shorter. No price, brand, sector or
+currency has changed, and the agreement's text is unchanged.
+
+- **The price guard.** Every answer with a price is read again by a reader
+  of its own (guard38): every number typed is placed (English and German,
+  number words, "a"/"an"/"one"), the estate the answer priced must be the
+  one that was said, count for count, and the figure is worked out again
+  from the price data, with the tax and the yearly price. The same estate
+  at the wrong figure is worked out again; another estate than the one
+  said, or a change that can be read two ways ("and a third with 14" with
+  six locations, "the second" with one), is never priced: "I want to get
+  this exactly right — here's the calculator with what I understood", the
+  link filled in, and one plain sentence why. "I own 4 burger joints, 7
+  fridges in each" is $596 (was 7 fridges at $149), "3 bistros, 4 fridges
+  in two of them and 9 in the other" is $447 (was $492), a pharmacy with 6
+  and a deli with 3 links 6,3 (was 6 and "up to 10"), and a breast milk
+  bank is priced by quote. A follow-up keeps the yearly price and the tax
+  of the estimate before; "drop the first one", "close the last one",
+  "what if the middle one had 11", "the first cafe has 9 not 6" and "and a
+  bakery with 4 fridges" change the estimate as said.
+- **German.** The trial said as "Test" or "Testzeit" is the trial, never
+  the test alert; "kostenlos testen", "versteckte Kosten", "monatlich
+  kündigen", "am kältesten", "Wo finde ich die Rechnung", "Kostet die
+  Einrichtung etwas" and a greeting in front ("Hallo, ...", "Moin, ...")
+  are read. 50 German questions not asked before each get their answer.
+- **The account's own figures.** "what's our monthly cost" on a paid
+  account is its own bill ($447 a month); on a trial it is what the trial
+  turns into (one location with up to 3 fridges is Starter, $59; with 20%
+  VAT $70.80; a year $708), never the price list.
+- **The owner's questions.** How many readings each sensor sends a day
+  (288 yesterday: one every 5 minutes); how many more sites for the 10%
+  off; whose Wi-Fi is weakest; the discounts listed; the bill in 2028
+  ($469.35 a month, then $492.82 after the agreement's anniversary); a
+  site opening in a city, with or without a unit word ("add a site in
+  Leeds with 4": $596), and a tax said after it is on that estimate.
+  "Clear chat" forgets the estimate, as a reload does.
+- **Read as meant.** "café" with its accent is read as "cafe" (a price
+  for a café used to get no answer); "the chain discount" says what it is
+  and "what discounts" lists both; a charity's or a school's discount gets
+  the charity answer; "what do I need to buy to get started" gets the
+  sensors; "can you order me a new fridge" and "can I mix Starter at one
+  shop and Growth at another" get no estimate.
+- **Pages.** The landing cards say each price once, and Growth's says
+  "$149 a location a month" (from the plans API's per_location_usd, not a
+  copy). How it works, what you need and the trades are folded on a wide
+  screen too, with less space between the bands: the page is about 4,500px
+  at 1440 wide (it was about 6,300). A sensor id made from a name spells
+  out German letters (KUECHE-TIEFKUEHLER, not K-CHE-TIEFK-HLER). A
+  freezer's limit set in whole degrees Fahrenheit reads as a whole degree
+  Celsius (-12°C, not -12.22°C or -12.2°C); any other limit keeps one
+  decimal (a vaccine fridge's 2.2°C to 7.8°C).
+- **Held to pricing.quote_monthly.** tests/test_round38_price_guard.py
+  holds the reviewer's questions and a generated grid of 3,200 chains
+  (random business nouns, made-up ones too, every count frame, number
+  words, mixed trades, tax, yearly, currency, English and German), 600
+  chains that change the estate and 500 frames the reader was not written
+  for: every turn is pricing.quote_monthly's figure or a hand-off, with no
+  wrong price. tests/test_round38_german_owner_pages.py holds the German,
+  the account's figures, the owner's questions and the pages.
+
+
 ## 3.60.0 — 2026-12-06
 
 Pilot never prices more locations or fridges than were said, reads German

@@ -611,5 +611,5 @@ def test_at_375px_every_tab_is_reachable_and_the_team_rows_stack(browser, server
 
 
 def test_the_version_is_3_60_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.60.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.60.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text()

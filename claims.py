@@ -210,15 +210,15 @@ def unit_kind_noun(sensor, profile: Dict[str, Any]) -> str:
 def _breach_words(first_f: Optional[float], sensor, unit: str) -> Optional[str]:
     """"58.6°F: too warm, over the 41°F limit." from the first reading out
     of range and the unit's own limit, or None when either isn't known."""
-    from domain import plain_temperature
+    from domain import limit_temperature
 
     if first_f is None or sensor is None:
         return None
     above, below = sensor.bounds()
     if above is not None and first_f > above:
-        return f"{pack_temperature(first_f, unit)}: too warm, over the {plain_temperature(above, unit)} limit."
+        return f"{pack_temperature(first_f, unit)}: too warm, over the {limit_temperature(above, unit)} limit."
     if below is not None and first_f < below:
-        return f"{pack_temperature(first_f, unit)}: too cold, under the {plain_temperature(below, unit)} limit."
+        return f"{pack_temperature(first_f, unit)}: too cold, under the {limit_temperature(below, unit)} limit."
     return None
 
 

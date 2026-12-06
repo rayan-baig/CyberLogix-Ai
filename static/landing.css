@@ -57,6 +57,7 @@
 
 /* --- what you need --------------------------------------------------- */
 .need { max-width: 860px; }
+.band-how .need { margin-top: 40px; padding-top: 32px; border-top: 1px solid var(--border); }
 .need h2 { margin-bottom: 14px; }
 .need h3 {
   font-family: var(--mono); font-size: 12px; font-weight: 400;
@@ -152,8 +153,10 @@ h1 em { font-style: normal; color: var(--accent-cyan); }
 .facts a { color: var(--ink); }
 
 /* --- generic section ------------------------------------------------ */
-section.band { padding: 76px 0; border-top: 1px solid var(--border); }
-.band-head { max-width: 62ch; margin: 0 0 42px; }
+/* 3.61.0: less air between the bands on a wide screen (76px), part of a
+   front page about a third shorter. */
+section.band { padding: 60px 0; border-top: 1px solid var(--border); }
+.band-head { max-width: 62ch; margin: 0 0 30px; }
 h2 {
   font-family: var(--display); font-weight: 400;
   font-size: clamp(26px, 3.4vw, 38px); line-height: 1.14;
@@ -258,7 +261,7 @@ h3 {
 .plan li[data-has="no"]::before { content: "·"; }
 
 /* --- closing -------------------------------------------------------- */
-.closer { text-align: center; padding: 92px 0 100px; border-top: 1px solid var(--border); }
+.closer { text-align: center; padding: 68px 0 76px; border-top: 1px solid var(--border); }
 .closer h2 { margin-bottom: 18px; }
 .closer p { color: var(--muted); max-width: 52ch; margin: 0 auto 30px; line-height: 1.62; }
 footer {

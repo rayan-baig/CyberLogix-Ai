@@ -29,6 +29,7 @@ from store import (
     INDUSTRY_PROFILES,
     STORE,
     Tenant,
+    display_limit,
     display_temperature,
     iso,
     utc_now,
@@ -208,8 +209,8 @@ def build_log(tenant: Tenant, first: date, last: date) -> Dict[str, Any]:
             "location_name": sensor.location_name or sensor.sensor_id,
             "site_name": sites.get(sensor.site_id, ""),
             "industry_name": INDUSTRY_PROFILES[sensor.industry_vertical]["name"],
-            "limit_above": display_temperature(above, unit) if above is not None else None,
-            "limit_below": display_temperature(below, unit) if below is not None else None,
+            "limit_above": display_limit(above, unit) if above is not None else None,
+            "limit_below": display_limit(below, unit) if below is not None else None,
             "readings": total,
             "out_of_range_readings": out_of_range,
             "in_range_percent": (round((total - out_of_range) / total * 100, 1)

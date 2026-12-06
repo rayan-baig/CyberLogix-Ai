@@ -19,7 +19,7 @@ from __future__ import annotations
 from brand import APP_NAME, APP_SHORT
 from typing import Any, Dict, Optional, Tuple
 
-from domain import INDUSTRY_PROFILES, display_temperature
+from domain import INDUSTRY_PROFILES, display_limit, display_temperature
 
 # One GSM-7 segment. notifications.send_sms trims to this as a last resort;
 # the text is built to fit it, so nothing that matters is what gets trimmed.
@@ -77,7 +77,8 @@ def breach_facts(sensor, temperature_f: float, unit: str) -> Dict[str, Any]:
         limit_f, direction = below, "below"
     else:  # pragma: no cover - only called for a breach
         limit_f, direction = (above if above is not None else below), "outside"
-    limit = display_temperature(limit_f, unit) if limit_f is not None else None
+    limit = display_limit(limit_f, unit) if limit_f is not None else None
+    # Against the limit as shown, so the two figures in the message agree.
     delta = abs(reading - limit) if limit is not None else None
     return {
         "reading": reading,

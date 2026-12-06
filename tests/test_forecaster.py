@@ -176,7 +176,7 @@ def test_a_celsius_account_gets_its_brief_written_in_celsius(
     assert "°F" not in prompt
     assert "Fahrenheit" not in prompt
     assert "23.33°C" in prompt          # 74°F, now
-    assert "25.56°C" in prompt          # the 78°F data-hall limit
+    assert "25.6°C" in prompt           # the 78°F data-hall limit (a limit reads to one decimal, 3.61.0)
     assert "6.667°C per hour" in prompt
     assert "degrees Celsius" in prompt
 

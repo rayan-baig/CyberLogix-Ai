@@ -562,7 +562,7 @@ const UNSEEN30 = [
   ["bonjour!", "hello|helpmenu", /^(?:Hi|Hello)/, "H"],
   ["pls explain how the alerts work", "about|what|warm|speed|calls|alert", null, "H"],
   ["nr of free calls on trial?", "calls|trial|callsleft", /5\b/, "H"],
-  ["temp limit for a freezer in C?", "limits|limitnow", /-12\.2°C/, "H"],
+  ["temp limit for a freezer in C?", "limits|limitnow", /-12°C/, "H"],
   ["how many hrs is the free trial", "trial|trialend", /14 days/, "H"],
   ["what's the cancellation policy", "cancel"],
   ["can i get a refund if i cancel mid month", "cancel", /No refunds|not refunded|^No\b/],

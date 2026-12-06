@@ -37,7 +37,7 @@ from pydantic import BaseModel, Field
 
 from accounts import require_role
 from auth import require_tenant
-from domain import display_temperature, evaluate_breach
+from domain import display_limit, display_temperature, evaluate_breach
 from store import INDUSTRY_PROFILES, STORE, Tenant, User
 
 router = APIRouter(prefix="/api/simulator", tags=["Simulator"])
@@ -174,8 +174,8 @@ def describe(unit: SimUnit, tenant: Tenant) -> Dict[str, Any]:
         "asset_noun": profile["asset_noun"],
         "temperature_unit": temp_unit,
         "last_temperature_display": display_temperature(current, temp_unit),
-        "danger_above_display": display_temperature(above, temp_unit),
-        "danger_below_display": display_temperature(below, temp_unit),
+        "danger_above_display": display_limit(above, temp_unit),
+        "danger_below_display": display_limit(below, temp_unit),
         "breaching": reason is not None,
         "broken": unit.broken_at is not None,
         "spark": [display_temperature(t, temp_unit) for t in temps],

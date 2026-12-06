@@ -29,6 +29,7 @@ from store import (
     VOICE_ESCALATION_GRACE_MINUTES,
     Tenant,
     _parse,
+    display_limit,
     display_temperature,
     iso,
     utc_now,
@@ -336,7 +337,7 @@ def console_overview(
         # In the scale the account reads now, whatever it was when raised.
         row["group_units"] = [
             dict(u, temperature_display=display_temperature(u.get("temperature_f"), unit),
-                 limit_display=display_temperature(u.get("limit_f"), unit))
+                 limit_display=display_limit(u.get("limit_f"), unit))
             for u in incident.group_units]
         row["sites"] = sorted({u.get("site_name") or "" for u in incident.group_units} - {""})
         site_wide.append(row)

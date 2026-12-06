@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 import patterns
 from gemini import safe_generate
 from licenses import require_entitlement
-from store import INDUSTRY_PROFILES, STORE, Reading, Tenant, format_temperature, utc_now
+from store import INDUSTRY_PROFILES, STORE, Reading, Tenant, format_temperature, limit_temperature, utc_now
 
 logger = logging.getLogger("cyberlogix.forecaster")
 
@@ -274,7 +274,7 @@ def sensor_forecast(
             drift = round(drift * 5.0 / 9.0, 3)
         current = format_temperature(result["current_temperature"], unit)
         heading_down = (result["trend_f_per_hour"] or 0) < 0
-        limit = format_temperature(
+        limit = limit_temperature(
             result["danger_below"] if heading_down else result["danger_above"], unit
         )
         hours = result["hours_until_breach"]

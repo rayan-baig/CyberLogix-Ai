@@ -203,14 +203,20 @@ def list_plans():
     """Public price-list style catalogue of the commercial tiers.
 
     Starter carries its flat price; the other plans are priced by the
-    rate card, so theirs is null.
+    rate card, so theirs is null, and the paid ones carry the rate card's
+    price a restaurant location instead (per_location_usd), so a page can
+    say it without keeping its own copy.
     """
-    from pricing import STARTER_MONTHLY_USD, STARTER_PLAN, add_ons_words, plan_features
+    from pricing import PRICE_BOOK, STARTER_MONTHLY_USD, STARTER_PLAN, add_ons_words, plan_features
+
+    per_location = PRICE_BOOK["restaurant"]["monthly_usd"]
 
     return {
         "plans": [
             {"plan": key, **tier,
              "monthly_usd": STARTER_MONTHLY_USD if key == STARTER_PLAN else None,
+             "per_location_usd": (per_location if key not in (STARTER_PLAN, "trial")
+                                  else None),
              # A few plain lines, distinct per plan (pricing.plan_features).
              "features": plan_features(key)}
             for key, tier in PLAN_TIERS.items()
