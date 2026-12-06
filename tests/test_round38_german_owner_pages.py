@@ -183,7 +183,8 @@ def test_the_owners_gaps_are_answered_from_the_account():
         ("how many more locations do we need for the 10% off", "chainown", r"you have 3 locations, and the chain discount starts at 5, so 2 more sites"),
         ("whose wifi is weakest", "signal", r"weakest signal is Old Mill / Walk-in freezer: 60%"),
         ("what discounts can we get", "discounts", r"paying yearly .* and the chain discount"),
-        ("what will our bill be in 2028", "billyear", r"In 2028: \$469\.35 a month until Nov 20, 2028"),
+        # 3.62.0: a one-year term has no yearly rise (it was $469.35 from Nov 20, 2027).
+        ("what will our bill be in 2028", "billyear", r"no yearly rise: 2028 costs \$447 a month"),
         ("we're opening in Bristol with 8 fridges, what will our bill be", "opensite", r"across 4 locations with Bristol: Growth, \$596 a month"),
         ("add a site in Leeds with 4", "opensite", r"across 4 locations with Leeds: Growth, \$596 a month"),
     ]
@@ -319,6 +320,5 @@ def test_the_landing_page_is_about_4500px_at_1440_and_each_card_says_its_price_o
         ctx.close()
 
 
-def test_the_version_is_3_61_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.61.0"
+def test_the_changelog_has_the_3_61_0_entry():
     assert "## 3.61.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text()

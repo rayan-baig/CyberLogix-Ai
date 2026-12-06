@@ -795,10 +795,16 @@ def plan_features(plan: str) -> List[str]:
                 "Everything in Starter",
                 "Phone calls until somebody answers",
                 "The forecast: a warning before a unit gets too warm"]
-    return [f"The rate card, with chain discounts from {CHAIN_DISCOUNT_TIERS[0][0]} locations",
-            f"Up to {tier['max_sensors']:,} sensors",
+    # 3.62.0: what Enterprise adds over Growth, from the tiers and the
+    # cluster contract (enterprise_billing.py), so its card no longer reads
+    # like Growth's: the chain discount is on Growth too, so it is not
+    # Enterprise's line.
+    growth_max = PLAN_TIERS["growth"]["max_sensors"]
+    return [f"For more than Growth's {growth_max} sensors: up to {tier['max_sensors']:,}",
             "Everything in Growth",
-            "A contract and invoices for a chain or an estate"]
+            "Or a contract by branch: one price a branch covers every sensor in it, "
+            "with the same chain discounts",
+            "A quote with both ways priced side by side before anything is signed"]
 
 
 def add_ons_words() -> str:

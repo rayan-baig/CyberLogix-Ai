@@ -1488,8 +1488,9 @@ test("3.38.0: '3 restaurants with about 8 fridges each' is 24 fridges across 3, 
       assert.match(chat.send(words).text || "(missed)", /^\*\*24 fridges across 3 locations: Growth, \$447 a month\*\*/, `${pathname}: ${words}`);
       await chat.tick();
     }
-    // A total over the places is shared out: 20 over 3 is under 10 at each, no extras.
-    assert.match(chat.send("how much for 20 fridges across 3 restaurants").text || "", /^\*\*20 fridges across 3 locations: Growth, \$447 a month\*\*\./);
+    // A total over the places: 20 over 3 is $447 only if none is past 10 (3.62.0: it could be 18, 1 and 1), so
+    // "from $447", with what changes it; never one split nobody gave.
+    assert.match(chat.send("how much for 20 fridges across 3 restaurants").text || "", /^\*\*20 fridges or freezers across 3 locations: Growth, from \$447 a month\.\*\*/);
     await chat.tick();
     // 12 at each of 2 is 2 past the allowance at each.
     assert.match(chat.send("2 restaurants with 12 fridges each, how much?").text || "", /^\*\*24 fridges across 2 locations: Growth, \$358 a month\*\*/);

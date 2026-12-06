@@ -269,8 +269,9 @@ def test_the_pause_buttons_wrap_on_a_narrow_phone():
 def test_the_escalator_is_not_listed_with_the_add_ons(demo, api):
     owner = _owner(api)
     pipeline = api.get("/api/contracts/pipeline", headers=owner).json()
-    # The rule itself is untouched: still signed, still in the pipeline.
-    assert any(o["kind"] == "escalator" for o in pipeline["opportunities"])
+    # 3.62.0: the demo's term is one year, and only a term longer than a
+    # year rises (the pricing page), so there is no escalator to list.
+    assert not any(o["kind"] == "escalator" for o in pipeline["opportunities"])
     body = _function(CONSOLE_JS, "opportunities")
     assert '.filter((o) => o.kind !== "escalator")' in body
     assert "pipeline.identified_annual_usd" not in body

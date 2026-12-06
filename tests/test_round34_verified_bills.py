@@ -511,8 +511,9 @@ def test_a_price_asked_in_german_is_answered_in_english():
     assert "$1,490 a year" in lead(growth[0]["text"])
     assert figure([4]) in lead(bakery[0]["text"])
     assert data[0]["topic"] == "datawhere"
+    # 3.62.0: the note comes once a chat, on the first German answer.
     for said in (two, growth, bakery, data):
-        assert "Pilot answers in English" in said[-1]["text"]
+        assert sum("Pilot answers in English" in x["text"] for x in said) == 1, said
 
 
 def test_round36_yearly_and_a_tax_in_the_first_message_are_both_kept():

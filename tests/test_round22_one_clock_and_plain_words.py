@@ -118,7 +118,9 @@ def test_the_kind_of_business_shows_its_price_under_the_list_not_in_it():
     assert "monthly_usd" not in fill and "price_label" not in fill
     assert '<p class="field-hint" id="add-vertical-price" hidden></p>' in CONSOLE_HTML
     price = _function(CONSOLE_JS, "showVerticalPrice")
-    assert "`$${i.monthly_usd} / ${i.billing_unit}`" in price
+    # 3.62.0: the rate card's words come from verticalPriceWords (Starter where the account fits it).
+    assert "verticalPriceWords(i)" in price
+    assert "`$${i.monthly_usd} / ${i.billing_unit}`" in _function(CONSOLE_JS, "verticalPriceWords")
     assert "i.price_label" in price
 
 
