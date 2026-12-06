@@ -3264,10 +3264,12 @@ function renderRoster(roster) {
       ? (c.receives_voice ? "Calls only (landline)" : "landline: texts won't arrive, and calls are off")
       : [c.receives_sms ? "SMS" : null, c.receives_voice ? "call" : null].filter(Boolean).join(" + ") || "muted";
     // Wraps on a narrow phone (3.41.0): three buttons and a name are
-    // wider than 320px.
-    return `<div class="u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${c.active ? "" : " u-o-5"}">
+    // wider than 320px. 3.60.0: the name and number keep the whole first
+    // line (person-who), and the buttons go together under them
+    // (person-acts), instead of the name squeezed to a word a line.
+    return `<div class="person-row u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${c.active ? "" : " u-o-5"}">
       <span class="u-w-20 u-c-muted u-fs-12 u-tnum">${index + 1}</span>
-      <span class="grow">
+      <span class="grow person-who">
         <span class="u-fs-13 u-fw-500">${esc(c.full_name)}</span>
         <span class="u-d-block u-fs-11-5 u-c-muted">
           ${esc(c.phone_display || c.phone)} · ${esc(channels)}${c.active ? "" : " · off duty"}
@@ -3277,11 +3279,11 @@ function renderRoster(roster) {
         <span class="u-d-block u-fs-11-5 s-warning">No country code, so the
           text may not reach it: press Change number and add it (+44, +1…).</span>` : ""}
       </span>
-      <button class="btn btn-sm" data-contact-toggle="${esc(c.contact_id)}"
+      <span class="person-acts person-acts-num"><button class="btn btn-sm" data-contact-toggle="${esc(c.contact_id)}"
               data-active="${c.active ? "1" : "0"}">${c.active ? "Mute" : "Unmute"}</button>
       <button class="btn btn-sm" data-contact-phone="${esc(c.contact_id)}"
               data-name="${esc(c.full_name)}" data-phone="${esc(c.phone)}">Change number</button>
-      <button class="btn btn-sm" data-contact-remove="${esc(c.contact_id)}">Remove</button>
+      <button class="btn btn-sm" data-contact-remove="${esc(c.contact_id)}">Remove</button></span>
     </div>`;
   }).join("");
 }
@@ -6726,8 +6728,8 @@ function renderTeam(team) {
   state.team = team;
   $("team-note").textContent = `${team.count} with access`;
   $("team-body").innerHTML = team.users.map((u) => `
-    <div class="u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${u.disabled ? " u-o-5" : ""}">
-      <span class="grow">
+    <div class="person-row u-d-flex u-flex-wrap u-items-center u-gap-9 u-p-7-0 u-bb${u.disabled ? " u-o-5" : ""}">
+      <span class="grow person-who">
         <span class="u-fs-13 u-fw-500">${esc(u.full_name)}</span>
         <span class="u-d-block u-fs-11-5 u-c-muted">
           ${esc(u.email)} · ${esc(u.role)}${u.disabled ? " · disabled" : ""}
@@ -6740,9 +6742,9 @@ function renderTeam(team) {
       </span>
       ${u.disabled || u.user_id === (state.user && state.user.user_id)
         ? ""
-        : `<button class="btn btn-sm" data-reset-user="${esc(u.user_id)}">Reset</button>${
+        : `<span class="person-acts"><button class="btn btn-sm" data-reset-user="${esc(u.user_id)}">Reset</button>${
           state.user && state.user.role === "owner"
-            ? `<button class="btn btn-sm" data-disable-user="${esc(u.user_id)}" data-name="${esc(u.full_name || u.email)}">Remove</button>` : ""}`}
+            ? `<button class="btn btn-sm" data-disable-user="${esc(u.user_id)}" data-name="${esc(u.full_name || u.email)}">Remove</button>` : ""}</span>`}
     </div>`).join("")
     ;
   // The business key is replaced from its own card in Setup, by an owner.

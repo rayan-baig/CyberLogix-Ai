@@ -6,6 +6,61 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.60.0 — 2026-12-06
+
+Pilot never prices more locations or fridges than were said, reads German
+before it routes a question, and answers more of the owner's own
+questions from the console's data. The phone console's tabs and Team rows
+fit a 375px screen, and the landing page is shorter. No price, brand,
+sector or currency has changed, and the agreement's text is unchanged.
+
+- **Counts never grow.** "Wir haben drei Filialen mit je 4 Kühlschränken"
+  was priced as 4 locations ($596) and "zwei Restaurants mit je 5" as 3:
+  an estimate may now never have more locations, or more fridges or
+  freezers, than were said, and a number left over that can't be placed
+  ("5 glorbs with 10 fridges each") is handed off instead of dropped. The
+  three Filialen are $447 a month, and yearly with 19% MwSt $5,319.30 a
+  year.
+- **One trade check.** A dentist's, doctor's or vet's practice is priced
+  at the pharmacy rate ($199) on every path, in English and in German
+  (Zahnarztpraxis, Tierarztpraxis and their plurals). A pharmacy and a
+  restaurant together are $348 a month, and the calculator link fills
+  each location's own trade (&trades=).
+- **Follow-ups.** "and 5?" after one location is 5 fridges there ($149),
+  also on a one-location account; "and if I add a fourth unit" is $149;
+  "we're 2 pubs with 4 fridges each, monthly plus vat at 20%" is $357.60
+  a month, and "and paying yearly" keeps the VAT ($3,576 a year).
+- **German.** A wider German table and German sentence frames (greetings,
+  "kann ich ... benutzen", "auf Deutsch", "für wen ist das", "wie lange
+  dauert") are read before routing. Over sixty German questions about
+  prices, the trial, sensors, alerts, limits, cancelling, the team, bills
+  and reports each get their answer.
+- **The owner's own data.** Last month's bill names its invoice number
+  (CLX-...) with dates on the business's clock; the average temperature
+  of a unit, a location or every unit, this week, yesterday or today;
+  the readings logged yesterday or today; the warmest or coldest unit of
+  a day; the weakest Wi-Fi signal; the emailed monthly summary and weekly
+  report; the end date of a year signed today; the 2-year deal in any
+  wording; how many sites until the chain discount; the discounts there
+  are; cooking temperatures (no); when the trial starts.
+- **The UK's 8°C.** In the UK the legal maximum for chilled food is 8°C
+  and 5°C or below is the recommended good practice; "is it 8C" is
+  answered "Yes, for the law", and a UK account's limits answer says so.
+- **Unknown sensors.** A Govee, Inkbird or ThermoPro is no longer "Most
+  likely, yes": Pilot says it can't say, and how to check.
+- **Pages.** On a phone the console's tabs all show at once in even rows,
+  with no sideways scroll, and on the Team tab each name and number keeps
+  its line with the buttons below. The landing page's eyebrow shows its
+  whole text with a quick fade instead of typing it out, the band
+  introductions are shorter (the hero, the proof points and the OCCRP
+  section are kept), and the desktop console's tiles are spaced evenly.
+- **Held to pricing.quote_monthly.** tests/test_round37_counts_german_owner_data.py
+  holds the reviewer's questions, a grid of English and German openers x
+  the number words one to twelve and eins to zwölf x singular and plural
+  trades (720 questions, each equal to pricing.quote_monthly), the
+  German questions, the owner answers and the page fixes.
+
+
 ## 3.59.0 — 2026-12-06
 
 A new question with numbers is now priced as a new estimate, not as a

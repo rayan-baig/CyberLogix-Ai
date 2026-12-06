@@ -364,18 +364,28 @@ if (typeof document !== "undefined") {
     const counts = String(params.get("calc") || "").split(",").map((x) => Math.floor(Number(x)))
       .filter((n) => Number.isFinite(n) && n >= 0 && n <= 10000).slice(0, 200);
     if (counts.length) {
-      const groups = new Map();
-      counts.forEach((n) => groups.set(n, (groups.get(n) || 0) + 1));
-      const first = rows.querySelector(".calc-row");
+      // 3.60.0: &trades=pharmacy,restaurant gives each location's own
+      // trade (a pharmacy beside a restaurant); else &trade= for them all.
       const trade = String(params.get("trade") || "restaurant");
-      const pick = (row) => {
+      const each = String(params.get("trades") || "").split(",").map((x) => x.trim()).filter(Boolean);
+      const tradeAt = (k) => (each.length === counts.length ? each[k] : trade);
+      const groups = new Map();
+      counts.forEach((n, k) => {
+        const key = `${tradeAt(k)}|${n}`;
+        groups.set(key, (groups.get(key) || 0) + 1);
+      });
+      const first = rows.querySelector(".calc-row");
+      const pick = (row, want) => {
         const select = row.querySelector(".calc-sector");
-        const found = [...select.options].findIndex((o) => o.value === trade);
+        const found = [...select.options].findIndex((o) => o.value === want);
         if (found >= 0) select.selectedIndex = found;
       };
-      [...groups.entries()].forEach(([each, places], k) => {
+      [...groups.entries()].forEach(([key, places], k) => {
+        const cut = key.lastIndexOf("|");
+        const want = key.slice(0, cut);
+        const each = Number(key.slice(cut + 1));
         const row = k === 0 ? first : first.cloneNode(true);
-        pick(row);
+        pick(row, want);
         row.querySelector(".calc-count").value = String(places);
         row.querySelector(".calc-each").value = String(Math.max(1, each));
         if (k > 0) rows.append(row);

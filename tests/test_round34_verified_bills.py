@@ -465,7 +465,8 @@ def test_the_uk_questions():
     # The real default, 5°C (41°F), not a UK legal maximum the code doesn't say.
     assert limit["topic"] == "limits"
     assert lead(limit["text"]).startswith("**5°C (41°F) is the limit Kryozyn starts a food fridge on, not 8°C"), limit["text"]
-    assert "legal" not in limit["text"].lower()
+    # 3.60.0: a UK trial is told the UK's figures beside it (round 37): 8°C the legal maximum, 5°C good practice.
+    assert "the legal maximum for chilled food is 8°C (46.4°F), and 5°C (41°F) or below is the recommended good practice" in limit["text"]
     for got in (ring, shop):
         assert got["topic"] == "calls"
         assert lead(got["text"]).startswith("**Calls can ring a landline, but the texts need a mobile"), got["text"]

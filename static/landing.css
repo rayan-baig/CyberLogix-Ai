@@ -299,3 +299,6 @@ details.more[open] > summary { display: none; }
    (3.35.0), outside the fold so a phone sees it too. */
 .band-head .sample-link { margin-top: 14px; }
 .band-head .sample-link .btn { white-space: normal; max-width: 100%; text-align: left; line-height: 1.35; }
+
+/* 3.60.0: a fold's own first lines, the detail moved out of a band's head. */
+.more-lede { color: var(--muted); max-width: 62ch; margin: 0 0 18px; }

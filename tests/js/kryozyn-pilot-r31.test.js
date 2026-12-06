@@ -463,7 +463,7 @@ const UNSEEN31 = [
   ["do you offer a french version", "lang", /English/, "H"],
   ["vet surgery pricing?", "pharmacy|sector", /vet|clinic|\$199/i, "H"],
   ["we're an animal hospital, what's the price", "pharmacy|sector|quote", /vet|clinic|\$199/i, "H"],
-  ["dentist with a vaccine fridge, which price", "pharmacy|sector", /\$199|clinic|dent/i, "H"],
+  ["dentist with a vaccine fridge, which price", "pharmacy|sector|quote", /\$199|clinic|dent/i, "H"],
   ["fridge temperature limit in celsius please", "limits", /5°C/, "H"],
   ["what should a freezer be in degrees c", "limits", /-12\.2°C/, "H"],
   ["what does the privacy policy say about gdpr", "datawhere|privacy", /GDPR/, "H"],
