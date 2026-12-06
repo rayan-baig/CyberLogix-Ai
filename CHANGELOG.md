@@ -6,6 +6,65 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.62.0 — 2026-12-06
+
+Pilot's three confident-wrong answers are fixed where they started, it
+forgets an estimate it handed off, and it answers more questions plainly:
+dates, named currencies, surgeries, German and the owner's own figures.
+The yearly rise now follows the published rule everywhere. No price,
+brand, sector or currency has changed.
+
+- **A percentage is a tax only with a tax word.** "any sensor under 30%
+  battery" was saved as a tax and added to the next bill's figure. The
+  price reader now reads a "%" as tax only beside VAT, tax, GST, MwSt or
+  Steuer, or as the reply to "tell me the rate", and keeps no terms from
+  an answer with no price in it. "what are we paying per month" then "and
+  annually?" is $4,470 a year ($5,364 paid monthly). Seeded fuzz covers
+  battery, signal and "N% off" percentages.
+- **A business that isn't flat-priced never gets a flat plan.** An
+  unknown or non-food business gets a quote or "Which kind of business is
+  it?". A mortuary, funeral home, crematorium, sperm or egg bank and ice
+  rink are priced by quote; a wine bar, pub or bar is hospitality at the
+  food rate (it was wine storage). "we sell flowers" is a florist.
+- **A year is a year.** 2024 to 2040 is never a count: "in early 2028" was
+  2028 fridges.
+- **Stale state.** A hand-off clears the estimate, so a tax after it gets
+  no figure, nor does "and if we pay yearly" or "and another one with 14"
+  after "Which kind of business is it?"; a message with its own business
+  and count (not a correction such as "the first has 9") is a fresh
+  question; the calculator link keeps each site's trade ("a pharmacy plus
+  two coffee shops, 4 each" is $497, not 3 pharmacies). An estate said
+  bare, with no price word, is priced.
+- **Plain misses.** "what will I owe once it ends"; "three fridges between
+  them"; "seven food trucks, each with a single freezer"; "twice that";
+  "a hotel with 3 kitchens, 15 fridges in total" is one location ($224); a
+  dentist's surgeries are rooms (one location at one address); yen,
+  rupees, francs and other named currencies get the dollars answer, also
+  after "what's our bill"; dates from a small date reader (the trial's
+  last day from its configured length, a term's renewal, months left and
+  the price in month N); German chain discounts, "Testzeit vorbei",
+  "Mindestvertragslaufzeit", "im Test", "Kündigungsfrist"; a country or
+  region is never a unit name; "can I pay quarterly", "how much notice to
+  cancel", "where are my invoices", "is that with 10% off?", "any alerts
+  today", "is the walk-in within its limit".
+- **The owner's figures.** Highest and lowest yesterday, the median, the
+  steadiest unit, the average time to "I'm on it", what has been invoiced
+  this year and a unit's readings this week, from the account's own data.
+- **The published rise.** "A term longer than a year rises 5% a year": a
+  one-year term now renews at its price in the records, the invoices, the
+  console's agreement line and Pilot, and the demo is signed without a
+  rise (its 2028 bill is $447 a month, was $469.35).
+- **The add-sensor price** shows Starter at $59 where the account will be
+  on Starter (it showed $149 a location), from the server's terms.
+- **The Enterprise card** says what it adds over Growth: more than 50
+  sensors (up to 1,000), or a contract by branch, priced side by side.
+- **Looks.** "Not what you meant?" and the German "Pilot answers in
+  English" come once a chat; answers are shorter; the landing page at
+  320px is about 4,250px (was 5,430), with the hero, proof, prices and the
+  hacked-controls band kept; a German business sees a short German note
+  at the top of the console naming the main buttons.
+
+
 ## 3.61.0 — 2026-12-06
 
 Pilot holds every price it gives to one last check, and when it can't be

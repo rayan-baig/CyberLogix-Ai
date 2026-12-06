@@ -673,8 +673,30 @@ function showVerticalPrice(vertical) {
   if (!hint) return;
   const i = (state.industries || []).find((x) => x.vertical === vertical);
   hint.textContent = !i ? "" : i.monthly_usd == null ? String(i.price_label || "")
-    : `$${i.monthly_usd} / ${i.billing_unit}`;
+    : verticalPriceWords(i);
   hint.hidden = !hint.textContent;
+}
+
+/* 3.62.0: what this unit would really cost. A one-fridge café on its
+   trial was shown "$149 / location" here while it would go on Starter at
+   $59 (pricing.fits_starter: Starter's kinds of business, its units, its
+   one location). The figures are the server's (the overview's starter
+   terms and /api/industries); none is typed here. */
+function verticalPriceWords(i) {
+  const d = state.data || {};
+  const st = d.starter;
+  const plan = d.tenant && d.tenant.plan;
+  const flat = `$${i.monthly_usd} / ${i.billing_unit}`;
+  if (!st || !st.monthly_label || !Array.isArray(st.verticals) || !(plan === "trial" || plan === "starter")) return flat;
+  const sensors = Array.isArray(d.sensors) ? d.sensors : [];
+  const kinds = st.verticals;
+  const sites = new Set(sensors.map((x) => x.site_id).filter(Boolean));
+  const fits = kinds.includes(i.vertical)
+    && sensors.every((x) => kinds.includes(x.industry_vertical || i.vertical))
+    && sensors.length + 1 <= Number(st.max_units || 0)
+    && sites.size <= Number(st.max_locations || 1);
+  if (!fits) return flat;
+  return `Starter, ${st.monthly_label} a month with this one: up to ${st.max_units} fridges or freezers at one location. Past that, Growth is ${flat}.`;
 }
 
 /* "Fridge or freezer?" for the sectors where the answer sets the limit.
@@ -814,6 +836,8 @@ function preferSector(overview) {
     const select = $(id);
     if (select) select.value = wanted;
   });
+  // 3.62.0: the price under the list from the account now loaded (Starter where it fits).
+  showVerticalPrice(wanted);
   // Taken from the business's own trade instead of asked: one line
   // saying which, and "Change" for a unit of another kind.
   const trade = (state.industries || []).find((i) => i.vertical === wanted);
@@ -1152,6 +1176,7 @@ function render(d, health) {
   // activity log and the TV screen), °F, Simple view, Help, Sign out.
   document.body.classList.toggle("acct-small", smallAccount(d));
   $("chip-plan").textContent = t.plan_name + " plan";
+  renderDeNote(d);
   $("chip-seats").textContent = `${t.seats_used}/${t.seats_total} units`;
   // The same "from" as the front page and the plans: a trial is free, and
   // the plans start at Starter's price. It used to show the rate card's
@@ -3781,8 +3806,8 @@ function renderContract(contract, pipeline, tenant) {
   body.innerHTML = `
     <div class="u-fs-12-5 u-c-muted u-lh-1-6">
       ${esc(isYearly ? `Billed yearly (${yearly.label || ""})` : "Billed monthly")}.
-      ${c.escalator_percent
-        ? `The price rises ${esc(c.escalator_percent)}% each year after the first.`
+      ${(c.yearly_rise_percent !== undefined ? c.yearly_rise_percent : (c.term_years > 1 ? c.escalator_percent : 0))
+        ? `The price rises ${esc(c.yearly_rise_percent !== undefined ? c.yearly_rise_percent : c.escalator_percent)}% each year after the first.`
         : "The price stays the same each year."}
       ${c.auto_renew
         ? `When this ${esc(c.term_years)}-year term ends, a new one starts by itself.`
@@ -8180,6 +8205,34 @@ $("terms-accept").addEventListener("click", () => {
 $("notice-more").addEventListener("click", () => {
   state.noticesOpen = !state.noticesOpen;
   mergeNotices();
+});
+/* 3.62.0: the console is in English. A German-speaking business (its
+   sign-up country, or the browser's language) is told so in German, with
+   the few buttons it needs first said in German beside their English
+   names. Once dismissed it stays away on this browser. */
+const DE_NOTE_GONE = "cyberlogix.deNote.dismissed";
+function germanBusiness(d) {
+  const country = String((d && d.tenant && d.tenant.country) || "").toUpperCase();
+  let lang = "";
+  try { lang = String(navigator.language || ""); } catch (_) { lang = ""; }
+  return ["DE", "AT", "CH", "LI"].includes(country) || /^de\b/i.test(lang);
+}
+function renderDeNote(d) {
+  const box = $("de-note");
+  if (!box) return;
+  let gone = false;
+  try { gone = localStorage.getItem(DE_NOTE_GONE) === "1"; } catch (_) { gone = false; }
+  if (gone || !germanBusiness(d)) { box.hidden = true; return; }
+  $("de-note-words").textContent = "Die Konsole ist auf Englisch. Die wichtigsten Knöpfe: "
+    + "„I'm on it“ = Ich kümmere mich darum, „It's fixed“ = Behoben, "
+    + "„Add a fridge or freezer“ (Setup) = Kühl- oder Gefriergerät hinzufügen, "
+    + "„Team“ = Wer alarmiert wird, „Money“ = Tarif und Rechnungen. "
+    + "Pilot versteht häufige deutsche Fragen und antwortet auf Englisch.";
+  box.hidden = false;
+}
+$("de-note-close").addEventListener("click", () => {
+  try { localStorage.setItem(DE_NOTE_GONE, "1"); } catch (_) { /* private mode: gone for now */ }
+  $("de-note").hidden = true;
 });
 $("notice-close").addEventListener("click", () => {
   state.noticesOpen = false;

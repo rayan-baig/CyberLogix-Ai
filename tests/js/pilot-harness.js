@@ -136,7 +136,7 @@ const DEMO_BILLS = { ledger: { invoices: [{ invoice_id: "INV-006732", number: "C
   // the demo's 1-year term, billed monthly, renewing by itself.
   contract: { next_billing_at: "2026-12-20T12:44:23Z", term_years: 1, started_at: "2026-11-20T12:44:23Z", ends_at: "2027-11-20T12:44:23Z",
     billing_interval: "monthly", auto_renew: true, status: "active", switching_to: null, switches_at: null, paid_until: "2026-12-20T12:44:23Z",
-    escalator_percent: 5 } };
+    escalator_percent: 0, yearly_rise_percent: 0 } };
 
 const DEMO_FIXTURE = JSON.parse(fsx.readFileSync(path.join(__dirname, "fixtures", "demo-console.json"), "utf8"));
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;

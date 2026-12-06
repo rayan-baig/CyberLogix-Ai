@@ -548,7 +548,10 @@ def test_a_term_escalates_each_year_and_a_renewal_picks_up_where_it_ended(
     del tenant_obj
 
 
-def test_an_auto_renewing_term_keeps_escalating_past_its_end(api, estate):
+def test_an_auto_renewing_one_year_term_keeps_its_price_past_its_end(api, estate):
+    # 3.62.0: the pricing page's rule, "A term longer than a year rises 5%
+    # a year". A one-year term signed with an escalator still has no rise:
+    # past its end it carries on billing at the price it ran at.
     headers, owner, tenant = estate
     sub = _sign(api, headers, owner, term_years=1, escalator_percent=5.0)
     tenant_obj = STORE.get_tenant(tenant["tenant_id"])
@@ -563,9 +566,25 @@ def test_an_auto_renewing_term_keeps_escalating_past_its_end(api, estate):
     billed = {i.billing_period: i for i in _main_invoices(tenant["tenant_id"])}
     assert sorted(billed) == [11, 12, 13]
     assert billed[11].total_usd == pytest.approx(2 * RACK)
-    # Past the one-year term, still billing, at year two's rate.
-    assert billed[12].total_usd == pytest.approx(round(2 * RACK * 1.05, 2))
+    # Past the one-year term, still billing, at the same price.
+    assert billed[12].total_usd == pytest.approx(2 * RACK)
+    assert sub.yearly_rise_percent == 0.0
     del tenant_obj
+
+
+def test_an_auto_renewing_two_year_term_keeps_escalating_past_its_end(api, estate):
+    headers, owner, tenant = estate
+    sub = _sign(api, headers, owner, term_years=2, escalator_percent=5.0)
+    sub.started_at = add_months(utc_now(), -25)
+    sub.periods_billed = 23
+    sub.setup_billed = True
+    STORE.save_subscription(sub)
+    _bill_until_done()
+
+    billed = {i.billing_period: i for i in _main_invoices(tenant["tenant_id"])}
+    assert billed[23].total_usd == pytest.approx(round(2 * RACK * 1.05, 2))
+    # Past the two-year term, still billing, at year three's rate.
+    assert billed[24].total_usd == pytest.approx(round(2 * RACK * 1.05 ** 2, 2))
 
 
 def test_a_yearly_plan_escalates_on_the_second_years_invoice(api, estate):

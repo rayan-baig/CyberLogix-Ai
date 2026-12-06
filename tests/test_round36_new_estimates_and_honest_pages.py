@@ -229,7 +229,8 @@ def test_the_wrong_topics_and_misses():
     assert v[9]["topic"] != "holiday", v[9]
     assert [x["topic"] for x in o] == ["signal", "pricerise", "chainown", "pricerise", "holiday", "slack"], [x["topic"] for x in o]
     assert "weakest signal is" in o[0]["text"]
-    assert "5%" in lead(o[1]["text"]) and "$469.35 a month" in lead(o[1]["text"]), o[1]["text"]
+    # 3.62.0: the demo's term is one year, and only a term longer than a year rises.
+    assert "no yearly rise" in lead(o[1]["text"]) and "$447 a month" in lead(o[1]["text"]), o[1]["text"]
     assert "2 more sites" in lead(o[2]["text"]) and "$670.50 a month" in o[2]["text"], o[2]["text"]
     assert "Microsoft Teams" in lead(o[5]["text"])
 

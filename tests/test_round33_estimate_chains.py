@@ -239,7 +239,8 @@ def test_a_follow_up_that_cannot_be_placed_is_handed_off_not_guessed():
         assert "won't guess" in head, head
         assert "price calculator" in said[-1]["text"]
         # What Pilot has is said, so a wrong reading is plain to see.
-        assert "What I have is" in head
+        # 3.62.0: the estimate is forgotten on a hand-off, so it is said as the one before.
+        assert "The estimate before it was" in head
 
 
 # ---------------------------------------------------------------- the unseen batch

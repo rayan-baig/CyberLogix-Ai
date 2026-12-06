@@ -305,3 +305,38 @@ details.more[open] > summary { display: none; }
 
 /* 3.60.0: a fold's own first lines, the detail moved out of a band's head. */
 .more-lede { color: var(--muted); max-width: 62ch; margin: 0 0 18px; }
+
+/* 3.62.0: a phone's page about 4,300px at 320px, not 5,400. Pilot's side
+   gutter on main (34px, room for its tucked-away robot) is the page's
+   gutter on a phone; the wrap's own 20px on top of it left 212px of text
+   at 320px, so every paragraph ran a third longer. Less air between a
+   band's parts, and a smaller example screenshot. Nothing is taken out. */
+@media (max-width: 720px) {
+  :root.pilot-on main.pilot-gutter-side .wrap { padding-left: 0; padding-right: 0; }
+  section.band { padding: 30px 0; }
+  .band-head { margin-bottom: 16px; }
+  .band-head h2 { margin-bottom: 10px; }
+  .controls-limit { margin-top: 18px; padding-top: 14px; }
+  .band-how .need { margin-top: 24px; padding-top: 20px; }
+  .hero { padding: 26px 0 34px; }
+  .hero-inner .hero-shot { width: min(170px, 52vw); margin-top: 24px; }
+  .closer { padding: 32px 0 40px; }
+  .closer p { margin-bottom: 20px; }
+}
+@media (max-width: 720px) {
+  .lede { font-size: 16px; line-height: 1.5; }
+  .band-head p, .controls-limit, .need p, .closer p { font-size: 15px; line-height: 1.5; }
+  .hero-inner .hero-shot { width: min(150px, 48vw); }
+}
+@media (max-width: 720px) {
+  h1 { font-size: 31px; margin-bottom: 14px; }
+  .hero-inner .cta-row { margin-bottom: 20px; }
+  .facts { gap: 8px; }
+  .hero-shot figcaption { margin-top: 6px; font-size: 11.5px; }
+  .closer h2 { margin-bottom: 12px; }
+  footer { padding: 22px 0 26px; }
+}
+@media (max-width: 720px) {
+  section.band { padding: 24px 0; }
+  .band-head h2, .closer h2 { font-size: 24px; line-height: 1.18; }
+}

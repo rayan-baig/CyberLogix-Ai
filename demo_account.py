@@ -384,7 +384,9 @@ def seed(now: Optional[datetime] = None, password: Optional[str] = None,
 
     # A signed contract, its first month billed, and paid.
     sub = STORE.create_subscription(
-        tenant=tenant, term_years=1, escalator_percent=5.0, annual_prepay=False,
+        # A one-year term has no yearly rise (the pricing page: only a term
+        # longer than a year rises), so none is signed (3.62.0).
+        tenant=tenant, term_years=1, escalator_percent=0.0, annual_prepay=False,
         add_ons=[], purchase_order="JV-PO-1042", auto_renew=True,
         signed_by=OWNER[0], started_at=now - timedelta(days=DAYS + 1))
     invoice = bill_period(tenant, sub, 0)
@@ -397,7 +399,7 @@ def seed(now: Optional[datetime] = None, password: Optional[str] = None,
     # term that began a week ago and an alert closed days before.
     for actor, role, action, detail, at in (
             (f"{owner.full_name} <{owner.email}>", "owner", "contract.signed",
-             "1-year term, prices rise 5% a year, monthly.", sub.started_at),
+             "1-year term, the same price all year, monthly.", sub.started_at),
             (who, "operator", "incident.resolved", f"{incident.incident_id} on {HANDLED}.",
              incident.resolved_at)):
         entry = STORE.record_audit(tid, actor, role, action, detail)

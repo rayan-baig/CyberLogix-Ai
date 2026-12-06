@@ -1439,8 +1439,9 @@ def sign(
         tenant,
         operator,
         "contract.signed",
-        f"{sub.term_years}-year term, prices rise {sub.escalator_percent:g}% a year, "
-        f"{'yearly' if sub.annual_prepay else 'monthly'}.",
+        (f"{sub.term_years}-year term, prices rise {sub.yearly_rise_percent:g}% a year, "
+         if sub.yearly_rise_percent else f"{sub.term_years}-year term, the same price each year, ")
+        + f"{'yearly' if sub.annual_prepay else 'monthly'}.",
     )
     from pricing import CANCELLATION_RULE
 
@@ -2113,7 +2114,7 @@ def pipeline(tenant: Tenant = Depends(require_tenant_any_state)):
                     "monthly_usd": round(base * (next_mult - now_mult), 2),
                     "annual_usd": round(base * (next_mult - now_mult) * 12, 2),
                     "why": (
-                        f"Already signed: {sub.escalator_percent:g}% applies "
+                        f"Already signed: {sub.yearly_rise_percent:g}% applies "
                         f"from {iso(sub.period_start(next_year_index))}."
                     ),
                 }

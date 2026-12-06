@@ -239,7 +239,8 @@ def test_money_says_what_the_contract_really_does():
     # Pilot says the same.
     # "canceling", in US spelling, since 3.44.0.
     assert "A signed term sets your price and renews by itself, but canceling still stops the bills" in PILOT
-    assert "a signed term's price rises 5% a year after its first year" in PILOT
+    # 3.62.0: the published rule, a term longer than a year rises.
+    assert "a signed term longer than a year rises 5% a year after its first year" in PILOT
 
 
 def test_plain_words_on_setup_and_proof():

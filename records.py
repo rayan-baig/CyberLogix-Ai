@@ -2176,16 +2176,27 @@ class Subscription:
         """Which year of the term period `index` falls in, 1-based."""
         return (index * self.months_per_period) // 12 + 1
 
+    @property
+    def yearly_rise_percent(self) -> float:
+        """The yearly rise this agreement really carries.
+
+        The published rule (the pricing page): "A term longer than a year
+        rises 5% a year." A one-year term has no yearly rise, whatever
+        escalator it was signed with, so it renews at the price it ran at
+        (3.62.0: the demo's one-year term rose 5% on renewal).
+        """
+        return float(self.escalator_percent) if self.term_years > 1 else 0.0
+
     def rate_multiplier(self, index: int) -> float:
         """The escalator, compounded to the contract year of this period.
 
         Year one is 1.0 — an escalator that applied on day one would be a
         price rise, not an escalator, and the customer signed the year-one
-        number.
+        number. Only a term longer than a year rises (yearly_rise_percent).
         """
         return round(
             self.carried_multiplier
-            * (1 + self.escalator_percent / 100.0) ** (self.contract_year(index) - 1),
+            * (1 + self.yearly_rise_percent / 100.0) ** (self.contract_year(index) - 1),
             6,
         )
 
@@ -2288,6 +2299,8 @@ class Subscription:
         row.update(
             {
                 "status": "active" if self.active else "cancelled",
+                # The rise that really applies: none on a one-year term.
+                "yearly_rise_percent": self.yearly_rise_percent,
                 "billing_interval": (
                     "annual" if self.annual_prepay else "monthly"
                 ),
