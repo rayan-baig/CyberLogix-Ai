@@ -208,10 +208,21 @@ def test_the_demo_is_watched_from_its_first_reading_with_no_made_up_gaps(demo):
 def test_the_proof_report_reads_a_full_week_for_each_unit(demo):
     tenant = STORE.get_tenant(demo["tenant_id"])
     first = min(r.recorded_at for r in STORE.readings_for(demo_account.HANDLED, complete=True))
-    month = date(first.year, first.month, 1)
+    now = utc_now()
+    import oncall
+    zone = oncall.zone(proofreports._zone_name(tenant, None))
+
+    def span(month):
+        # The demo's week, within one calendar month: in the first days of
+        # a month it starts in the month before (3.59.0: this failed from
+        # the 1st to the 6th, counting hours after the month had ended).
+        nxt = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+        start, end = max(first, proofreports._at(month, zone)), min(now, proofreports._at(nxt, zone))
+        return (end - start).total_seconds() / 3600
+
+    month = max((date(first.year, first.month, 1), date(now.year, now.month, 1)), key=span)
     report = proofreports.build(tenant, None, month)
-    in_month = max(first, proofreports._at(month))
-    hours = (utc_now() - in_month).total_seconds() / 3600
+    hours = span(month)
     assert hours > 24
     assert len(report["sensors"]) == len(demo_account.UNITS)
     for unit in report["sensors"]:
@@ -302,7 +313,8 @@ def test_one_date_style_on_the_team_tab_the_agreement_and_the_pause(demo, api):
 
 
 def test_whole_dollars_beside_whole_dollar_prices_and_readings_with_their_tenth():
-    assert '" — $" + Math.round(yearly).toLocaleString() + " a year"' in CONSOLE_JS
+    # 3.59.0: the add-ons are named, never totalled.
+    assert "Math.round(yearly).toLocaleString()" not in CONSOLE_JS
     assert "Number.isInteger(reward)" in CONSOLE_JS
     timeline = _function(CONSOLE_JS, "incidentTimeline")
     assert '"Worst so far"}: ${oneDecimal(peak)}${u}' in timeline
@@ -312,8 +324,8 @@ def test_whole_dollars_beside_whole_dollar_prices_and_readings_with_their_tenth(
 def test_the_agreement_table_stays_inside_its_card_and_the_hero_lines_match():
     assert '<div class="term-scroll"><table class="term-table">' in CONSOLE_JS
     assert ".term-scroll { max-width: 100%; overflow-x: auto; }" in THEME
-    assert "A freezer fails at two." in (STATIC / "signup.html").read_text()
-    assert "A fridge fails at two" not in (STATIC / "signup.html").read_text()
+    # 3.59.0: sign-up no longer repeats the landing page's headline.
+    assert "fails at two" not in (STATIC / "signup.html").read_text()
     assert "A freezer fails at two." in (STATIC / "index.html").read_text()
 
 

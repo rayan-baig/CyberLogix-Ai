@@ -733,7 +733,9 @@ function heldWords(unit) {
   const value = cold ? unit.danger_below_display : unit.danger_above_display;
   const limit = value != null ? `${cold ? "under" : "over"} ${value}°${scale}` : "out of range";
   const at = c.alert_at ? CLXWords.clock(c.alert_at) : "";
-  const temp = c.temperature_display != null ? `${c.temperature_display}°${scale}` : "";
+  // 3.59.0: the reading its card shows, so the headline and the card can't disagree.
+  const reading = unit.last_temperature_display != null ? unit.last_temperature_display : c.temperature_display;
+  const temp = reading != null ? `${reading}°${scale}` : "";
   const who = c.closed_by ? CLXWords.person(null, c.closed_by) : "";
   const when = c.closed_at ? ` at ${CLXWords.clock(c.closed_at)}` : "";
   const how = who ? ` (${who} closed it by hand${when})` : when ? ` (closed by hand${when})` : "";

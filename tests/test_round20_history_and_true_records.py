@@ -113,8 +113,10 @@ def test_new_and_old_proof_reports_still_check_as_genuine(api, cafe):
 
 def test_an_alert_that_came_back_by_itself_is_back_to_normal(demo):
     tenant = STORE.get_tenant(demo["tenant_id"])
-    first = min(r.recorded_at for r in STORE.readings_for(demo_account.HANDLED, complete=True))
-    report = proofreports.build(tenant, None, date(first.year, first.month, 1))
+    # The month the handled alert opened in (3.59.0: the month of the
+    # demo's first reading missed it in a month's first days).
+    opened = next(i for i in STORE.incidents_for(demo["tenant_id"]) if i.sensor_id == demo_account.HANDLED).opened_at
+    report = proofreports.build(tenant, None, date(opened.year, opened.month, 1))
     handled = next(a for a in report["alerts"] if a.get("closed_at"))
     assert handled["closed_how"] in ("by_hand", "on_its_own")
     assert "closed_at_temperature" not in handled

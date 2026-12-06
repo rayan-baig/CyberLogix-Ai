@@ -105,7 +105,8 @@ def test_the_money_tab_reads_plan_bill_then_the_rest():
     assert order == sorted(order)
     opp = _function(CONSOLE_JS, "opportunities")
     assert '<details class="addons u-mt-14">' in opp and "</details>`;" in opp
-    assert "<summary class=\"card-note\">Add-ons" in opp
+    # 3.59.0: "Optional add-ons", named, not totalled.
+    assert "<summary class=\"card-note\">Optional add-ons" in opp
 
 
 def test_the_changelog_says_3_48_0():

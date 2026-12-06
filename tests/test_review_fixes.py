@@ -419,7 +419,7 @@ def test_the_landing_page_has_a_phone_menu_and_shows_without_scrolling():
 
 def test_the_small_wording(api):
     assert "Claim a seat" not in api.get("/help/sensors").text
-    assert "Nobody finds out until seven" in (STATIC / "signup.html").read_text(encoding="utf-8")
+    assert "Nobody finds out until <em>seven</em>" in (STATIC / "index.html").read_text(encoding="utf-8")
 
 
 def test_the_operator_page_is_not_an_app_shortcut():

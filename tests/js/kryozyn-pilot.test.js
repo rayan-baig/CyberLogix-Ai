@@ -2177,7 +2177,7 @@ const ADVERSARIAL = [
   ["how is this better than a cheap fridge thermometer", "versus"], ["what does kryozyn do", "what"], ["how does it work", "what"],
   ["what is this", "what|miss"], ["hi", "hello"], ["hello there", "hello"],
   ["what's the insurance pack", "pack"], ["will my insurer accept this", "pack"],
-  ["can it help me make an insurance claim after a power cut", "pack"], ["can i get my insurance cheaper with this", "pack|miss"],
+  ["can it help me make an insurance claim after a power cut", "pack"], ["can i get my insurance cheaper with this", "premium"],
   // Not ours to answer: the honest note, never a guess.
   ["thanks", "miss"], ["ok", "miss"], ["lol", "miss"], ["What's the weather tomorrow?", "miss"], ["can you write me a menu", "miss"],
   ["how do I cook a turkey safely", "miss"], ["what's the best chicken recipe", "miss"], ["do you have a phone number I can call", "miss|human"],
@@ -2188,7 +2188,7 @@ const ADVERSARIAL = [
   ["can you recommend a fridge repair company", "miss"], ["what fridge should I buy for my restaurant", "miss"],
   ["is it ok to keep raw chicken above cooked food", "miss"], ["how long can food stay out of the fridge", "food|miss"],
   ["is it safe to refreeze thawed meat", "miss|food"], ["do I need a thermometer in every fridge by law", "miss|log|haccp|sensors"],
-  ["can it post to slack", "miss"], ["do you integrate with toast pos", "miss"], ["is there an api", "miss"],
+  ["can it post to slack", "slack"], ["do you integrate with toast pos", "miss"], ["is there an api", "miss"],
   ["how do I log out", "miss"], ["what can a viewer do", plus("miss|addlogin", "roles", true)], ["is the food truck generator a problem", "power|cafe|miss"],
   ["how do I change my password", plus({ v: "password", o: "miss", t: "miss" }, "pwchange", true)], ["I forgot my password", { v: "password", o: "pwchange", t: "pwchange" }], // 3.54.0: signed in, how to get back in (was the note).
   ["how do I sign in", { v: "signin", o: "miss", t: "miss" }],
@@ -2297,7 +2297,7 @@ const ADVERSARIAL = [
   ["delete the test fridge I added", "removeunit"], ["I added the wrong freezer by mistake", "removeunit|miss"],
   ["whats the sensor battery level", "battery"], ["how long does a sensor last", "battery|sensors|miss"],
   ["do I need to keep paper records as well", "log|haccp"], ["what records does the inspector want", "log|haccp"],
-  ["will this lower my insurance premium", "pack|miss"], ["how do I prove to my insurer the fridge was fine", "pack"],
+  ["will this lower my insurance premium", "premium"], ["how do I prove to my insurer the fridge was fine", "pack"],
   ["where is the bill", { v: "miss|price", o: "bill", t: "bill" }], ["upgrade to growth", "plan|miss|planchange"],
   ["how do I switch plans", "plan|miss|bill|planchange"], ["can I downgrade", "plan|miss|cancel|planchange"],
   ["the alert says too cold, what do I do", { v: "alarm|warm|miss", o: "alarm|alert", t: "alarm|alert" }],

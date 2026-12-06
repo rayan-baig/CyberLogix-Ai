@@ -325,9 +325,14 @@ def _who_is_alerted(tenant: Tenant, site_id: Optional[str],
     Morgan Hale", the person whose turn it was.
     """
     import oncall
+    from notifications import delivery_ready
 
     now = now or utc_now()
     calls = bool(tenant.entitlements().get("voice_escalation"))
+    # 3.59.0: what is switched on here, not only what the plan includes. A
+    # report made where texts and calls are off said "After 10 minutes ...
+    # a phone call" though nothing would ring; it now says they are off.
+    live = delivery_ready()
     roster = [c for c in STORE.contacts_for(tenant.tenant_id) if c.active]
     if site_id:
         roster = [c for c in roster if c.site_id in (None, site_id)]
@@ -385,6 +390,12 @@ def _who_is_alerted(tenant: Tenant, site_id: Optional[str],
                  for role, count in sorted(team.items(), key=lambda kv: kv[0])
                  if role in _TEAM_WORDS],
         "calls": calls,
+        "live": live,
+        "off_note": (None if live else
+                     "Texts and phone calls are switched off on this server, so when "
+                     "this report was made none of the steps below would run: an "
+                     "alert showed in the console only. The steps are what happens "
+                     "once they are switched on."),
         "rotation": rota,
         "rule": (("Whoever is on call gets a text at once: the on-call "
                   "rotation decides who, and it changes at each handover. "

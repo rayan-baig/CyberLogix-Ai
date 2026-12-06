@@ -183,7 +183,9 @@ function render(seen) {
   const team = who.team.length
     ? `<p class="para">People who can sign in and acknowledge: ${who.team.map(
         (t) => `${esc(t.role)}: ${esc(t.count)}`).join(", ")}.</p>` : "";
-  $("alerted").innerHTML = `${roster}<p class="para">${esc(who.rule)}</p>${team}`;
+  // 3.59.0: texts and calls switched off where the report was made, said before the steps.
+  const off = who.off_note ? `<p class="para warn">${esc(who.off_note)}</p>` : "";
+  $("alerted").innerHTML = `${off}${roster}<p class="para">${esc(who.rule)}</p>${team}`;
 
   $("how").textContent = r.how_measured;
   if (r.coverage.note) {

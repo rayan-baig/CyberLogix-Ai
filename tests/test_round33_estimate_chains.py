@@ -524,6 +524,27 @@ def test_the_owners_own_questions():
     assert "one number" in said[6]["text"]
 
 
+def test_round36_an_owners_change_said_with_a_tax_edits_the_owners_counts():
+    """3.59.0: "add a 4th site with 12 fridges, with 8.25% sales tax" on the
+    demo owner's page was "Your bill, $447 a month, plus 8.25% tax": the 12
+    and the 4th site were dropped. A change said beside a tax now goes
+    through the same editor as one said without it."""
+    cases = [
+        ("o", "add a 4th site with 12 fridges, with 8.25% sales tax", OWNER + [12], 8.25),
+        ("o", "add 4 fridges at harbourside plus 10% tax", [7, 11, 6], 10),
+        ("o", "if we opened a 4th site with 14 fridges, with 20% vat", OWNER + [14], 20),
+        ("o", "add a site with 3 fridges, with 7% sales tax", OWNER + [3], 7),
+        ("y", "add a site with 11 fridges, with 6.5% tax", OWNER + [11], 6.5),
+    ]
+    answers = _ask([{"at": at, "turns": [words]} for at, words, _, _ in cases])
+    assert figure(OWNER + [12], tax=8.25) == "$677.65 a month"
+    for (at, words, counts, rate), (said,) in zip(cases, answers):
+        head = lead(said["text"])
+        assert figure(counts, tax=rate) in head, (words, head)
+        assert "Your bill" not in head, (words, head)
+    assert "calc=7,7,6,12" in answers[0][0]["text"]
+
+
 def test_the_version_is_3_56_0():
     # Its own entry only: later rounds move VERSION on.
     assert "## 3.56.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

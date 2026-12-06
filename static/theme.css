@@ -1181,6 +1181,19 @@ body.acct-small .nav .status-line { display: none; }
   #fleet-card .card-head .card-title { flex: 1 1 100%; }
   #fleet-card .card-head .nav-spacer { display: none; }
 }
+/* The tiles in two lines on a phone (3.59.0), every figure behind "All figures". */
+.tiles-sum { display: none; }
+@media (max-width: 720px) {
+  .tiles-sum:not([hidden]) {
+    display: flex; align-items: center; gap: 10px; margin: 0 0 12px;
+    padding: 9px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  }
+  .tiles-sum-text { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+  .tiles-sum-text b { color: var(--ink); font-weight: 650; }
+  .tiles-sum-text .bad { color: var(--critical, #f87171); }
+  .tiles-sum-btn { flex: none; }
+  .tiles-sum:not([hidden]) + #tiles:not(.tiles-open) { display: none; }
+}
 /* At 360px and under (3.45.0) a tile's few words go under its figure:
    beside it, "32" left "out of range" a column one word wide, so it read
    "32 / out / of / range" down the tile. */
@@ -1297,6 +1310,7 @@ tr[tabindex]:focus-visible {
 }
 .issued-actions { display: flex; gap: 8px; }
 .issued-note { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.issued-once { margin: 4px 0 8px; font-weight: 700; font-size: 14px; color: var(--warning); }
 
 /* --- what breaks next, and what could be claimed --------------------
    The summary tile has always said "N projected to breach" and there was
@@ -1528,6 +1542,11 @@ body[data-stale] #offline-banner {
     padding-bottom: 2px;
   }
   .f-tabs::-webkit-scrollbar { display: none; }
+  /* 3.59.0: more tabs past the edge fade out, so the row plainly scrolls. */
+  .f-tabs.more-right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+  }
   .f-tab, .f-more { flex: none; }
   .f-more { padding: 8px 12px; font-size: 13px; min-height: 36px; }
 }
