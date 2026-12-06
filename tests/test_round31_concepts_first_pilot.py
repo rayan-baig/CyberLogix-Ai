@@ -55,4 +55,7 @@ def test_the_longest_country_fits_the_signup_form_at_320px():
     assert ".card { padding: 22px 14px; }" in block
     assert ".phone-row select { padding-left: 10px; padding-right: 8px; }" in block
     narrow = phone.split("@media (max-width: 360px) {", 1)[1].split("\n}", 1)[0]
-    assert ".wrap { padding: 0 16px; }" in narrow
+    # 3.64.0: the page keeps its 34px phone gutter (and .shell's top padding) down to 320px; there the card and
+    # the country box give back a little more side padding instead.
+    assert ".card { padding-left: 10px; padding-right: 10px; }" in narrow
+    assert ".phone-row select { padding-left: 8px; padding-right: 6px; }" in narrow

@@ -20,19 +20,14 @@ fixes of the round (the phone tabs, the Team rows, the eyebrow, the
 landing page).
 """
 
-import json
 import random
 import re
-import shutil
-import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import pytest
-
 import pricing
 import tests.test_round13_dialogs_fit as R13
-from tests.test_round33_estimate_chains import HARNESS, lead, money, taxed
+from tests.test_round33_estimate_chains import lead, money, run_convs, taxed
 from tests.test_round35_invariants import PH, R, figure, monthly
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,12 +69,7 @@ const convs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 
 
 def _ask(convs):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    done = subprocess.run([node, "-e", RUNNER, str(HARNESS)], input=json.dumps(convs), capture_output=True, text=True, timeout=900)
-    assert done.returncode == 0, done.stderr[-2000:]
-    return json.loads(done.stdout)
+    return run_convs(RUNNER, convs, timeout=900)
 
 
 def ask1(at, *turns):

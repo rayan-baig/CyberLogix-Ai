@@ -161,8 +161,18 @@ footer a:hover, footer a:focus-visible { color: var(--ink); }
   .card { padding: 22px 14px; }
   .phone-row select { padding-left: 10px; padding-right: 8px; }
 }
+/* 3.64.0: the side gutter on a phone is the other pages' 34px (pricing,
+   help, the home page), and only the sides: "padding: 0 16px" here also
+   took .shell's top padding away, so at 320px the headline sat on the
+   header's bottom edge. */
+@media (max-width: 720px) {
+  .wrap.shell { padding-left: 34px; padding-right: 34px; }
+}
+/* With that gutter, at 320px the card and the country box give back a
+   little more side padding, so "+971 United Arab Emirates" still fits. */
 @media (max-width: 360px) {
-  .wrap { padding: 0 16px; }
+  .card { padding-left: 10px; padding-right: 10px; }
+  .phone-row select { padding-left: 8px; padding-right: 6px; }
 }
 #phone-hint.is-bad { color: var(--warning, #f59e0b); }
 #phone-hint.is-good { color: var(--ink-2, inherit); }

@@ -599,5 +599,5 @@ def test_many_of_a_quote_trade_and_the_words_that_are_not_a_business():
 
 
 def test_the_version_is_3_63_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.63.0"
+    # 3.64.0 moved VERSION on; the 3.63.0 entry stays in the changelog.
     assert "## 3.63.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
