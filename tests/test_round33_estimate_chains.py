@@ -17,9 +17,11 @@ reviewer's own five, and the other fixes of the round.
 """
 
 import json
+import os
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
@@ -90,13 +92,32 @@ def figure(counts, yearly=False, tax=None):
     return f"{money(v)} a {'year' if yearly else 'month'}"
 
 
-def _ask(convs):
+def run_convs(runner, convs, timeout=900):
+    """Each conversation in a fresh page, as `runner` asks them; a long list in up to four node processes at once.
+
+    3.64.0: every conversation starts from a new page, so the answers are the same in one process or several, in the
+    same order; split over the machine's cores, the long fuzzes take a third of the time.
+    """
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed")
-    done = subprocess.run([node, "-e", RUNNER, str(HARNESS)], input=json.dumps(convs), capture_output=True, text=True, timeout=900)
-    assert done.returncode == 0, done.stderr[-2000:]
-    return json.loads(done.stdout)
+    parts = max(1, min(4, os.cpu_count() or 1, len(convs) // 150))
+    size = -(-len(convs) // parts) if convs else 0
+    chunks = [convs[k:k + size] for k in range(0, len(convs), size)] if parts > 1 else [convs]
+
+    def one(chunk):
+        done = subprocess.run([node, "-e", runner, str(HARNESS)], input=json.dumps(chunk), capture_output=True, text=True, timeout=timeout)
+        assert done.returncode == 0, done.stderr[-2000:]
+        return json.loads(done.stdout)
+
+    if len(chunks) == 1:
+        return one(chunks[0])
+    with ThreadPoolExecutor(max_workers=len(chunks)) as pool:
+        return [said for got in pool.map(one, chunks) for said in got]
+
+
+def _ask(convs):
+    return run_convs(RUNNER, convs)
 
 
 def lead(text):

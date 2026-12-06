@@ -6,6 +6,55 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.64.0 — 2026-12-06
+
+Pilot reads every way a count is said with one reader and uses every
+count it was given or hands off, keeps each trade to its own location,
+reads a business by its head noun, answers more money slang, edits and
+owner questions, and four answers and three screens look better. No
+price, brand, sector or currency has changed.
+
+- **One reader of counts, and every count used.** Digits, number words,
+  "a dozen and a half", "two dozen", "half a dozen", "a brace / pair /
+  trio / score of", "fridges x3", "3x bakeries" are read by one reader
+  that all three of Pilot's readers use; the old number-word list is gone.
+  A last check holds an answer's estimate to the numbers in the question:
+  a count it did not use means a hand-off, never a figure. "A few",
+  "several", "a handful" and "two and a half" hand off, naming the words
+  said. A seeded fuzz of 2,000 messages: every answer is exactly
+  pricing.quote_monthly or a hand-off (2,000 right, none wrong).
+- **Mixed trades.** Each clause keeps its own trade ("my clinic has four
+  fridges, and the café downstairs has 2" is $348, was two pharmacies),
+  and "bolt on / throw in / tack on / add a <trade> with N" adds a location
+  of that trade ("a café with 4 fridges", then "bolt on a chemist's with
+  11" is $363, was $313 with the chemist priced as a café). Fuzzes of 300
+  two- and three-clause messages and 150 add-a-trade chains: none wrong.
+- **The head noun first.** "a museum café", "a hospital canteen", "a care
+  home kitchen", "a cooking school kitchen" are food; "a hospital
+  pharmacy" is a pharmacy; "a bakery warehouse", "an ice cream
+  distributor" are not food; IVF, embryology, stem cell and specimen signs
+  get a quote. A new business is never priced as the one before (a
+  poutine shop, then "pharmacy, 4 fridges, paid annually, with 5% GST" is
+  $2,089.50). A fuzz of 400 head-noun combinations: none wrong.
+- **Plain misses.** "in one go for 12 months?", "12 months up front?";
+  "the remaining ones get 2 more each", "2 more fridges at each", "they
+  each get 2 fewer" (was two more locations, or every location set to 2);
+  another currency mid-chain is "No: prices are in US dollars", never
+  "Yes"; German "mit je 4 Kühlgeräten", "noch eine Filiale", "seit wann
+  sind wir Kunde"; a German article is not part of a business's name; the
+  owner's "roll over", "customers since", "when did we join", "grand total
+  so far", "who is on call after Priya", "year 3 if we signed for 3 years"
+  ($492.82 on the demo), and the warmest or coldest a unit got.
+- **The looks.** The Pilot button keeps off the Money tab's agreement card
+  at 1280px and the home page's headline at 320px. Sign-up at 320px keeps
+  the gap under the header and the other pages' 34px side margins. The
+  add-sensor form has room for its "FRIDGE OR FREEZER?" label. The
+  retention, GDPR and close-account answers are about 30% shorter (688,
+  863 and 829 characters to 492, 627 and 570), and the trial-end answer
+  starts with what happens when the trial ends.
+- **Tests.** The long fuzz tests run their conversations in up to four
+  node processes at once, in the same order and with the same checks.
+
 ## 3.63.0 — 2026-12-06
 
 Pilot gives a flat plan price only to a business the sector data prices

@@ -1936,6 +1936,9 @@ body.wall #rotation-form, body.wall #quiet-form { display: none !important; }
 
 /* The add form: the trade said in a line, the rare fields folded. */
 .add-trade { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; margin: 0 0 14px; }
+/* 3.64.0: the price line under the trade gives the next label room: at
+   375px "FRIDGE OR FREEZER?" sat right under "Growth is $149 / location." */
+#add-vertical-price { margin: 0 0 16px; }
 .add-adv { margin: 4px 0 14px; }
 .add-adv > summary { cursor: pointer; color: var(--muted); font-size: 13.5px; padding: 6px 0; }
 .add-adv[open] > summary { margin-bottom: 10px; }

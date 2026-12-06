@@ -2414,7 +2414,7 @@ const ROUND20 = [
   ["Was the walk-in cooler alert closed?", "week"], ["when was the last alert", "week"],
   ["Did someone answer the Old Mill alert?", "alert|week"], ["who was on call when the freezer alarmed on thursday", "week|oncall"],
   ["what happened with the alarm on sunday morning", "week"], ["were there any problems last month", "week|log|miss"],
-  ["how warm did the ice-cream freezer get yesterday", "week|miss"], ["highest temperature the bakery fridge hit this week", "week|miss"],
+  ["how warm did the ice-cream freezer get yesterday", "week|miss|dayextreme"], ["highest temperature the bakery fridge hit this week", "week|miss"],
   ["did texts go out for the wednesday alert", "week|delivery"], ["Was Morgan the one who answered on Wednesday?", "week"],
   ["who closed the alert yesterday", "week"], ["did we throw food away after the last alert", "week|lossnote|foodrecord"],
   ["how quickly did we respond to alerts this week", "week"], ["Was the Harbourside bar fridge alarm handled?", "week"],

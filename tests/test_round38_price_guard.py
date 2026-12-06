@@ -24,18 +24,15 @@ each turn held to pricing.quote_monthly with tax and yearly applied, or a
 hand-off. Zero wrong prices. Fixed seeds keep it the same on every run.
 """
 
-import json
 import random
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
 import pricing
 from domain import PLAN_TIERS
-from tests.test_round33_estimate_chains import HARNESS, money, taxed
+from tests.test_round33_estimate_chains import money, run_convs, taxed
 
 ROOT = Path(__file__).resolve().parent.parent
 PILOT = (ROOT / "static" / "pilot-kryozyn.js").read_text()
@@ -67,12 +64,7 @@ const convs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 
 
 def ask(convs):
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is not installed")
-    done = subprocess.run([node, "-e", RUNNER, str(HARNESS)], input=json.dumps(convs), capture_output=True, text=True, timeout=1500)
-    assert done.returncode == 0, done.stderr[-2000:]
-    return json.loads(done.stdout)
+    return run_convs(RUNNER, convs, timeout=1500)
 
 
 def lead(text):
