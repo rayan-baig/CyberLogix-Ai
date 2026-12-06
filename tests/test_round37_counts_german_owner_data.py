@@ -296,7 +296,12 @@ def test_a_count_of_places_that_could_not_be_read_is_handed_off_not_dropped():
     got = _ask([{"at": "v", "turns": [q]} for q in asks])
     for q, (said,) in zip(asks, got):
         n, m = [int(x) for x in re.findall(r"\d+", q)]
+        noun = q.split()[3]
         head = lead(said["text"])
+        # 3.63.0: a business Pilot can't place ("glorbs") is asked which kind it is, never priced flat (round 40).
+        if noun == "glorbs":
+            assert head.startswith("**Which kind of business is the glorbs?**") and "$" not in head, (q, head)
+            continue
         assert HANDOFF.search(head) or f"{money(monthly([m] * n))} a month" in head, (q, head)
 
 

@@ -383,8 +383,3 @@ def test_the_landing_page_at_320px_is_at_most_4300px_with_its_key_bands(browser,
             assert page.evaluate(f"(() => {{ const e = document.querySelector('{sel}'); return !!e && e.getBoundingClientRect().height > 40; }})()"), sel
     finally:
         ctx.close()
-
-
-def test_the_version_is_3_62_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.62.0"
-    assert "## 3.62.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text()
