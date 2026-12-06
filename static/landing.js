@@ -55,17 +55,25 @@ async function paintPlans() {
     const body = await res.json();
     const plans = body.plans || [];
     // Each plan's own lines, from pricing.plan_features: what it gives and
-    // what it does not, so no two cards read the same.
-    grid.innerHTML = plans.map(p => `
+    // what it does not, so no two cards read the same. The price line comes
+    // first, and a feature line that says the same price again is left out
+    // (Starter's flat monthly price was there twice, the trial's "Free" too).
+    grid.innerHTML = plans.map(p => {
+      const feats = p.features || [];
+      const free = feats.find(f => /^Free\b/.test(f));
+      let price = "Priced by the rate card";
+      let figure = null;
+      if (p.monthly_usd != null) { figure = money(p.monthly_usd); price = `${figure} a month, flat`; }
+      else if (p.plan === "trial") { figure = "Free"; price = free || "Free"; }
+      else if (p.per_location_usd != null) { figure = money(p.per_location_usd); price = `${figure} a location a month`; }
+      const lines = feats.filter(f => f !== price && !(figure && new RegExp(`(^|[^\\d.,])${figure.replace(/[$]/g, "\\$")}(?![\\d.,])`).test(f)));
+      return `
       <article class="plan" data-featured="${p.plan === "growth" ? "yes" : "no"}">
         <div>
           <div class="plan-name">${esc(p.name)}</div>
-          ${p.monthly_usd != null
-            ? `<div class="plan-price">${money(p.monthly_usd)} a month, flat</div>`
-            : p.plan === "trial" ? `<div class="plan-price">Free</div>`
-              : `<div class="plan-price">Priced by the rate card</div>`}
+          <div class="plan-price">${esc(price)}</div>
         </div>
-        <ul>${(p.features || []).map(f => `<li${/^No /.test(f) ? ' data-has="no"' : ""}>${esc(f)}</li>`).join("")}</ul>
+        <ul>${lines.map(f => `<li${/^No /.test(f) ? ' data-has="no"' : ""}>${esc(f)}</li>`).join("")}</ul>
         <!-- Every one of these starts a trial -- signup cannot hand out a
              paid plan, and should not -- so none of them may promise one.
              "Start on Enterprise" used to produce a 14-day, 5-sensor trial
@@ -74,7 +82,8 @@ async function paintPlans() {
            href="/signup">${p.plan === "trial"
              ? "Start the free trial"
              : "Start free, then move to " + esc(p.name)}</a>
-      </article>`).join("");
+      </article>`;
+    }).join("");
     const addons = document.getElementById("plans-addons");
     if (addons && body.add_ons) addons.textContent = body.add_ons;
   } catch (err) {

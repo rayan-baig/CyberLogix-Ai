@@ -326,6 +326,36 @@ def plain_temperature(fahrenheit: Optional[float], unit: str = "F") -> str:
     return f"{value:g}°{unit}" if float(value).is_integer() else f"{value}°{unit}"
 
 
+def display_limit(fahrenheit: Optional[float], unit: str) -> Optional[float]:
+    """A limit in the account's unit, rounded the way a person sets one.
+
+    A reading keeps its decimals; a limit is a figure somebody chose, and
+    is never shown to two decimals. A freezer's limit set as a whole number
+    of degrees Fahrenheit (the food freezer's 10°F) reads as a whole number
+    of degrees Celsius, -12°C and not -12.22°C: a fifth of a degree means
+    nothing at a freezer's temperature. Any other limit keeps one decimal,
+    because at a fridge's it can: a vaccine fridge's 36°F to 46°F is 2.2°C
+    to 7.8°C, inside the 2°C to 8°C it is kept to, and says so.
+    """
+    if fahrenheit is None:
+        return None
+    if unit != "C":
+        return round(fahrenheit, 1)
+    celsius = (fahrenheit - 32.0) * 5.0 / 9.0
+    if celsius < 0 and abs(fahrenheit - round(fahrenheit)) < 0.005:
+        return float(round(celsius))
+    shown = round(celsius, 1)
+    return 0.0 if shown == 0 else shown
+
+
+def limit_temperature(fahrenheit: Optional[float], unit: str = "F") -> str:
+    """A limit written the way a person sets one: "-12°C", "41°F" (display_limit)."""
+    value = display_limit(fahrenheit, unit)
+    if value is None:
+        return "not set"
+    return f"{value:g}°{unit}"
+
+
 _WRITTEN_TEMPERATURE = re.compile(r"(-?\d+(?:\.\d+)?)°([FC])\b")
 
 
@@ -731,12 +761,12 @@ def evaluate_breach(
     if above is not None and temperature > above:
         return (
             f"Too warm: {plain_temperature(temperature, unit)} "
-            f"(limit {plain_temperature(above, unit)})."
+            f"(limit {limit_temperature(above, unit)})."
         )
     if below is not None and temperature < below:
         return (
             f"Too cold: {plain_temperature(temperature, unit)} "
-            f"(limit {plain_temperature(below, unit)})."
+            f"(limit {limit_temperature(below, unit)})."
         )
     return None
 

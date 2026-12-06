@@ -328,7 +328,7 @@ def repair_signal(sensor: Sensor, forecast: Optional[Dict[str, Any]] = None,
     offers nothing.
     """
     from forecaster import forecast_sensor
-    from store import format_temperature
+    from store import format_temperature, limit_temperature
 
     f = forecast if forecast is not None else forecast_sensor(sensor.sensor_id, 12.0)
     above, _below = sensor.bounds()
@@ -336,7 +336,7 @@ def repair_signal(sensor: Sensor, forecast: Optional[Dict[str, Any]] = None,
         return None
     shape = f.get("pattern") or {}
     now_reading = f.get("current_temperature")
-    limit = format_temperature(above, unit)
+    limit = limit_temperature(above, unit)
     # "Failing" (3.28.0) only after more than one warm spell, and never
     # once the unit came back down and somebody marked it fixed: one warm
     # night that was dealt with is not a failing unit. A unit that came back

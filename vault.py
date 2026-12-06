@@ -42,6 +42,7 @@ from store import (
     STORE,
     Reading,
     Tenant,
+    display_limit,
     display_temperature,
     iso,
     utc_now,
@@ -230,8 +231,8 @@ def attest_sensor(
         "industry": profile["name"],
         "asset_noun": profile["asset_noun"],
         "safe_band": {
-            "above": display_temperature(above, unit),
-            "below": display_temperature(below, unit),
+            "above": display_limit(above, unit),
+            "below": display_limit(below, unit),
             "unit": unit,
         },
         "period_start": iso(readings[0].recorded_at) if readings else None,

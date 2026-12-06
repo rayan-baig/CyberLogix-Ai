@@ -106,7 +106,7 @@ const ROUND32 = [
   ["and with 12 each?", BUY(Q), /\b48\b[^$]*\$716\b/, "H"],
   ["what about 5 of them", BUY(Q), /\$820\.50/, "H"],
   ["what limit should a fridge be at in celsius", "limits", /5°C/],
-  ["and for a freezer?", "limits|limitnow", /-12\.2°C/, "H"],
+  ["and for a freezer?", "limits|limitnow", /-12°C/, "H"],
   ["what's the fridge limit", VIS("limits"), /41°F/],
   ["and a freezer?", VIS("limits|limitnow"), /10°F/, "H"],
   // G. A concept route needs its concept.
@@ -333,7 +333,7 @@ const ROUND32 = [
   ["what if we add 3 fridges at old mill", OY(Q), /\$447\b/, "H"],
   ["and 8 more there?", OY(Q), /\$552\b/, "H"],
   ["what's the fridge limit in celsius", { g: "limits|limitnow", t: "limits|limitnow" }, /5°C/],
-  ["and a freezer's?", { g: "limits|limitnow", t: "limits|limitnow" }, /-12\.2°C/, "H"],
+  ["and a freezer's?", { g: "limits|limitnow", t: "limits|limitnow" }, /-12°C/, "H"],
   // Y. Owner which/most, more.
   ["which location has the most units", OY("sites"), /Commissary|Harbourside/, "H"],
   ["which of our sites has fewest sensors", OY("sites"), /Old Mill/, "H"],
@@ -434,7 +434,7 @@ const UNSEEN32 = [
   ["2 shops one has 3 the other 12, how much", BUY(Q), /\b15\b[^$]*\$328\b/, "H"],
   ["with 20% VAT?", BUY("tax"), /\$393\.60/, "H"],
   ["what limit does a fridge alert at in °C", "limits|limitnow", /5°C/],
-  ["and a freezer", "limits|limitnow", /-12\.2°C/, "H"],
+  ["and a freezer", "limits|limitnow", /-12°C/, "H"],
   ["what's the alert wait for a fridge", "wait|limitnow|speed", /20 minutes/],
   ["and for freezers?", "wait|limitnow|speed", /30 minutes/, "H"],
   // Concepts need their key concept.
@@ -608,7 +608,7 @@ test("3.55.0: the reviewer's repros get their answers, word for word", async () 
     await ask(v, "what limit should a fridge be at in celsius");
     a = await ask(v, "and for a freezer?");
     assert.equal(a.topic, "limits");
-    assert.match(a.text, /^A freezer: under -12\.2°C \(10°F\)\./);
+    assert.match(a.text, /^A freezer: under -12°C \(10°F\)\./);
     // 3. The right topic.
     a = await ask(v, "we run a doggy daycare with a fridge for raw food, can we use it");
     assert.doesNotMatch(a.text, /breast/i);

@@ -430,7 +430,8 @@ UNSEEN = [
     ("R1", "p", "anually please", [8] * 4, R, True, None),
     ("R1", "v", "add 3 restaurants with 8 each", [8] * 7, R, False, None),
     ("R1", "h", "what if one location had 20", [8, 8, 8, 20], R, False, None),
-    ("R1", "s", "what if 2 of them had 12", None, R, False, None),
+    # 3.61.0: two of four alike changed is the same estate whichever two: priced, not handed off.
+    ("R1", "s", "what if 2 of them had 12", [8, 8, 12, 12], R, False, None),
     ("R2", "p", "and if it was a pharmacy", [2], PH, False, None),
     ("R2", "v", "what if it had 9 instead", [9], R, False, None),
     ("R2", "h", "add a second cafe with 6", [2, 6], R, False, None),

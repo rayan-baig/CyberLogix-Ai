@@ -783,7 +783,7 @@ function showSectorExample(vertical) {
   const locField = $("add-loc");
   if (idField) {
     idField.placeholder =
-      `${noun.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}-01`;
+      `${idStem(noun)}-01`;
   }
   if (locField) locField.placeholder = `Main site / ${noun}`;
 }
@@ -7347,11 +7347,21 @@ $("connect").addEventListener("submit", async (event) => {
   }
 });
 
+/* A name made into an id: German letters spelled out first (Küche is KUECHE,
+   Straße STRASSE), other accents dropped, so "Küche Tiefkühler" is
+   KUECHE-TIEFKUEHLER and not K-CHE-TIEFK-HLER. */
+function idStem(text) {
+  return String(text || "")
+    .replace(/Ä/g, "AE").replace(/Ö/g, "OE").replace(/Ü/g, "UE")
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 /* A name for a unit nobody named: the location, made into an id, with a
    short random tail so two kitchens' walk-ins cannot collide. */
 function sensorIdFrom(location) {
-  const stem = location.toUpperCase().replace(/[^A-Z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "").slice(0, 28) || "UNIT";
+  const stem = idStem(location).slice(0, 28).replace(/-+$/g, "") || "UNIT";
   const bytes = new Uint8Array(2);
   crypto.getRandomValues(bytes);
   return `${stem}-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))

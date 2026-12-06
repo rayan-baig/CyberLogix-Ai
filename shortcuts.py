@@ -25,7 +25,7 @@ from auth import optional_operator
 from contracts import require_current
 from gemini import safe_generate
 from store import (
-    INDUSTRY_PROFILES, STORE, Tenant, User, display_temperature, iso,
+    INDUSTRY_PROFILES, STORE, Tenant, User, display_limit, display_temperature, iso,
     resolve_vertical, restate_temperatures, utc_now,
 )
 
@@ -76,8 +76,8 @@ def _evidence(tenant: Tenant, vertical: str, days: int) -> Dict[str, Any]:
                 "max": display_temperature(max(temps), unit) if temps else None,
                 "mean": (display_temperature(sum(temps) / len(temps), unit)
                          if temps else None),
-                "limit_above": display_temperature(above, unit),
-                "limit_below": display_temperature(below, unit),
+                "limit_above": display_limit(above, unit),
+                "limit_below": display_limit(below, unit),
                 "last_seen": iso(sensor.last_seen),
             }
         )

@@ -121,15 +121,16 @@
 </section>
 
 <!-- ============================== HOW =============================== -->
-<section class="band" id="how">
+<section class="band band-how" id="how">
   <div class="wrap">
     <div class="band-head">
       <h2>An alert that can be slept through is not an alert.</h2>
       <p>Most monitoring stops at the message. This keeps going until a
         person says they have it.</p>
     </div>
-    <!-- Folded on a phone, open on a wide screen (landing.js). -->
-    <details class="more" data-open-wide>
+    <!-- Folded, on a wide screen too (3.61.0): the band's heading says it;
+         the four steps are a click away, so the page is shorter. -->
+    <details class="more">
       <summary>How it works, step by step</summary>
     <div class="ladder">
       <div class="rung">
@@ -164,14 +165,10 @@
       </div>
     </div>
     </details>
-  </div>
-</section>
-
-<!-- ========================== WHAT YOU NEED ========================= -->
-<!-- We sell no hardware. The words are sensor_guides.WHAT_YOU_NEED, the
-     same as /pricing and /help/sensors. -->
-<section class="band band-need">
-  <div class="wrap">
+    <!-- ======================== WHAT YOU NEED ======================== -->
+    <!-- We sell no hardware. The words are sensor_guides.WHAT_YOU_NEED, the
+         same as /pricing and /help/sensors. In the how band since 3.61.0,
+         a band of its own before. -->
     %%WHAT_YOU_NEED%%
     <p class="controls-limit"><a href="/help/sensors">Set-up guides for each kind of sensor</a></p>
   </div>
@@ -237,7 +234,8 @@
     <!-- The sectors most visitors run: food and medicine. Every other one
          (wine storage, cold-chain trucks, data centres, hangars, yachts and
          more) is on /for. -->
-    <details class="more" data-open-wide>
+    <!-- Folded on a wide screen too (3.61.0); every trade is on /for. -->
+    <details class="more">
       <summary>The limits for each trade</summary>
     <!-- 3.60.0: the detail folded in here, out of the band's first lines. -->
     <p class="more-lede">The limits, the words in the alert, the unit on the

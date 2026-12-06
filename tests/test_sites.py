@@ -189,7 +189,8 @@ def test_display_switches_to_celsius_without_rewriting_history(
     assert after["sensors"][0]["last_temperature_display"] == 20.0
     # Stored canonically, so nothing was lost or rounded away.
     assert after["sensors"][0]["last_temperature"] == 68.0
-    assert after["sensors"][0]["danger_above_display"] == 32.22
+    # A limit reads to one decimal (3.61.0, store.display_limit): 90°F is 32.2°C.
+    assert after["sensors"][0]["danger_above_display"] == 32.2
 
 
 def test_a_celsius_tenant_is_alerted_in_celsius(

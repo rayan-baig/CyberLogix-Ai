@@ -315,7 +315,7 @@ def assess(tenant: Tenant, now: Optional[datetime] = None) -> Dict[str, Any]:
 
 
 def _unit_row(tenant: Tenant, w: Warming, site_names: Dict[str, str]) -> Dict[str, Any]:
-    from store import display_temperature
+    from store import display_limit, display_temperature
 
     unit = tenant.temperature_unit
     return {
@@ -327,7 +327,7 @@ def _unit_row(tenant: Tenant, w: Warming, site_names: Dict[str, str]) -> Dict[st
         "temperature_f": round(w.temperature_f, 2),
         "limit_f": w.limit_f,
         "temperature_display": display_temperature(w.temperature_f, unit),
-        "limit_display": (display_temperature(w.limit_f, unit)
+        "limit_display": (display_limit(w.limit_f, unit)
                           if w.limit_f is not None else None),
         "over_limit": w.over_limit,
         "rise_f": w.rise_f,

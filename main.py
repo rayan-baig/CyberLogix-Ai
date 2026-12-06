@@ -1356,8 +1356,11 @@ def landing_page(request: Request):
     return _serve_page(LANDING_HTML, request, _landing_facts(),
                        # The steps are on /help/sensors; the front page
                        # says what to buy and links there.
+                       # 3.61.0: folded on a wide screen too, as are how it
+                       # works and the trades, so the page is a third shorter.
                        markup={"%%WHAT_YOU_NEED%%": what_you_need_html(2, with_steps=False,
-                                                                       folded=True)})
+                                                                       folded=True,
+                                                                       open_wide=False)})
 
 
 @app.get("/console", include_in_schema=False)

@@ -69,7 +69,11 @@ def test_a_count_the_bill_cannot_hold_is_handed_off_not_dropped():
     (said,) = _ask([{"at": "o", "turns": ["what's our bill for 9 sites with 8.25% tax", "our bill with 12 fridges at the new site plus 8% tax"]}])
     for got in said:
         head = lead(got["text"])
-        assert "Your bill" not in head and HANDOFF.search(head), head
+        assert "Your bill" not in head, head
+    # 9 sites can't be the account's 3: handed off. A new site with 12 beside the 3 is $626, with 8% tax
+    # $676.08 (3.61.0: the price check works that out from what was said), or handed off.
+    assert HANDOFF.search(lead(said[0]["text"])), said[0]["text"]
+    assert HANDOFF.search(lead(said[1]["text"])) or "$676.08 a month" in lead(said[1]["text"]), said[1]["text"]
 
 
 def test_the_rate_pilot_asked_for_given_alone_is_read_as_the_rate():

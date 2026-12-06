@@ -17,7 +17,7 @@ import re
 
 import pytest
 
-from store import INDUSTRY_PROFILES, STORE, to_celsius
+from store import INDUSTRY_PROFILES, STORE, display_limit, to_celsius
 
 SECTORS = sorted(INDUSTRY_PROFILES)
 UNITS = ("F", "C")
@@ -110,7 +110,10 @@ def test_a_sector_sensor_gets_its_limits_in_the_accounts_unit(
         if stored is None:
             assert shown is None
         elif unit == "C":
-            assert shown == pytest.approx(to_celsius(stored), abs=0.01)
+            # A limit reads to one decimal, or a whole degree for one under
+            # freezing set in whole degrees Fahrenheit (3.61.0, display_limit).
+            assert shown == pytest.approx(to_celsius(stored), abs=0.5)
+            assert shown == display_limit(stored, "C")
         else:
             assert shown == pytest.approx(stored)
 

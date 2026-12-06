@@ -201,7 +201,10 @@ def test_the_alert_wait_and_the_limit_are_changed_on_the_card_not_in_a_pop_up():
 def test_the_front_page_folds_each_section_behind_more(api):
     page = api.get("/").text
     # How, what you need, the hack, the trades, the record, the plans.
-    assert page.count('<details class="more" data-open-wide>') >= 6
+    # 3.61.0: folded on a wide screen too where it shortens the page most (how
+    # it works, what you need, the trades); the rest open there.
+    assert page.count('<details class="more"') >= 6
+    assert page.count('<details class="more" data-open-wide>') >= 3
     # The insurer's report is said once, inside the record section.
     assert page.count("<h2>") <= 8
     assert 'id="insurers"' in page

@@ -38,7 +38,7 @@ from notifications import (
     verify_twilio_signature,
 )
 import wording
-from domain import minutes_words, plain_temperature
+from domain import limit_temperature, minutes_words, plain_temperature
 from store import (
     STORE,
     VOICE_ESCALATION_GRACE_MINUTES,
@@ -863,7 +863,7 @@ def _still_out_of_range(incident: Incident, tenant: Tenant) -> Optional[dict]:
     above, below = sensor.bounds()
     warm = above is not None and sensor.last_temperature > above
     temperature = plain_temperature(sensor.last_temperature, unit)
-    limit = plain_temperature(above if warm else below, unit)
+    limit = limit_temperature(above if warm else below, unit)
     return {"temperature": temperature, "limit": limit,
             "words": wording.still_out_words(temperature, limit, warm)}
 
