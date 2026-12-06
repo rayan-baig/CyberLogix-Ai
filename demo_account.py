@@ -495,8 +495,14 @@ def feed(now: Optional[datetime] = None) -> int:
             temp = _temperature(_feed_rng, kind, step,
                                 door_chance=DOOR_CHANCE_HALF_HOUR * LIVE_EVERY_MINUTES / 30)
             # Said to be fixed, it comes down over a few readings
-            # (3.41.0), never from 46.5°F to 37.8°F at once.
-            if open_alert is not None and sensor.last_temperature is not None:
+            # (3.41.0), never from 46.5°F to 37.8°F at once. 3.59.0: and
+            # so after "Close anyway" too. With the alert closed by hand
+            # the next reading was a normal 37.9°F at once, while /today
+            # had just said "still too warm, 46.5°F".
+            warm_still = (sensor_id == STILL_OPEN and sensor.last_temperature is not None
+                          and evaluate_breach("restaurant", sensor.last_temperature,
+                                              *sensor.bounds()) is not None)
+            if (open_alert is not None or warm_still) and sensor.last_temperature is not None:
                 temp = round(max(temp, sensor.last_temperature - COOLS_PER_READING), 1)
         above, below = sensor.bounds()
         breached = evaluate_breach("restaurant", temp, above, below) is not None

@@ -6,6 +6,85 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.59.0 — 2026-12-06
+
+A new question with numbers is now priced as a new estimate, not as a
+follow-up to the last one, and the insurer's report says when texts and
+calls are switched off. No price, brand, sector or currency has changed,
+and the agreement's text is unchanged.
+
+- **Three wrong bills.** On the demo owner's page "add a 4th site with
+  12 fridges, with 8.25% sales tax" said "Your bill, $447 a month, plus
+  8.25% tax": the 12 and the 4th site were dropped. A change said beside
+  a tax now goes through the same editor as one said without it ($626 a
+  month plus 8.25% is $677.65, with the calculator filled in at 7, 7, 6
+  and 12), and a count the bill can't hold is handed off, never dropped
+  for the bill as it is. "What about a dentist with one vaccine fridge"
+  after a hotel priced "1 fridge across 3 locations, $447": another trade
+  named starts a new estimate, a dentist's, doctor's or vet's practice
+  is priced as a pharmacy ($199, with "signs up as Clinic or vet"), and
+  no answer may give fewer fridges than locations. One hotel with 3
+  kitchens is one location ($149), with $447 said for 3 separate sites.
+  "2 restaurants, one with 12 fridges and one with 3, pay yearly with 10%
+  gst" was $360.80 a month: the yearly is kept with the tax ($3,608 a
+  year; "3 restaurants with 12, 8 and 4 fridges, yearly with 20% vat" is
+  $5,724 a year).
+- **Smaller money fixes.** After Pilot asks for the rate ("inc vat"),
+  "ok 20%" or "20" alone is read as it. "Take 2 sites off that" and
+  "drop 2 sites" take locations off the estimate where it can't matter
+  which, and hand off where the counts differ. The first answer's "Work
+  out your price" link fills in the calculator, as follow-ups' do.
+- **Held to pricing.quote_monthly.** tests/test_round36_new_estimates_and_honest_pages.py
+  holds the reviewer's questions and a fuzz of 1,500 chains in three new
+  shapes (another trade named mid-chain, the owner's change with a tax,
+  yearly and a tax in the first message), every figure equal to
+  pricing.quote_monthly or an honest hand-off. The round 33, 34 and 35
+  grids gain the same cases.
+- **German.** "Kann ich jederzeit kündigen?", "Gibt es eine App?", "Was
+  passiert wenn der Strom ausfällt?", "Ruft ihr mich nachts an?", "Wie
+  viele Tage habe ich noch in meiner Testphase?", "Wie füge ich einen
+  Sensor hinzu?", "Funktioniert es mit meinem WLAN-Sensor?", "Gibt es
+  eine Einrichtungsgebühr?" and a bare "jährlich?" are read before the
+  topic is chosen and answered in English. The note under a German
+  question no longer says German is understood where it wasn't: under a
+  miss it says which German questions Pilot reads and asks for English.
+- **Wrong topics and misses.** "I sell fish at a market stall, do you
+  cover me?" got the holiday rota: "cover me" is the rota only with
+  away, holiday, sick or a shift said. "Is it csv or xlsx" alone gets
+  the export answer; "what's the legal fridge temperature in the UK" is
+  the limits, not a fridge called "legal". New answers: the weakest
+  sensor signal (from the account), "do prices go up" (the 5% yearly
+  rise in a signed agreement, with this account's next figure, $447 to
+  $469.35 a month), the chain discount for this account ("2 more
+  sites"), Slack and Teams alerts, a charity discount (none on the price
+  list), paying two years ahead, and whether it lowers an insurance
+  premium (the insurer's decision).
+- **The insurer's report.** On a server where texts and calls are
+  switched off, the report said "After 10 minutes ... a phone call" as if
+  it would ring. It now says, above the steps, that texts and calls were
+  off when it was made and the alert showed in the console only.
+- **/today and the demo.** "Still too warm, 46.5°F" sat above a card
+  reading 37.9°F: the line now uses the card's own reading, and the
+  demo's warm fridge closed by hand comes down a step at a time, as it
+  does after "It's fixed".
+- **Phone console.** The eight figure tiles are a two-line summary on a
+  phone (online, out of range, open alerts; readings in range,
+  batteries), with "All figures" to show them; the tab strip fades at
+  its edge while more tabs scroll.
+- **Pilot on a phone** starts each page with the chat closed (the
+  conversation is kept): left open, it reopened full-screen over every
+  new page.
+- **A new unit's sensor key** is scrolled into view whole, below the
+  pinned "Needs you now" bar, with "Shown once: copy it now" above it;
+  before, the key's first line sat under the bar and the words saying
+  it is shown once were hidden.
+- **Looks.** Headlines on the public pages fade in quickly with no blur
+  (a page caught mid-way looked out of focus), and stay still under
+  reduced motion. Sign-up no longer repeats the landing page's headline.
+  The Money tab's "Add-ons (3 more, up to $14,364 a year)" is "Optional
+  add-ons" with their names, and each keeps its own price.
+
+
 ## 3.58.0 — 2026-11-29
 
 A landline is no longer taken as the number texts go to, and every

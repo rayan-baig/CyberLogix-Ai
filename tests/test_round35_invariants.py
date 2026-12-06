@@ -163,6 +163,15 @@ NEW_CHAINS = [
     ("s", ["cafe with 3 fridges", "annualy"], [figure([3]), figure([3], yearly=True)]),
     ("p", ["5 pharmacies with 4 fridges each", "what if one branch has 12 instead"], [figure([4] * 5, PH), figure([4, 4, 4, 4, 12], PH)]),
     ("v", ["2 shops, one with 5 fridges and one with 13", "what if one of them has 9"], [figure([5, 13]), None]),
+    # 3.59.0: another trade named starts a new estimate; locations taken away; mixed counts handed off.
+    ("v", ["how much for a hotel with 3 kitchens", "what about a dentist with one vaccine fridge"], ["$149 a month", "$199 a month"]),
+    ("p", ["2 shops, one with 12 fridges and one with 3", "how about a vet practice with 12 fridges"], [figure([12, 3]), figure([12], PH)]),
+    ("s", ["pharmacy with 6 fridges", "what about a cafe with 3 fridges"], [figure([6], PH), figure([3])]),
+    ("v", ["3 restaurants with 8 fridges each", "what about a pharmacy with 4 fridges"], [figure([8] * 3), figure([4], PH)]),
+    ("v", ["3 cafes with 2 fridges each", "and a bakery with 4 fridges, how much"], [figure([2] * 3), figure([2, 2, 2, 4])]),
+    ("h", ["5 restaurants with 8 fridges each", "drop 2 sites"], [figure([8] * 5), figure([8] * 3)]),
+    ("v", ["we've got 4 restaurants with 6, 8, 11 and 13 fridges, what's that a month", "and a fifth with 9", "yearly?", "take 2 sites off that"],
+     [figure([6, 8, 11, 13]), figure([6, 8, 11, 13, 9]), figure([6, 8, 11, 13, 9], yearly=True), None]),
 ]
 
 

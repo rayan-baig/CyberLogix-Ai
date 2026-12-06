@@ -514,6 +514,24 @@ def test_a_price_asked_in_german_is_answered_in_english():
         assert "Pilot answers in English" in said[-1]["text"]
 
 
+def test_round36_yearly_and_a_tax_in_the_first_message_are_both_kept():
+    """3.59.0: "2 restaurants, one with 12 fridges and one with 3, pay yearly
+    with 10% gst" was $360.80 a month: the yearly was dropped for the tax."""
+    cases = [
+        ("v", "2 restaurants, one with 12 fridges and one with 3, pay yearly with 10% gst", [12, 3], 10),
+        ("v", "3 restaurants with 12, 8 and 4 fridges, yearly with 20% vat", [12, 8, 4], 20),
+        ("p", "4 restaurants with 9 fridges each, yearly with 19% vat", [9] * 4, 19),
+        ("t", "cafe with 3 fridges, yearly with 10% gst", [3], 10),
+    ]
+    answers = _ask([{"at": at, "turns": [words]} for at, words, _, _ in cases])
+    assert figure([12, 3], yearly=True, tax=10) == "$3,608 a year"
+    assert figure([12, 8, 4], yearly=True, tax=20) == "$5,724 a year"
+    for (at, words, counts, rate), (said,) in zip(cases, answers):
+        head = lead(said["text"])
+        assert figure(counts, yearly=True, tax=rate) in head, (words, head)
+        assert "a month" not in head.split("**")[1], (words, head)
+
+
 def test_the_version_is_3_57_0():
     # Its own entry only: later rounds move VERSION on.
     assert "## 3.57.0 — 2026-11-29" in (ROOT / "CHANGELOG.md").read_text()

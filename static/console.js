@@ -1266,7 +1266,9 @@ function render(d, health) {
   // The first day: seven tiles of zeros say nothing yet. The checklist
   // and the fridges are the page until it is done.
   $("tiles").hidden = dayOne(d);
+  tilesSummary(d, s);
   balanceTiles();
+  tabsEdge();
 
   // Rebuilt on every poll because a site can be added from the sidebar.
   const siteSelect = $("fleet-site");
@@ -1550,6 +1552,50 @@ function tile(label, value, foot) {
    never six over one tile alone across the whole width. The phone's
    two-column grid (theme.css) ignores it. */
 const TILE_MIN = 168, TILE_GAP = 14;
+/* The tiles in two lines for a phone (3.59.0): eight tiles were most of a
+   375px screen, and the tabs and the fridges started below the fold. The
+   CSS shows this line under 720px only, and the tiles once "All figures"
+   is pressed; on a wider screen the tiles show as they always have. */
+function tilesSummary(d, s) {
+  const box = $("tiles-sum");
+  if (!box) return;
+  const n = $("tiles").children.length;
+  if (dayOne(d) || n <= 3) { box.hidden = true; return; }
+  const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const out = Number(s.sensors_breaching || 0), open = Number(s.open_incidents || 0), low = Number(s.low_battery || 0);
+  const first = [`<b>${esc(s.sensors_online)} of ${esc(s.sensors_total)}</b> online`,
+    out ? `<b class="bad">${esc(out)}</b> out of range` : "none out of range",
+    open ? `<b class="bad">${esc(plural(open, "open alert", "open alerts"))}</b>` : "no open alerts"].join(" · ");
+  const second = [s.compliance_ready && s.compliance_percent !== null
+    ? `<b>${esc(s.compliance_percent)}%</b> of readings in range (${esc(s.compliance_days || 7)} days)` : "",
+  low ? `<b class="bad">${esc(plural(low, "flat battery", "flat batteries"))}</b>` : "batteries fine"].filter(Boolean).join(" · ");
+  $("tiles-sum-text").innerHTML = `${first}<br>${second}`;
+  box.hidden = false;
+  const btn = $("tiles-toggle");
+  if (!btn.dataset.wired) {
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", () => {
+      const open = !$("tiles").classList.contains("tiles-open");
+      $("tiles").classList.toggle("tiles-open", open);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.textContent = open ? "Fewer figures" : "All figures";
+      if (open) balanceTiles();
+    });
+  }
+}
+/* The tab row on a phone scrolls sideways; while more tabs are past its
+   right edge it fades out there (3.59.0), so it plainly scrolls. */
+function tabsEdge() {
+  const row = $("f-tabs");
+  if (!row) return;
+  row.classList.toggle("more-right", row.scrollWidth - row.clientWidth - row.scrollLeft > 4);
+}
+if ($("f-tabs")) {
+  $("f-tabs").addEventListener("scroll", tabsEdge, { passive: true });
+  window.addEventListener("resize", tabsEdge);
+  if (typeof ResizeObserver === "function") new ResizeObserver(tabsEdge).observe($("f-tabs"));
+}
+
 function balanceTiles() {
   const box = $("tiles");
   if (!box) return;
@@ -3880,14 +3926,17 @@ function opportunities(pipeline, contract) {
   const offered = (pipeline.opportunities || []).filter((o) => o.kind !== "escalator");
   const rows = offered.slice(0, 4);
   if (!rows.length) return "";
-  const yearly = offered.reduce((sum, o) => sum + (Number(o.annual_usd) || 0), 0);
   // 3.48.0: folded under "Add-ons", after the plan and the bill: the
   // priced rows and their Add buttons took more of the Money tab than what
   // the business pays now. Prices unchanged.
+  // 3.59.0: named, not totalled. "(3 more, up to $14,364 a year)" read as
+  // a sales pitch on the page that says what the business pays; each
+  // add-on keeps its own price in the list below.
+  const names = rows.map((o) => o.name).filter(Boolean);
   return `<details class="addons u-mt-14">
-    <summary class="card-note">Add-ons <span class="u-c-muted">(${rows.length} more${yearly ? ", up to $" + Math.round(yearly).toLocaleString() + " a year" : ""})</span></summary>
+    <summary class="card-note">Optional add-ons <span class="u-c-muted">(${esc(names.join(", "))})</span></summary>
     <div class="card-note u-mb-4 u-mt-8">
-      Not on this contract${yearly ? " — $" + Math.round(yearly).toLocaleString() + " a year" : ""}
+      Not on this agreement, and none is needed for alerts to work. Each is priced on its own.
     </div>
     ${rows.map((o) => `<div class="opp">
         <span class="grow">${esc(o.name)}</span>
@@ -7847,7 +7896,22 @@ function showIssuedKey(sensorId, key, options = {}) {
   $("issued-key").hidden = false;
   // Arriving from sign-up, the first screen is the checklist, not a key
   // box half way down the page: the key waits where "Add a sensor" leads.
-  $("issued-value").focus({ preventScroll: options.scroll === false });
+  if (options.scroll === false) { $("issued-value").focus({ preventScroll: true }); return; }
+  // 3.59.0: the whole box in sight, below the pinned bars. Focus alone put
+  // the key's first line at the very top of a phone's screen, under the
+  // pinned "Needs you now" bar, with "Sensor key for" and "Shown once"
+  // hidden behind it; added by Pilot, it waited on a tab not open.
+  const card = $("find-add-to-the-estate");
+  if (card && card.hidden) {
+    if (!simpleTabs()) finder.tab = "all";
+    finder.query = "";
+    $("find-q").value = "";
+    finder.reveal.add(card.id);
+    applyFinder();
+  }
+  $("issued-value").focus({ preventScroll: true });
+  const top = $("issued-key").getBoundingClientRect().top + window.scrollY - stickyHeight() - 12;
+  window.scrollTo({ top: Math.max(0, top) });
 }
 
 /* "How to put the key in your sensor": the wizard, for this unit, with
@@ -7922,7 +7986,7 @@ $("add-form").addEventListener("submit", (event) => {
     $("add-vertical").value = made.sensor.industry_vertical;
     showUnitKinds(made.sensor.industry_vertical);
     showIssuedKey(made.sensor.sensor_id, made.ingest_key);
-  }, "Sensor registered.").then(watchForFirstReading);
+  }, "Added. Copy its sensor key now: it is shown once.").then(watchForFirstReading);
 });
 
 
@@ -8793,6 +8857,8 @@ window.KryozynConsole = Object.freeze({
       alarm_above: made.sensor.danger_above_display,
       alarm_below: made.sensor.danger_below_display,
       units_used: `${made.seats_used} of ${made.seats_total}`,
+      // 3.59.0: said in the reply too, since the panel may cover the page.
+      sensor_key: "Shown once, in the box under Add a fridge or freezer on the Setup tab: copy it from there before closing it.",
       adds_to_monthly_bill_usd: made.billing ? made.billing.adds_monthly_usd : null,
     };
   },

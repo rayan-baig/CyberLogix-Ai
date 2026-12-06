@@ -8,16 +8,21 @@
  */
 
 /* ---------- the headline: word by word ---------- */
+/* 3.59.0: no blur, and quicker. A headline caught mid-way (a screenshot,
+ * a slow phone) read as out of focus; now it only fades up, the whole
+ * line in place within about a second. */
 .motion .w {
   display: inline-block;
   opacity: 0;
-  transform: translateY(0.45em);
-  filter: blur(8px);
-  animation: word-in .8s var(--ease) forwards;
-  animation-delay: calc(var(--i) * 70ms + 250ms);
+  transform: translateY(0.25em);
+  animation: word-in .45s var(--ease) forwards;
+  animation-delay: calc(var(--i) * 35ms + 60ms);
 }
 @keyframes word-in {
-  to { opacity: 1; transform: none; filter: blur(0); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion .w, .motion h1 em.w { opacity: 1; transform: none; animation: none; }
 }
 
 /* the one coloured word keeps moving: the brand gradient running through it */
@@ -29,9 +34,9 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: word-in .8s var(--ease) forwards,
+  animation: word-in .45s var(--ease) forwards,
              shimmer 6s linear infinite;
-  animation-delay: calc(var(--i, 0) * 70ms + 250ms), 0s;
+  animation-delay: calc(var(--i, 0) * 35ms + 60ms), 0s;
 }
 @keyframes shimmer {
   from { background-position: 0% 50%; }

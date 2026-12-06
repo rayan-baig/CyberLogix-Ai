@@ -221,6 +221,13 @@
       <div class="checklist-out" id="first-day-out" hidden></div>
     </section>
 
+    <!-- 3.59.0: on a phone the eight tiles pushed the tabs below the fold;
+         there they fold into two lines, with every figure a press away. -->
+    <div class="tiles-sum" id="tiles-sum" hidden>
+      <p class="tiles-sum-text" id="tiles-sum-text"></p>
+      <button class="btn btn-sm tiles-sum-btn" id="tiles-toggle" type="button"
+              aria-expanded="false" aria-controls="tiles">All figures</button>
+    </div>
     <section class="tiles" id="tiles" aria-label="Fleet summary"></section>
 
     <!-- Two ways through twenty-two cards: type what you want, or press
@@ -698,6 +705,7 @@
           <div id="issued-key" class="banner warn" data-pilot-private data-toast-avoid hidden
                role="status" aria-live="polite">
             <div><b><span id="issued-kind">Sensor key for</span> <span id="issued-for">—</span></b></div>
+            <p class="issued-once">Shown once: copy it now. It can't be shown again.</p>
             <div class="digest" id="issued-value" tabindex="0"></div>
             <div class="issued-actions">
               <button class="btn btn-sm" type="button" id="issued-copy">Copy</button>
