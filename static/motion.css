@@ -43,23 +43,9 @@
   to   { background-position: -250% 50%; }
 }
 
-/* ---------- the kicker: typed out ---------- */
-.motion .typing::after {
-  content: "";
-  display: inline-block;
-  width: 0.55em; height: 1.1em;
-  margin-left: 3px;
-  vertical-align: -0.2em;
-  background: currentColor;
-  animation: caret 1s steps(1) infinite;
-}
-.motion .typing.typed::after { animation: caret-out 3s steps(1) forwards; }
-@keyframes caret { 50% { opacity: 0; } }
-/* three more blinks, then gone for good */
-@keyframes caret-out {
-  0%, 33%, 66% { opacity: 1; }
-  16%, 50%, 83%, 100% { opacity: 0; }
-}
+/* ---------- the kicker: all of it at once, a quick fade (3.60.0) ---------- */
+.motion .kicker-fade { animation: kicker-fade .35s ease-out both; }
+@keyframes kicker-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- the brand ---------- */
 .motion .brand-mark img {
@@ -196,4 +182,3 @@
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   box-shadow: 0 0 0 1px rgba(79,168,240,.12), 0 18px 50px rgba(47,107,232,.18);
 }
-.motion #page > .eyebrow.typing::after { height: 1em; }

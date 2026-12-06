@@ -254,6 +254,15 @@ const US_PEOPLE = [{ name: "Sam", role: "owner" }, { name: "Rosa", role: "operat
 const US_LIST = [{ name: "Sam", active: true, texts: true, calls: true, quiet: null, phone: "+1 555 010 0177" },
   { name: "Rosa", active: true, texts: true, calls: true, quiet: "22:00 to 06:00 America/New York", phone: "+1 555 010 0178" }];
 
+// 3.60.0: a week's figures in °C for a unit shown in °C (the demo's are °F), as the server gives them.
+const toC1 = (v) => (v == null ? v : Math.round(((Number(v) - 32) * 5 / 9) * 10) / 10);
+function weekInC(w) {
+  if (!w) return w;
+  const c = { ...w };
+  ["max_display", "min_display", "mean_display"].forEach((k) => { if (k in c) c[k] = toC1(c[k]); });
+  ["today", "yesterday"].forEach((k) => { if (c[k]) c[k] = weekInC(c[k]); });
+  return c;
+}
 function deTrial() {
   const o = ukTrial();
   o.time_zone = "Europe/Berlin";
@@ -265,6 +274,7 @@ function deTrial() {
   const freezer = { ...base.find((s) => s.sensor_id === "COM-WIF-1"), sensor_id: "DE-FRZ-1", location_name: "Chest freezer", site_id: null, site_name: null,
     temperature_unit: "C", last_temperature_display: -19.4, danger_above_display: -12.2, danger_below_display: null, breaching: false,
     condition: { state: "ok" } };
+  fridge.week = weekInC(fridge.week); freezer.week = weekInC(freezer.week);
   o.sensors = [fridge, freezer];
   o.summary = { ...o.summary, sensors_total: 2, sensors_online: 2 };
   o.tenant.seats_used = 2; o.tenant.seats_remaining = 3;
@@ -365,7 +375,21 @@ const AT8 = {
   t: () => chatAt("/console", { overview: ukTrial(), rotations: [], people: UK_PEOPLE, escalation: { texted: ["Alfie"], rung: ["Alfie"], calls: true }, alertList: UK_LIST, ...D }),
   g: () => chatAt("/console", { overview: deTrial(), rotations: [], people: DE_PEOPLE, escalation: { texted: ["Lena"], rung: ["Lena"], calls: true }, alertList: DE_LIST, ...D }),
 };
+// 3.60.0: a UK trial with one fridge on it (3.4°C), for round 37's follow-ups on a trial
+// account ("and 5?" with one location). Kept apart from AT8, which other files count.
+function ukOneFridge() {
+  const o = ukTrial();
+  const d = deTrial();
+  o.sensors = [{ ...d.sensors[0], sensor_id: "UK-1", location_name: "Kitchen fridge", last_temperature_display: 3.4 }];
+  o.summary = { ...o.summary, sensors_total: 1, sensors_online: 1 };
+  o.tenant = { ...o.tenant, seats_used: 1 };
+  o.subscription = { ...o.subscription, units_total: 1 };
+  return o;
+}
+const AT_MORE = {
+  u: () => chatAt("/console", { overview: ukOneFridge(), rotations: [], people: UK_PEOPLE, escalation: { texted: ["Alfie"], rung: ["Alfie"], calls: true }, alertList: UK_LIST, ...D }),
+};
 
-module.exports = { NAMES, BASE, DATA, PANEL, Words, overviewWith, typedItems, SECTORS_DATA, PHONE_DATA, chatAt, DEMO_FIXTURE, ISO_AT, realDemo, realRota, PINNED_NOW, RealDate, pinClock, DEMO_BILLS, DEMO_PEOPLE, ukTrial, UK_PEOPLE, UK_LIST,
+module.exports = { AT_MORE, ukOneFridge, NAMES, BASE, DATA, PANEL, Words, overviewWith, typedItems, SECTORS_DATA, PHONE_DATA, chatAt, DEMO_FIXTURE, ISO_AT, realDemo, realRota, PINNED_NOW, RealDate, pinClock, DEMO_BILLS, DEMO_PEOPLE, ukTrial, UK_PEOPLE, UK_LIST,
   usTrial, deTrial, US_PEOPLE, US_LIST, DE_PEOPLE, DE_LIST, DEMO_LIST, R29_AT, CELSIUS, VISIT, firstSentence, HAS, leadOk29, loneF, score29,
   PHONES_ALL, ESC_US, AT8 };

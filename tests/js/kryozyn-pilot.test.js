@@ -745,7 +745,8 @@ test("1.4.2: anything else typed with no key still goes to key settings: no gues
       }
       // 3.33.0: on the person's own pages too, the sensors answer (3.36.0: through
       // whichever item carries its words, the connect pill being gone once a sensor reports).
-      if (words === "Does this work with my sensor?") { assert.match(typedAnswer(pathname, words), /^Most likely, yes\./, pathname); continue; }
+      // 3.60.0: never "Most likely, yes" (round 37): what works, and how to check.
+      if (words === "Does this work with my sensor?") { assert.match(typedAnswer(pathname, words), /^It works if it can send each reading to a web address/, pathname); continue; }
       assert.equal(got, null, `${pathname}: ${words}`);
     }
   }
@@ -910,7 +911,7 @@ test("1.4.3: the \"does/this\" workaround is gone; \"does\" and \"this\" alone n
       assert.equal(typed(pathname, words), null, `${pathname}: ${words}`);
     }
     // 3.33.0: "work" and "sensor" are two words of the sensors answer.
-    assert.match(typedAnswer(pathname, "Does this work with my sensor?"), /^Most likely, yes\./);
+    assert.match(typedAnswer(pathname, "Does this work with my sensor?"), /^It works if it can send each reading to a web address/);
     assert.equal(typed(pathname, "What does this alert mean?"), "What does this alert mean?");
     assert.equal(typed(pathname, "what does the alert mean"), "What does this alert mean?");
     assert.equal(typed(pathname, "Is my walk-in fridge OK?"), "Which fridges need me?");
@@ -959,7 +960,7 @@ test("3.32.1: the unit asked about, when it needs you, ends its line with one fu
 // ---------------------------------------------------------------- 3.33.0 (round 11)
 
 const ROUND11 = [
-  ["Does this work with my sensor?", /^Most likely, yes\. Kryozyn works with any wireless sensor that can send its readings to a web address/],
+  ["Does this work with my sensor?", /^It works if it can send each reading to a web address \(a webhook or an HTTP URL\)/],
   ["Does it work with Monnit?", /^Yes, \*\*Monnit\*\* works: .+\[The Monnit guide\]\(\/help\/sensors#monnit\)/],
   ["does it work with sensorpush", /^Yes, \*\*SensorPush\*\* works/],
   ["how do I add my chef to get texts", /\*\*Who gets alerts\*\* in the console \(the \*\*Team\*\* tab\): .*name and .*mobile number/],
@@ -1946,11 +1947,11 @@ test("3.41.0: the bills come from the page's own bills, never the price list", a
   const chat = chatAt("/console", { overview: accountOverview(), bills: DEMO_BILLS });
   const paid = chat.send("What did I pay last month?").text || "(missed)";
   const month = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toLocaleDateString("en-US", { month: "long" });
-  assert.match(paid, new RegExp(`^Nothing was billed in ${month}\\. Your last bill: \\*\\*\\$447 on [A-Z][a-z]{2} \\d{1,2}, \\d{4}\\*\\*, paid [A-Z][a-z]{2} \\d{1,2}, \\d{4}, for Restaurants & Cafés — 3 locations \\(20 sensors\\)\\. It's your first bill\\.`), paid);
+  assert.match(paid, new RegExp(`^Nothing was billed in ${month}\\. Your last bill \\(invoice CLX-2026-0001\\): \\*\\*\\$447 on [A-Z][a-z]{2} \\d{1,2}, \\d{4}\\*\\*, paid [A-Z][a-z]{2} \\d{1,2}, \\d{4}, for Restaurants & Cafés — 3 locations \\(20 sensors\\)\\. It's your first bill\\.`), paid);
   assert.match(paid, /\[Open the bill\]\(\/console#invoice=INV-006732\)/);
   assert.doesNotMatch(paid, /Starter \$59|a month a location/);
   await chat.tick();
-  assert.match(chat.send("show me my last invoice").text, /^Your last bill: \*\*\$447 on /);
+  assert.match(chat.send("show me my last invoice").text, /^Your last bill \(invoice CLX-2026-0001\): \*\*\$447 on /);
   await chat.tick();
   assert.match(chat.send("When is my next bill?").text, /^\*\*Your next bill is on Dec 20, 2026\*\*: about \$447, for 3 locations \(20 sensors\), at the units you have today\. \[Open your bills\]\(\/console#bills\)/);
   // /today loads no bills: where they are, and the plan.
@@ -2286,7 +2287,7 @@ const ADVERSARIAL = [
   ["whats the catch", "catch"], // 3.54.0: its own answer (was the setup fee or the note). ["is it really free for 14 days", "trial"], ["do I get charged if I forget to cancel the trial", "trialafter|trial"],
   ["will my data be deleted when the trial ends", "retention|trialafter"], ["how long do readings stay in the system", "retention"],
   ["how fast do you call if nobody answers", "calls|speed"], ["is there a delay before the text", "speed|door"],
-  ["can it email me a weekly report", "did|miss"], ["send me a summary every monday", "did|miss"],
+  ["can it email me a weekly report", "did|miss|email"], ["send me a summary every monday", "did|miss"],
   ["can I see last weeks alerts", { v: "miss", o: "week", t: "week" }], ["the freezer was at 20 for 3 hours, can I keep the meat", "food|reading"],
   ["is frozen chicken safe after a power cut", "food|power"], ["will a power cut set off an alert", "power"],
   ["what if the router reboots", "power"], ["will it work in a basement walk in with no signal", "sensors|power"],
@@ -3713,6 +3714,8 @@ test("3.46.0: the reviewer's confident wrong answers and misses are put right, o
 // (CHANGELOG 3.47.0).
 const WORST = { v: "miss", all: "worstsite" };
 const HIST = { v: "miss|history", all: "history" };
+// 3.60.0: a day's warmest or coldest unit comes from the week's yesterday and today (dayextreme).
+const DAYX = { v: "miss|history", all: "dayextreme" };
 const LIM = { v: "limitnow|limits|miss", all: "limitnow" };
 const ROLE = { v: "miss", all: "canrole" };
 const NOWS = { v: "status|miss", all: "status" };
@@ -3733,12 +3736,12 @@ const ROUND24 = [
   ["can a manager see only one of our sites", "sitescope"], ["we have three sites, do we need three plans", "price|plan|miss|addsite"],
   // The past: never the current status.
   ["which fridge was the warmest overnight", plus(HIST, "overnight")], ["which unit was warmest last night", plus(HIST, "overnight")],
-  ["what was the warmest fridge yesterday", HIST], ["how warm did the walk-in get overnight", plus({ v: "miss|history", all: "history|week" }, "overnight")],
+  ["what was the warmest fridge yesterday", DAYX], ["how warm did the walk-in get overnight", plus({ v: "miss|history", all: "history|week" }, "overnight")],
   ["how cold did the freezer get last night", HIST], ["what was the bakery fridge at yesterday", HIST],
   ["what temp was the walk-in at 3am", HIST], ["what was the walk-in freezer at harbourside at 6am", HIST],
   ["was the dessert display warm overnight", plus({ v: "miss|history", all: "history|week" }, "overnight")], ["what were the readings overnight", plus(HIST, "overnight")],
   ["how did the freezers do last night", { v: "miss|history", all: "history|week" }], ["show me last night's temperatures", plus(HIST, "overnight")],
-  ["what was the highest temperature in the walk-in this week", { v: "miss|history", all: "history|week" }], ["which freezer was the coldest yesterday", HIST],
+  ["what was the highest temperature in the walk-in this week", { v: "miss|history", all: "history|week" }], ["which freezer was the coldest yesterday", DAYX],
   ["hottest fridge overnight?", plus(HIST, "overnight")], ["what did the bakery fridge read at midnight", HIST],
   ["how high did the bakery fridge go yesterday afternoon", HIST], ["what was the temperature in the dairy cooler at 7 this morning", HIST],
   ["could you tell me what the walk-in was at last night please", HIST], ["what was the warmest any fridge got this week", { v: "miss|history", all: "history|week" }],
@@ -3924,7 +3927,7 @@ const ROUND24_UNSEEN = [
   ["what was the dairy cooler reading at 5 this morning", HIST], ["did the walk-in freezer stay cold last night", { v: "miss|history", all: "history|week|miss" }],
   ["any fridge go above 41 last night", { v: "miss", all: "week|history|miss" }], ["how cold was the ice-cream freezer yesterday evening", HIST],
   ["what temperature was the bar fridge on saturday", HIST], ["show me the walk-in's temps from the weekend", HIST],
-  ["which freezer ran the warmest yesterday", HIST], ["what was the warmest reading overnight", plus(HIST, "overnight")],
+  ["which freezer ran the warmest yesterday", DAYX], ["what was the warmest reading overnight", plus(HIST, "overnight")],
   ["how did the walk-in cooler hold up overnight", { v: "miss|history", all: "history|week|miss" }], ["readings for the dessert display yesterday please", HIST],
   // Now, other words.
   ["right this minute, is the bakery fridge ok", NOWS], ["current temp of the walk-in?", NOWS],
@@ -4245,7 +4248,7 @@ const ROUND25 = [
   // The warmest or coldest in the past: History, honestly.
   ["what got warmest overnight", plus(HIST, "overnight")], ["what was the coldest the ice cream freezer got this week", { v: "miss|history", all: "history|week" }],
   ["which fridge was warmest overnight", plus(HIST, "overnight")], ["coldest the walk-in freezer got last night", plus(HIST, "overnight")],
-  ["what was the hottest fridge yesterday", HIST], ["which unit got warmest over the weekend", HIST],
+  ["what was the hottest fridge yesterday", DAYX], ["which unit got warmest over the weekend", HIST],
   ["how cold did the ice cream freezer get this week", { v: "miss|history", all: "history|week" }], ["what was the lowest reading last night", plus(HIST, "overnight")],
   // The audit of every leading Yes or No.
   ["do I need a sensor to try it", "try", "No"], ["do my staff need training", "training", "!Yes"],
@@ -4405,7 +4408,7 @@ const ROUND25_UNSEEN = [
   ["do you work in scotland", COUNTRY], ["can I use it in australia", COUNTRY],
   ["do you support international numbers", COUNTRY], ["is it available outside america", COUNTRY],
   // The past, warmest or coldest.
-  ["which freezer got coldest last night", plus(HIST, "overnight")], ["what was the warmest reading on the walk-in yesterday", HIST],
+  ["which freezer got coldest last night", plus(HIST, "overnight")], ["what was the warmest reading on the walk-in yesterday", DAYX],
   ["highest temp the bakery fridge hit this week", { v: "miss|history", all: "history|week" }], ["what fridge ran hottest overnight", plus(HIST, "overnight")],
   // Leads on how-tos and yes-no questions.
   ["do I need a gateway to try it", "try|sensors", "!Yes"], ["does my team need to download anything", "app|training|anyphone", "!Yes"],

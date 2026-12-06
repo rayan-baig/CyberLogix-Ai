@@ -567,16 +567,57 @@ def week_for(sensor, now, unit: str, time_zone: str = "") -> Optional[Dict[str, 
             "max_at": iso(hottest.recorded_at),
             "min_display": display_temperature(coldest.temperature_fahrenheit, unit),
             "min_at": iso(coldest.recorded_at),
+            # 3.60.0: the week's average, and today's and yesterday's on the
+            # business's clock, for Pilot's "average temperature of the bar
+            # fridge" and "how many readings did Harbourside log yesterday".
+            "mean_display": _mean_display(readings, unit),
             "readings": len(readings),
             "from": iso(max(start, first)),
             "to": iso(now),
             "partial": bool(registered is not None and registered > start),
             "time_zone": time_zone,
+            "today": _day_of(readings, now, 0, unit, time_zone),
+            "yesterday": _day_of(readings, now, 1, unit, time_zone),
         }
     if len(_week_cache) > 20000:
         _week_cache.clear()
     _week_cache[sensor.sensor_id] = (sig, value)
     return value
+
+
+def _mean_display(readings, unit: str) -> Optional[float]:
+    """The average of some readings in the account's scale, to a tenth."""
+    if not readings:
+        return None
+    mean_f = sum(r.temperature_fahrenheit for r in readings) / len(readings)
+    return round(display_temperature(mean_f, unit), 1)
+
+
+def _day_of(readings, now, back: int, unit: str, time_zone: str = "") -> Dict[str, Any]:
+    """One business day of a unit's readings (`back` days before today, on
+    the business's clock; UTC where it names none): its start and end, how
+    many readings came, and their average, warmest and coldest (None with
+    no reading). Today runs to now."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    try:
+        zone = ZoneInfo(time_zone) if time_zone else timezone.utc
+    except Exception:  # noqa: BLE001 - an unknown zone: UTC, as the night window does
+        zone = timezone.utc
+    day = now.astimezone(zone).date() - timedelta(days=back)
+    start = datetime(day.year, day.month, day.day, tzinfo=zone).astimezone(timezone.utc)
+    nxt = day + timedelta(days=1)
+    end = min(datetime(nxt.year, nxt.month, nxt.day, tzinfo=zone).astimezone(timezone.utc), now)
+    inside = [r for r in readings if start <= r.recorded_at < end or (back == 0 and r.recorded_at == end)]
+    return {
+        "from": iso(start),
+        "to": iso(end),
+        "readings": len(inside),
+        "mean_display": _mean_display(inside, unit),
+        "max_display": display_temperature(max(r.temperature_fahrenheit for r in inside), unit) if inside else None,
+        "min_display": display_temperature(min(r.temperature_fahrenheit for r in inside), unit) if inside else None,
+    }
 
 
 def _watched_since(tenant: Tenant) -> Optional[str]:

@@ -326,5 +326,5 @@ def test_the_money_tabs_add_ons_are_named_not_totalled():
 
 
 def test_the_version_is_3_59_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.59.0"
+    # Its own entry only: later rounds move VERSION on.
     assert "## 3.59.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text()

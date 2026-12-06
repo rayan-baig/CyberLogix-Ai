@@ -1532,15 +1532,18 @@ body[data-stale] #offline-banner {
   .f-tab .n:not(.n-live) { display: none; }
   /* On a phone the account bar scrolls away, and so does the finder
      (3.26.0): pinned, it still held a fifth of the screen over every card.
-     Its tabs are one row that scrolls sideways, never two or three. */
+     Its tabs all show at once, in even rows (3.60.0), never a row that
+     hides most of them past the edge. */
   .nav { position: relative; }
   .finder { top: 0; position: relative; }
   .finder-search { flex: 1 1 100%; }
+  /* 3.60.0: every tab in sight, none behind a sideways scroll: a grid of
+     even cells (three across on a 375px phone, more where it is wider). */
   .f-tabs {
-    flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    padding-bottom: 2px;
+    flex: 1 1 100%; display: grid; gap: 6px;
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
   }
+  .f-tabs > .f-tab, .f-tabs > .f-more { text-align: center; padding: 8px 6px; }
   .f-tabs::-webkit-scrollbar { display: none; }
   /* 3.59.0: more tabs past the edge fade out, so the row plainly scrolls. */
   .f-tabs.more-right {
@@ -1549,7 +1552,14 @@ body[data-stale] #offline-banner {
   }
   .f-tab, .f-more { flex: none; }
   .f-more { padding: 8px 12px; font-size: 13px; min-height: 36px; }
+  /* 3.60.0: a person's name and number keep the first line whole; the
+     buttons go together on the line under them, lined up with the name. */
+  .person-row .person-who { flex: 1 1 calc(100% - 40px); min-width: 0; overflow-wrap: anywhere; }
+  .person-acts { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .person-acts .btn { padding-left: 10px; padding-right: 10px; }
 }
+/* The buttons beside a person stay together as one group (3.60.0). */
+.person-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 /* One sentence under each card title, saying what the card is for.
    The titles name each thing correctly and told a first-time reader
@@ -2143,4 +2153,12 @@ html.pilot-visitor .pilot-nokey-row .pilot-waiting-line { display: none; }
   .rota-head > .grow { flex: 1 1 100%; }
   .ct-phone-row { flex-wrap: wrap; flex-basis: 100%; }
   .ct-phone-row select, .ct-phone-row input { flex: 1 1 100%; max-width: none; width: 100%; }
+}
+
+/* 3.60.0, the desktop console: each tile's label holds two lines, so the
+   figures line up across the row however long a label runs, and the tabs
+   sit a little apart from the cards under them. */
+@media (min-width: 721px) {
+  .tile-label { line-height: 1.4; min-height: 2.8em; margin-bottom: 10px; }
+  .finder { margin-bottom: 12px; }
 }

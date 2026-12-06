@@ -123,11 +123,13 @@ def test_day_one_opens_on_fridges_or_alerts_not_everything():
     assert '(finder.tab === "all" || simpleTabs()) && finder.reveal.has(card.id)' in CONSOLE_JS
 
 
-def test_on_a_phone_the_tabs_are_one_scrolling_row_and_not_pinned():
-    phone = THEME[THEME.index("Its tabs are one row that scrolls sideways"):]
+def test_on_a_phone_the_tabs_all_show_and_are_not_pinned():
+    # 3.60.0: every tab in even rows, not one row scrolled sideways (round 37).
+    phone = THEME[THEME.index("Its tabs all show at once, in even rows"):]
     phone = phone[:phone.index("\n}\n")]
     assert ".finder { top: 0; position: relative; }" in phone
-    assert "flex-wrap: nowrap; overflow-x: auto;" in phone
+    assert "grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));" in phone
+    assert "overflow-x: auto" not in phone[:phone.index(".f-tabs.more-right")]
     assert ".f-tab, .f-more { flex: none; }" in phone
 
 

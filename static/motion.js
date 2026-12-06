@@ -48,21 +48,14 @@
     });
   }
 
-  // ---- the kicker, typed out; the full words stay readable to a screen reader ----
+  // ---- the kicker: the full words at once, with a short fade (3.60.0) ----
+  // It used to be typed out a letter at a time, which kept the first line
+  // of the page half-written for two seconds. Now every word is there from
+  // the first frame and only its opacity moves.
   function typeOut(el) {
     if (!el || el.dataset.typed) return;
     el.dataset.typed = "1";
-    var text = el.textContent;
-    el.setAttribute("aria-label", text);
-    el.textContent = "";
-    el.classList.add("typing");
-    var n = 0;
-    (function tick() {
-      n += 1;
-      el.textContent = text.slice(0, n);
-      if (n < text.length) setTimeout(tick, 28 + Math.random() * 40);
-      else el.classList.add("typed");
-    })();
+    el.classList.add("kicker-fade");
   }
 
   // ---- a number that counts up to itself when it scrolls into view ----

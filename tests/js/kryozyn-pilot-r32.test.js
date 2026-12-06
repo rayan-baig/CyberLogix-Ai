@@ -272,7 +272,7 @@ const ROUND32 = [
   ["how long has the bakery fridge been warm", OY("alarm|status|alert"), /hour/, "H"],
   ["who's been told about it", OY("whotold|team|alert"), /Morgan/, "H"],
   ["is anyone on the bakery alert", OY("alert|alarm|status|whotold"), /nobody|No\b|not/i, "H"],
-  ["what's the avg temp of our fridges", OY("status|warmest|count"), null, "H"],
+  ["what's the avg temp of our fridges", OY("status|warmest|count|avgtemp"), null, "H"],
   ["are all our freezers ok", OY("status"), null, "H"],
   // S. Trials: their own.
   ["2 more sensors on my trial, possible?", TRI("trialunits"), null, "H"],
