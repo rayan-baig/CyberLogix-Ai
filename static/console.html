@@ -742,8 +742,9 @@
             <div class="field" id="add-vertical-field">
               <label for="add-vertical">Kind of business</label>
               <select id="add-vertical" aria-describedby="add-vertical-price"></select>
-              <p class="field-hint" id="add-vertical-price" hidden></p>
             </div>
+            <!-- 3.63.0: the price shows with the trade line too, without pressing "Change". -->
+            <p class="field-hint" id="add-vertical-price" hidden></p>
             <!-- The one question that sets the alarm limit. A fridge
                  alarms over 41°F and a freezer over 10°F (domain.py
                  UNIT_KINDS); hidden for a sector with no such choice. -->

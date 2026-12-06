@@ -340,3 +340,12 @@ details.more[open] > summary { display: none; }
   section.band { padding: 24px 0; }
   .band-head h2, .closer h2 { font-size: 24px; line-height: 1.18; }
 }
+
+/* 3.63.0: the phone's first screen a little tighter: the kicker on one
+   line at 375px and less air above and between the hero's parts. */
+@media (max-width: 720px) {
+  .hero { padding-top: 18px; }
+  .hero .kicker { letter-spacing: .08em; margin-bottom: 10px; }
+  .hero h1 { margin-bottom: 12px; }
+  .hero .lede { margin-bottom: 18px; }
+}

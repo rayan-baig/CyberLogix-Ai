@@ -6,6 +6,69 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.63.0 — 2026-12-06
+
+Pilot gives a flat plan price only to a business the sector data prices
+flat, reads more ways of asking a price, answers more of the owner's
+questions from the account, and its pricing, trial and alerts answers are
+about a third shorter. No price, brand, sector or currency has changed.
+
+- **A flat price only for a business priced flat.** One last check, beside
+  the price guard, lets a flat plan figure through only for a business the
+  sector data prices per location (food and care, from the sectors on
+  Pilot's script tag, not a list in the code). A sign of lab, research,
+  specimen or ultra-low use anywhere (a -80 freezer, "minus 80", cryo)
+  means never flat; a business it can't place gets "Which kind of
+  business is it?" or its quote; "a biotech startup", "a catering
+  company" is read by its first word. A message that names no business
+  is priced as before. A business said earlier is carried to a later
+  price question only when the person said it is theirs ("we're a
+  museum") or within the next two questions, and on the owner's own pages
+  a place they name ("a site at the airport", "north branch") is one of
+  their locations. "a natural history museum with 4 specimen freezers"
+  (was $149) and "a biotech startup with two -80 freezers" (was $59) are
+  priced by quote. A seeded fuzz of 1,580 messages has no wrong figure
+  (3.62.0 gave 313).
+- **Price slang and plain misses.** "what's the damage" is a price when a
+  count or a price word is near it (never the food lost when a freezer
+  fails); "set me back", "run me", "ballpark?"; a stand, cart, counter,
+  kiosk or truck is a place; a trio is 3, a score 20, a couple 2;
+  "four sandwich shops, each one has 3 fridges", "fridges: 3, freezers:
+  2", "freezers: a couple", "a bistro with two fridges and a chest
+  freezer"; "Was kostet es, wenn die Testzeit vorbei ist?" and "Und bei
+  20 Filialen?" (also "and at 20 locations" in English); "one more
+  fridge" on a trial or owner page starts from the account's own units,
+  and with nothing to start from Pilot asks "One more than what?",
+  never pricing from scratch.
+- **Year N of a longer agreement.** "on a 3-year agreement, what's year
+  3 for one restaurant with 5 fridges" is $164.27 a month: the first
+  year's price up 5% for each year after it.
+- **The owner's questions.** Months left on the agreement; who answered
+  the last alert and how fast; when a unit last went out of range; all
+  that has been invoiced since joining; last week's alerts and how fast
+  they were answered, together; the time to "I'm on it" in more wordings;
+  the cost per fridge ($447 over 20 sensors, $22.35); "add Priya to the
+  night rota" is the rotation; "our October invoice" says nothing was
+  billed in October. A visitor's "when would my first bill come" and "if
+  I signed for 2 years, when does it renew" are answered.
+- **Small slips.** "do you bill in Australian dollars" is "No: prices are
+  in US dollars", said once (it said "Prices are in US dollars" and then
+  "Yes:"). Every trial-end answer uses one grace sentence from the
+  configured 14 days (one said "or it simply stops"). A question about
+  one unit says "Old Mill / Dessert display peaked at 39.0°F yesterday",
+  not "the warmest fridge yesterday". The add-sensor price shows without
+  pressing "Change". On a phone, the landing page's Menu and the public
+  pages' footer have an "Ask Pilot" entry that opens the chat. A
+  quote's "a" or "an" goes by sound, and many of one trade reads
+  "Blood banks are priced by quote" and "Tattoo studios sign up as Other /
+  not listed", not "A blood banks is".
+- **Looks.** The warm-fridge steps, the four steps, the trial's end, who
+  gets the alerts, a tax on an estimate and the price list are about a
+  third shorter (the tax answer no longer repeats the plan's terms just
+  shown). The phone's hero is a little tighter: less air above it and
+  between its parts, and a tighter kicker.
+
+
 ## 3.62.0 — 2026-12-06
 
 Pilot's three confident-wrong answers are fixed where they started, it
