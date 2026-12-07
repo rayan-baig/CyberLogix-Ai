@@ -373,5 +373,5 @@ def test_every_answer_path_carries_its_reading_or_is_the_rate_card_or_the_accoun
 
 
 def test_the_version_is_3_66_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.66.0"
+    # 3.67.0 moved VERSION on; the 3.66.0 entry stays in the changelog.
     assert "## 3.66.0 — 2026-12-07" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

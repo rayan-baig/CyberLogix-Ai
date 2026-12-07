@@ -2411,7 +2411,8 @@ const ROUND20 = [
   ["how many times did the walk-in go warm this week", "week"], ["was there an alarm on monday", "week"],
   ["who handled the alert on tuesday", "week"], ["show me alerts from last week", "week"],
   ["did the bar fridge alarm yesterday", "week"], ["what time did the alert start on wednesday", "week"],
-  ["how long did it take someone to answer the last alert", "week"], ["was the freezer ok last night", "week"],
+  // 3.67.0: the time it took is the last answered alert's response time (lastack40).
+  ["how long did it take someone to answer the last alert", "week|lastack40"], ["was the freezer ok last night", "week"],
   ["did the dessert display go out of range this week", "week"], ["has anything gone wrong this week", "week"],
   ["what alerts did we get yesterday", "week"], ["list last week's alarms", "week"],
   ["Was the walk-in cooler alert closed?", "week"], ["when was the last alert", "week"],
@@ -3396,8 +3397,9 @@ const ROUND23 = [
   ["how long did the walk-in freezer stay warm", { v: "miss", all: "pastalert|week|alert" }], ["did someone deal with the old mill freezer quickly", PAST],
   ["how long before anyone responded to the bakery alert", PAST], ["who was at fault for the bakery fridge", PAST],
   ["what was the reason for the old mill freezer alert", PAST], ["was the door left open on the old mill freezer", { v: "miss", all: "pastalert|week|miss" }],
-  ["how long did it take us to respond to the last alert", PAST], ["how fast did we react to the last alarm", PAST],
-  ["what was our response time on the last alert", PAST], ["what's our average response time", { v: "miss", all: "pastalert|week|did|miss" }],
+  // 3.67.0: how long the last alert took to answer is the response time itself (lastack40), not the alert alone.
+  ["how long did it take us to respond to the last alert", { v: "miss", all: "lastack40" }], ["how fast did we react to the last alarm", { v: "miss", all: "lastack40" }],
+  ["what was our response time on the last alert", { v: "miss", all: "lastack40" }], ["what's our average response time", { v: "miss", all: "pastalert|week|did|miss" }],
   ["how long did it take to respond to the alert on wednesday", PAST], ["why did the bakery alert happen", PAST],
   ["what caused the alert", { v: "miss", all: "pastalert|week|alert|miss" }], ["did we do something wrong with the bakery fridge", PAST],
   ["was the old mill freezer alert handled properly", PAST], ["the bakery alert, how long until someone answered", PAST],
