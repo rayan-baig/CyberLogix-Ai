@@ -101,8 +101,8 @@ def fuzz_cases(seed=4343):
             [(EXACT, ways(start)), (NONE, ways(after)), (NONE, ways(after, tax if "VAT" in third else None))], "edit")
         # One location: "another fridge and a freezer", "two more fridges and a freezer".
         m = rnd.randint(1, 6)
-        one = [(f"another fridge and a freezer", m + 2), (f"add {WORD[d]} more fridges and a freezer", m + d + 1),
-               (f"and another freezer", m + 1)]
+        one = [("another fridge and a freezer", m + 2), (f"add {WORD[d]} more fridges and a freezer", m + d + 1),
+               ("and another freezer", m + 1)]
         said, total = rnd.choice(one)
         add([f"a {s} with {m} fridges", said], [(EXACT, ways([(R, m)])), (NONE, ways([(R, total)]))], "edit")
 
