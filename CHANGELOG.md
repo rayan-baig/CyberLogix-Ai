@@ -6,6 +6,60 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.69.0 — 2026-12-07
+
+Pilot fixes the wrong answers and misroutes that round 46 found, each
+with a general rule. No price, brand, sector or currency has changed,
+and every figure still comes with how Pilot read the message.
+
+- **A count glued to a unit.** "a seventeen-fridge brasserie", "our
+  4-freezer deli" and "a 12 fridge cafe" count the fridges; they are no
+  longer read as part of the place's name. With a space, only fridge,
+  freezer, cooler, chiller and refrigerator count this way, so "3
+  display counters" reads as before.
+- **One building, two places.** "a cafe and a bakery in the same
+  building" (or on the same site, at the same address, under one roof,
+  "im selben Gebäude") gets no figure. Pilot asks "Is that one location
+  or two?" and links the price calculator filled in as one location
+  with all the fridges. The words were dropped before the places were
+  counted, which is fixed. One place in a shared building is priced.
+- **Fees.** "is there a setup fee?", "any hidden costs?", "gibt es eine
+  Einrichtungsgebühr?" get the fees answer, even straight after an
+  estimate; the estimate is no longer given again.
+- **Tax, a year or a currency on the right figure.** "ex VAT", "excl.
+  VAT", "before tax" and "zzgl." are let be in a price question. "plus
+  20% VAT", "and yearly?" and "in pounds?" go on the estimate just given
+  and on nothing else. After a refusal, or with no estimate in the chat,
+  Pilot asks "Which estimate should I add the tax to?". The account's own
+  bill is used only when the message names it ("our bill plus 7% tax"),
+  or when it was the answer just given.
+- **A count is not a temperature.** "fridge count is 6" is a count. The
+  reading answer needs a temperature (°, degrees, C or F, or a word such
+  as "warm" or "temperature") and never answers a price question.
+- **Someone else getting the alerts** ("can Tom get the texts too", "Ana
+  soll auch die SMS bekommen") gets the team answer, not a unit's status.
+- **Terms in German.** Lock-in, renewal, refund, stopping early and
+  switching to monthly ("Hänge ich ein Jahr fest?", "Verlängert sich das
+  Jahresabo automatisch?", "Bekomme ich Geld zurück?") get the terms
+  answer before any yearly price. "Wie viele Sensoren im Test?" gets the
+  trial's sensor limit, and bank details (in English or German) get the
+  no-card answer.
+- **Follow-ups in other words.** "4 is wrong, it's 2", "13 isn't right
+  either, 11", "6 statt 4", "zuzüglich 19 %", "same deal, but yearly",
+  "billed once a year", "Jahrespreis" and "Monatspreis" are read as the
+  changes they are. A bare number after an estimate ("21") is asked
+  about, with the calculator filled in with that number.
+- **Places in German and new words.** "Saftbar", "Dönerbude",
+  "Bierstube", "Bioladen" and "Hofladen" are read as their two words; an
+  unknown word before a food place's head ("a smoothie trailer") is let
+  be. "whose", "its", "mine", "theirs" and "Spaß" are fillers.
+- **A number in a place's name** ("3 fridges at Bar 12", "Cafe 21") counts
+  nothing: it was read as a second location with that many fridges.
+- **Owner questions.** "which fridge is out of range", "what was our
+  slowest response this week", "how many readings have we stored" and
+  "we're closing Old Mill, what's the new price" get their own answers.
+
+
 ## 3.68.0 — 2026-12-07
 
 Pilot prices plain questions that carry ordinary extra words, answers
