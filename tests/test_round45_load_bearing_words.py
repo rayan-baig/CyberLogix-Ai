@@ -263,5 +263,5 @@ def test_a_refusal_is_two_short_sentences_and_the_calculator():
 
 
 def test_the_version_is_3_68_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.68.0"
+    # 3.69.0 moved VERSION on; the 3.68.0 entry stays in the changelog.
     assert "## 3.68.0 — 2026-12-07" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

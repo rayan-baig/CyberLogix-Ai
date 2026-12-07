@@ -300,8 +300,11 @@ def test_an_ask_back_goes_with_its_own_message_only():
 def test_the_calculator_is_filled_in_only_from_a_reading_taken_whole():
     got = _ask([("v", ["a cafe with 3 fridges", "21"]), ("v", ["a franchise of 6 sandwich shops, 3 fridges each"]),
                 ("v", ["a bakery with 2 fridges and 2 bakers"])])
-    for said in (got[0][1], got[2][0]):
-        assert "calc=" not in said["text"] and "What I understood" not in said["text"], said["text"][:200]
+    assert "calc=" not in got[2][0]["text"] and "What I understood" not in got[2][0]["text"], got[2][0]["text"][:200]
+    # 3.69.0: a bare "21" after an estimate is asked about, with no figure, and the calculator link it offers is filled
+    # in with the 21 it asks about (round 46: "a bare number asks with a prefilled link").
+    assert head(got[0][1]).startswith("**Is that 21 fridges or freezers at the cafe?**") and not lead_figures(got[0][1]["text"])
+    assert "What I understood" not in got[0][1]["text"]
     # A franchise of six is the six places, never a seventh.
     assert got[1][0]["read"] == "I read this as: 6 sandwich shops × 3 fridges." and "calc=3,3,3,3,3,3#" in got[1][0]["text"]
 
