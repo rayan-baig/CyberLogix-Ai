@@ -131,7 +131,8 @@ def test_a_question_in_another_currency_is_told_the_prices_are_in_us_dollars():
     wants = ["$59 a month", "$59 a month", "$298 a month", figure([12]), "$298 a month"]
     for want, (got,) in zip(wants, _ask(convs)):
         head = lead(got["text"])
-        assert "Prices are in US dollars" in head and want in head, head
+        # 3.66.0: led "No: prices are in US dollars" (any other currency is a no), so the words are matched in any case.
+        assert "prices are in us dollars" in head.lower() and want in head, head
         assert not re.search(r"£\s?\d|€\s?\d|A\$\s?\d|C\$\s?\d", got["text"]), got["text"]
 
 

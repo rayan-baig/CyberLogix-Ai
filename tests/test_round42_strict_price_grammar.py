@@ -414,5 +414,5 @@ def test_the_for_index_has_real_links_and_plurals_redirect(api):
 
 
 def test_the_version_is_3_65_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.65.0"
+    # 3.66.0 moved VERSION on; the 3.65.0 entry stays in the changelog.
     assert "## 3.65.0 — 2026-12-07" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

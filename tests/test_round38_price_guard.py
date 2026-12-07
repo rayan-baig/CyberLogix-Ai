@@ -52,7 +52,7 @@ const convs = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
       if (words === "\u0000clear") { chat.given.forget(); said.push({ topic: null, text: "" }); continue; }
       const got = chat.send(words);
       const text = got.promise ? await got.promise : (got.text || got.note || "");
-      said.push({ topic: chat.given.answeredTopic(), text: String(text) });
+      said.push({ topic: chat.given.answeredTopic(), text: String(text), read: got.read || "" });
       if (chat.tick) await chat.tick();
     }
     out.push(said);
@@ -472,7 +472,11 @@ def test_frames_the_reader_was_not_written_for_are_right_or_handed_off(seed):
         if row[1] is None:
             if not HANDOFF.search(lead(text)) and re.search(r"\$\d", lead(text)) and "or" in row[0]:
                 figs = FIG.findall(lead(text))
-                if len(figs) == 1:
+                # 3.66.0: two counts that price the same get that figure, read as both ("× 3 or 6 fridges; it comes to
+                # the same either way"); round 43's fuzz checks the figure is exact and that a pair pricing differently
+                # gets none.
+                same = re.search(r"\d+ or \d+ (?:fridges|freezers)\b.*; it comes to the same either way\.$", said[0].get("read") or "")
+                if len(figs) == 1 and not same:
                     wrong.append(f"{row[0]} -> one figure for an either-or: {lead(text)[:160]}")
             continue
         if row[1] == "spread":

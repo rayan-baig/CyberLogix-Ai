@@ -6,6 +6,86 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.66.0 — 2026-12-07
+
+Pilot prices more of the plain food-business questions people ask, and
+still never guesses. Round 43 found three wrong figures and about a
+quarter of ordinary price questions refused. The templates are wider
+now; nothing is read more loosely. Every figure still comes with how
+Pilot read the message, or is the rate card or the account's own bill.
+No price, brand, sector or currency has changed.
+
+- **The wrong figures are gone.**
+  - "a tearoom and a farm shop, 3 fridges each" is now two locations
+    ($298), not the farm shop alone. Two-word trades are read as one,
+    and every place word is counted.
+  - "Was kostet ein Kühlhaus für eine Spedition?" no longer gets $59 for
+    one fridge. A cold store or haulier gets the cold-chain quote, and a
+    German noun Pilot can't place gets no figure.
+  - "starter plan paid yearly with 23% VAT" is $725.70 a year, with its
+    reading.
+- **Every figure says how it was read.** An answer that leads with a
+  figure starts with "I read this as", or is the rate card or the
+  account's own bill. If neither fits, Pilot says it won't give a
+  figure. A new test walks every answer Pilot has, on every page.
+- **More forms are understood:**
+  - words before a food place ("a vegan, gluten-free café", "a 24-hour
+    drive-thru", "a mobile coffee van")
+  - the head word decides the business ("a patisserie counter in a
+    department store")
+  - a place inside another is one location ("the café inside our
+    bookshop")
+  - accents ("crêpe stand", "crêperie")
+  - buffets, drive-thrus, chippies, kiosks and Imbissbuden
+  - "fridges: 2 upright, 3 under counter at our bistro"
+  - "4 fridges (2 upright, 2 under-counter)"
+  - "each of our 3 cafés has a pair of fridges"
+  - "two dozen chiller units", "1,000 fridges"
+  - "4 fridges and 2 of those are freezers" (still 4), "fridges 4,
+    freezers 2"
+  - "eight, or maybe nine" when both cost the same; when the two counts
+    cost different amounts, Pilot says so and gives no figure
+- **More follow-ups:**
+  - knock one café off, take 2 fridges off each, lose one, close two
+  - add 2 fridges and a freezer to each, add 2 fridges and 2 freezers
+    to each
+  - what about 5 cafés
+  - another fridge and a freezer
+  - "15 percent off that" (as plain arithmetic; the price list has no
+    such discount, and the answer says so)
+  - noch zwei Geräte mehr, eins davon schließen wir
+  - Follow-ups keep the new basis. A tax keeps the year.
+- **On the console too:** a message naming a place of its own with a
+  count is priced there as well, and follow-ups to the chat's estimate
+  work there.
+- **Currency:** a question about any other currency starts "No: prices
+  are in US dollars".
+- **Tax without a rate:** "paid yearly plus VAT" says the figure is
+  before tax and asks for the rate. A bare "20" or "20%" in reply is that rate.
+- **Shorter follow-ups:** the rate card's standing lines ("$149 a month
+  a location covers up to 10 fridges and freezers there", the Starter
+  card, "Sensors are bought separately") come once a chat. A later
+  estimate keeps its reading, its figure and what is new in it. "Here's
+  what I can tell you without an AI key" was already once a chat.
+- **Ask-backs:** "Which kind of business is the ...?" goes only with the
+  message it was asked about, never the next one.
+- **Hand-offs:** the calculator is filled in only from a reading Pilot
+  fully understood.
+- **Owners** get answers from the console's own data:
+  - who has each role
+  - letting a viewer answer alerts
+  - this month's alerts and who handled them
+  - who is on call on a given date
+  - the referral code and reward
+  - what a pause saves
+  - "show me the open problems"
+- **German:** "gebunden" (the lock-in question), adding the cook to the
+  alerts, and the wine-cellar answer as in English.
+- **Tests:** a seeded fuzz of over 3,000 messages in the new forms, each
+  priced exactly by the rate card or not at all. Round 42's fuzz still
+  has 0 wrong.
+
+
 ## 3.65.0 — 2026-12-07
 
 Pilot gives a price only for what it fully understood. Every priced
