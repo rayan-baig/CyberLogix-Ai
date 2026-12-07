@@ -6,6 +6,54 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.70.0 — 2026-12-07
+
+Real 3D and animated graphics. No headline, wording, price, brand, sector
+or currency has changed: these are pictures, and a caption under each new
+one.
+
+- **The front page's glass fridge.** Beside the headline, the product's
+  signature object: a glass fridge with a temperature ring on its door,
+  frost drifting around it, and the real Today screen on a phone beside
+  it. On load, one moment of about three seconds: the temperature rises,
+  the ring turns amber, a pulse runs from the fridge's sensor to the
+  phone and it buzzes, "I'm on it" is tapped (the phone then shows the
+  real "Being dealt with" screen), and the ring goes back to green. Then
+  it idles: a slow float, frost, a heartbeat from the sensor, a few
+  degrees of lean with the pointer.
+- **Built here, from code.** Hand-written WebGL (static/kryo-hero.js), no
+  library and no model file, so there is nothing to license. About 12 KB
+  gzipped, fetched only after the page has loaded and when the hero is
+  near the screen. Until then, and for anybody who asked for less
+  motion, uses Save-Data, has a small device or no WebGL, a still
+  picture of the same scene fills the same box (static/gx/kryo-poster,
+  made by tools/kryo_poster.py), so nothing moves when the scene
+  arrives. Paused off screen and in a hidden tab; at most 2x the
+  screen's pixels on a laptop, 1.5x on a phone, 1x and 30 frames a
+  second on a computer drawing without a graphics chip.
+- **The real product, in device frames.** "An alert that can be slept
+  through" shows the console and the Today screen; "The alert is the
+  easy half" shows an insurance pack and a proof of monitoring report.
+  Each is a screenshot of the demo business (pretend data,
+  tools/product_shots.py and tools/hero_shot.js), labelled as an example,
+  leaning a few degrees with the scroll and the pointer. On a wide screen
+  each sits beside its band's heading, so the page stays about 4700 px at
+  1440; on a phone the console's is left out (the hero's phone shows the
+  Today screen) and the paperwork's shows once "More" is opened, so the
+  page stays under 4300 px at 320.
+- **/for, every trade's page and /pricing.** The fridge and the phone as a
+  still picture beside the headline, floating gently, and cards that
+  rise in once as they come into view. Every figure on /pricing is where
+  it was.
+- **The console and /today.** Each sparkline draws itself once, the
+  summary's "online" and "Readings in range" tiles get a ring that fills
+  once, and a figure counts up the first time it is shown and then only
+  when it changes (it counted up again on every poll). The dot of every
+  unit that is reporting breathes softly, in step however often the list
+  is redrawn; cards have a lit edge and lift on hover; /today's rows rise
+  in once. Only CSS and SVG, and none of it for reduced motion.
+- Pilot keeps clear of the front page's fridge and phone.
+
 ## 3.69.0 — 2026-12-07
 
 Pilot fixes the wrong answers and misroutes that round 46 found, each

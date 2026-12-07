@@ -29,9 +29,11 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/pages.css">
+<link rel="stylesheet" href="/static/gx.css">
 <script src="/static/circuit.js" defer></script>
 <script src="/static/signedin.js" defer></script>
 <script src="/static/pricing.js" defer></script>
+<script src="/static/gx-pages.js" defer></script>
 </head>
 <body>
 <canvas id="circuit" class="circuit" aria-hidden="true"></canvas>
@@ -50,8 +52,16 @@
   </nav>
 </header>
 
-<main class="wrap page">
+<main class="wrap page has-poster">
   <p class="kicker">Pricing</p>
+  <!-- 3.70.0: the product's glass fridge, still (a picture of the front
+       page's 3D scene, tools/kryo_poster.py). Beside the headline and the
+       three answers; decorative. Every figure stays where it was. -->
+  <figure class="gx-poster" data-gx-reveal aria-hidden="true">
+    <img src="/static/gx/kryo-stage-280.webp"
+         srcset="/static/gx/kryo-stage-280.webp 280w, /static/gx/kryo-stage-560.webp 560w"
+         sizes="(min-width: 960px) 250px, 200px" width="560" height="628" alt="" decoding="async">
+  </figure>
   <h1>Small caf&eacute;? Starter is %%STARTER_PRICE%% a month.</h1>
   <!-- Which plan is mine, first (3.28.0): a small café read "From $59"
        beside "$149 a location" and could not tell which it would pay.

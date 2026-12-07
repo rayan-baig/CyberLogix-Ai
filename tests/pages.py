@@ -20,7 +20,9 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 # Files that more than one page loads, which belong to no page in particular.
 SHARED = {"theme.css", "pages.css", "motion.css", "utilities.css",
           "fonts-embedded.css", "circuit.js", "motion.js", "pricing.js",
-          "api-docs.js", "sw.js"}
+          "api-docs.js", "sw.js",
+          # the graphics (3.70.0): the front page, /for and /pricing load them
+          "gx.css", "gx-pages.js"}
 
 
 def unversioned(source: str) -> str:

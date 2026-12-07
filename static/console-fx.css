@@ -1,0 +1,75 @@
+/* The console's and /today's depth and light motion (3.70.0), with
+ * console-fx.js. Fast and calm: transforms, opacity and SVG strokes only,
+ * nothing that lays the page out again. The depth (a lit top edge, a
+ * deeper shadow on hover) is always there; the motion only under html.fx,
+ * which console-fx.js never adds for reduced motion.
+ */
+:root { --fx-ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* ---- depth: a lit top edge on the cards, tiles and fridges ---- */
+.tile, .card, .sensor {
+  background-image: linear-gradient(180deg, rgba(190,215,255,.035), rgba(190,215,255,0) 38%);
+}
+.tile { position: relative; }
+.tile, .card { box-shadow: var(--lift-1), inset 0 1px 0 rgba(200,225,255,.05); }
+.sensor { box-shadow: inset 0 1px 0 rgba(200,225,255,.04); }
+
+/* ---- the rings on the summary tiles ---- */
+.tile-ring {
+  position: absolute; right: 18px; bottom: 18px; width: 38px; height: 38px;
+  transform: rotate(-90deg); overflow: visible;
+}
+.tile.has-ring .tile-foot { padding-right: 44px; }
+.tile-ring circle { fill: none; stroke-width: 3.2; }
+.tile-ring-track { stroke: rgba(150,190,240,.14); }
+.tile-ring-fill { stroke: var(--good); stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(93,190,150,.45)); }
+
+/* ---- motion ---- */
+.fx .tile, .fx .card { transition: transform .3s var(--fx-ease), box-shadow .3s var(--fx-ease), border-color .3s var(--fx-ease); }
+.fx .tile:hover {
+  transform: translateY(-2px); border-color: var(--border-lit);
+  box-shadow: var(--lift-2), inset 0 1px 0 rgba(200,225,255,.07), 0 0 0 1px rgba(79,168,240,.06);
+}
+.fx .sensor:hover { transform: translateY(-2px); box-shadow: var(--lift-2), inset 0 1px 0 rgba(200,225,255,.06); }
+
+/* a sparkline draws itself, then its last point appears */
+.fx .fx-spark polyline { transition: stroke-dashoffset 1.3s var(--fx-ease); }
+.fx .fx-spark circle { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.3);
+  transition: opacity .35s var(--fx-ease) 1.05s, transform .5s var(--fx-ease) 1.05s; }
+.fx .fx-spark.fx-drawn circle { opacity: 1; transform: none; }
+
+/* a ring fills, once */
+.fx .fx-ring .tile-ring-fill { stroke-dasharray: 0 100; transition: stroke-dasharray 1.4s var(--fx-ease) .15s; }
+.fx .fx-ring.fx-go .tile-ring-fill { stroke-dasharray: var(--fx-part, 0) 100; }
+
+/* a unit that is reporting: its dot breathes, softly */
+.fx .sensor-top .badge:not(.s-muted) .dot { position: relative; }
+.fx .sensor-top .badge:not(.s-muted) .dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: currentColor; animation: fx-pulse 2.6s var(--fx-ease) infinite;
+  animation-delay: inherit;
+}
+.thing-word:not(.w-quiet) { position: relative; }
+.fx .thing-word:not(.w-quiet)::before {
+  content: ""; position: absolute; left: -12px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: currentColor; opacity: .85;
+  animation: fx-beat 2.6s var(--fx-ease) infinite; animation-delay: inherit;
+}
+@keyframes fx-pulse {
+  0% { transform: scale(1); opacity: .55; }
+  70%, 100% { transform: scale(3.2); opacity: 0; }
+}
+@keyframes fx-beat {
+  0%, 100% { box-shadow: 0 0 0 0 currentColor; opacity: .85; }
+  50% { box-shadow: 0 0 0 4px transparent; opacity: .45; }
+}
+
+/* /today's rows rise in, once, one after another */
+.fx .fx-row { transform: translateY(10px); transition: transform .6s var(--fx-ease);
+  transition-delay: calc(var(--fx-i, 0) * 60ms); }
+.fx .fx-row.fx-go { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx .fx-spark polyline, .fx .fx-spark circle, .fx .fx-ring .tile-ring-fill, .fx .fx-row { transition: none !important; }
+  .fx .sensor-top .badge .dot::after, .fx .thing-word::before { animation: none !important; }
+}

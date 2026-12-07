@@ -1,0 +1,260 @@
+/* The graphics (3.70.0): the glass fridge on the front page, the device
+ * frames around the real screenshots, and the still fridge on /for and
+ * /pricing.
+ *
+ * Everything that moves is scoped under html.gx-motion (gx-pages.js adds
+ * it, never for reduced motion) or under .kryo-stage.is-live (the 3D
+ * scene is running). Without either the page is still and complete: the
+ * poster, the frames and the screenshots are plain pictures.
+ */
+
+:root { --gx-ease: cubic-bezier(.2, .8, .2, 1); }
+
+/* ---------------- the front page's stage ---------------- */
+.kryo-stage { margin: 0; }
+.kryo-box { position: relative; aspect-ratio: 560 / 627; width: 100%; }
+.kryo-poster, .kryo-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+}
+.kryo-poster { transition: opacity .7s var(--gx-ease) .15s; }
+.kryo-canvas { opacity: 0; transition: opacity .6s var(--gx-ease); pointer-events: none; }
+.kryo-canvas.is-live { opacity: 1; }
+.kryo-stage.is-live .kryo-poster { opacity: 0; }
+
+.kryo-phone {
+  position: absolute; left: 56%; top: 13%; width: 37%; z-index: 2;
+  transform: perspective(900px) rotateX(var(--kx, 0deg)) rotateY(calc(-13deg + var(--ky, 0deg))) rotateZ(1.2deg);
+  transform-origin: 30% 50%;
+}
+.kryo-stage .kryo-phone-frame { border: 0; overflow: visible; }
+.kryo-stage figcaption { margin-top: 6px; }
+
+/* ---------------- a phone, drawn in CSS ---------------- */
+.gx-handset {
+  display: block; position: relative;
+  padding: 5.2%; border-radius: 17% / 8%;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.16), rgba(255,255,255,0) 30%),
+    linear-gradient(145deg, #2b3546 0%, #0b0f18 38%, #151c29 70%, #2a3344 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(200,225,255,.20),
+    inset 0 0 0 3px #04060b,
+    0 2px 3px rgba(0,0,0,.5),
+    0 28px 60px rgba(0,0,0,.6),
+    0 0 46px rgba(79,168,240,.16);
+}
+.gx-handset::before {   /* the camera island */
+  content: ""; position: absolute; z-index: 3; top: 3.1%; left: 50%;
+  width: 27%; height: 2.4%; transform: translateX(-50%);
+  background: #010204; border-radius: 99px;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+}
+.gx-handset::after {    /* the side button */
+  content: ""; position: absolute; right: -1.3%; top: 21%; width: 1.4%; height: 9%;
+  background: linear-gradient(90deg, #1b2230, #3a4558); border-radius: 0 3px 3px 0;
+}
+.gx-screen {
+  display: block; position: relative; overflow: hidden;
+  border-radius: 12% / 5.6%; background: #05070d;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.8);
+}
+.gx-screen img { display: block; width: 100%; height: auto; }
+.gx-screen::after {     /* glass: one soft reflection across the screen */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.03) 28%, transparent 42%);
+}
+
+/* the alert after "I'm on it", and the tap that gets there */
+.kryo-ack { position: absolute; inset: 0; height: 100% !important; opacity: 0; transition: opacity .35s var(--gx-ease); }
+.kryo-stage.is-ack .kryo-ack { opacity: 1; }
+.kryo-tap {
+  position: absolute; left: 50%; top: 65.4%; width: 26%; aspect-ratio: 1;
+  margin: -13% 0 0 -13%; border-radius: 50%; z-index: 2; pointer-events: none;
+  background: radial-gradient(circle, rgba(170,215,255,.75) 0%, rgba(79,168,240,.35) 45%, transparent 70%);
+  opacity: 0; transform: scale(.2);
+}
+.kryo-stage.is-tap .kryo-tap { animation: kryo-tap .75s var(--gx-ease) forwards; }
+@keyframes kryo-tap {
+  0% { opacity: 0; transform: scale(.2); }
+  25% { opacity: 1; transform: scale(.55); }
+  100% { opacity: 0; transform: scale(1.9); }
+}
+.kryo-stage.is-buzz .kryo-phone-frame { animation: kryo-buzz .6s linear; }
+.kryo-stage.is-buzz .gx-handset {
+  box-shadow: inset 0 0 0 1px rgba(255,210,140,.45), inset 0 0 0 3px #04060b,
+    0 28px 60px rgba(0,0,0,.6), 0 0 54px rgba(240,170,60,.45);
+}
+@keyframes kryo-buzz {
+  0%, 100% { transform: none; }
+  10% { transform: translateX(-3px) rotate(-1.2deg); }
+  20% { transform: translateX(3px) rotate(1.2deg); }
+  30% { transform: translateX(-3px) rotate(-1deg); }
+  40% { transform: translateX(3px) rotate(1deg); }
+  50% { transform: translateX(-2px) rotate(-.6deg); }
+  60% { transform: translateX(2px) rotate(.6deg); }
+  70% { transform: translateX(-1px); }
+}
+
+/* the front page's grid: a wider second column for the stage */
+@media (min-width: 960px) {
+  .hero-inner.has-stage { grid-template-columns: minmax(0, 1fr) clamp(330px, 33vw, 470px); }
+  .hero-inner.has-stage > .kryo-stage { grid-row: 1 / span 7; align-self: center; }
+}
+@media (max-width: 959px) {
+  .hero-inner .kryo-stage { width: min(340px, 100%); margin: 26px auto 0; }
+}
+@media (max-width: 720px) {
+  .hero-inner .kryo-stage, .hero-inner .hero-shot.kryo-stage { width: min(300px, 86%); margin-top: 22px; }
+}
+
+/* ---------------- device frames around the real screenshots ---------------- */
+.gx-devices {
+  position: relative; margin: 30px auto 8px; max-width: 880px;
+  perspective: 1700px; padding-bottom: 3%;
+}
+.gx-tilt {
+  position: relative; transform-style: preserve-3d;
+  transform: rotateX(calc(7deg + var(--gx-p, 0) * -4deg + var(--gx-rx, 0deg)))
+             rotateY(calc(-9deg + var(--gx-ry, 0deg)));
+}
+.gx-laptop { width: 80%; position: relative; }
+.gx-laptop-lid {
+  position: relative; padding: 1.7% 1.7% 2.2%;
+  border-radius: 16px 16px 6px 6px;
+  background: linear-gradient(180deg, #1d2534, #0a0e16);
+  box-shadow: inset 0 0 0 1px rgba(200,225,255,.16), inset 0 0 0 2px #04060b,
+    0 40px 80px rgba(0,0,0,.55), 0 0 70px rgba(79,168,240,.12);
+}
+.gx-laptop-lid::before {   /* the camera */
+  content: ""; position: absolute; top: .65%; left: 50%; width: 6px; height: 6px;
+  margin-left: -3px; border-radius: 50%; background: #0d1320;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.gx-laptop-lid img { display: block; width: 100%; height: auto; border-radius: 3px; }
+.gx-laptop-lid::after {
+  content: ""; position: absolute; inset: 1.7% 1.7% 2.2%; pointer-events: none; border-radius: 3px;
+  background: linear-gradient(120deg, rgba(255,255,255,.08), rgba(255,255,255,0) 35%);
+}
+.gx-laptop-base {
+  position: relative; height: 16px; margin: 0 -7.5%;
+  border-radius: 2px 2px 22px 22px / 2px 2px 16px 16px;
+  background: linear-gradient(180deg, #3a4558 0%, #1a2130 45%, #0c1018 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 26px 40px rgba(0,0,0,.55);
+}
+.gx-laptop-base::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: 16%; height: 6px; margin-left: -8%;
+  border-radius: 0 0 8px 8px; background: rgba(0,0,0,.35);
+}
+.gx-float { position: absolute; transform: translateZ(70px) translateY(calc(var(--gx-p, 0) * -22px)); }
+.gx-float-phone { right: 1%; bottom: -3%; width: 23%; }
+.gx-float-tablet { right: 0; bottom: -5%; width: 44%; }
+.gx-tablet {
+  padding: 3.2%; border-radius: 18px;
+  background: linear-gradient(145deg, #2b3546, #0b0f18 40%, #1a2130);
+  box-shadow: inset 0 0 0 1px rgba(200,225,255,.20), inset 0 0 0 3px #04060b,
+    0 30px 70px rgba(0,0,0,.6), 0 0 46px rgba(139,107,240,.18);
+}
+.gx-tablet img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.gx-devices figcaption {
+  margin-top: 26px; text-align: center; font-size: 12.5px; line-height: 1.45; color: var(--muted);
+}
+@media (max-width: 720px) {
+  .gx-devices { margin-top: 18px; perspective: 1100px; }
+  .gx-laptop { width: 86%; }
+  .gx-laptop-lid { border-radius: 10px 10px 4px 4px; }
+  .gx-laptop-base { height: 9px; }
+  .gx-float-phone { width: 27%; }
+  .gx-float-tablet { width: 50%; }
+  .gx-tablet { border-radius: 10px; }
+  .gx-devices figcaption { margin-top: 16px; font-size: 11.5px; }
+}
+
+/* Where they sit on the front page. The owner keeps the page short (about
+ * 4500 px at 1440, at most 4300 at 320), so on a wide screen each picture
+ * sits beside its band's heading rather than under it; on a phone the
+ * console's is left out (the hero's phone already shows the Today screen)
+ * and the paperwork's shows once that band's "More" is opened. */
+@media (min-width: 1000px) {
+  #how > .wrap, #proof > .wrap {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+    column-gap: 56px; align-items: start;
+  }
+  #how > .wrap > *, #proof > .wrap > * { grid-column: 1 / -1; }
+  #how > .wrap > .band-head, #proof > .wrap > .band-head { grid-column: 1; grid-row: 1; }
+  #how > .wrap > .gx-devices, #proof > .wrap > .gx-devices { grid-column: 2; grid-row: 1; margin: -8px 0 18px; }
+  /* the steps stay folded on a wide screen: their button sits under the
+     heading, beside the picture, and opens out underneath both */
+  #how > .wrap > .gx-devices { grid-row: 1 / span 2; }
+  #how > .wrap > .more { grid-column: 1; grid-row: 2; }
+  #how > .wrap > .more[open] { grid-column: 1 / -1; grid-row: 3; }
+  #how > .wrap > .gx-devices figcaption, #proof > .wrap > .gx-devices figcaption { margin-top: 18px; }
+}
+@media (max-width: 720px) {
+  #how .gx-devices { display: none; }
+  #proof .more:not([open]) ~ .gx-devices { display: none; }
+}
+
+/* ---------------- the still fridge on /for and /pricing ---------------- */
+.gx-poster { margin: 0; position: relative; pointer-events: none; }
+.gx-poster img { display: block; width: 100%; height: auto; position: relative; }
+.gx-poster::before {
+  content: ""; position: absolute; left: 8%; right: 30%; bottom: 4%; height: 26%;
+  background: radial-gradient(ellipse at center, rgba(79,168,240,.28), transparent 70%);
+  filter: blur(8px);
+}
+/* /for and its trades: beside the column on a wide screen, floated beside
+   the headline on a narrow one. Never over the words. */
+.gx-side { float: right; width: clamp(112px, 30vw, 210px); margin: 0 0 10px 14px; }
+@media (min-width: 1240px) {
+  .wrap.has-side { position: relative; }
+  .gx-side { float: none; position: absolute; top: 96px; left: calc(100% + 18px);
+    width: min(300px, calc((100vw - 100%) / 2 - 44px)); margin: 0; }
+}
+@media (max-width: 400px) { .gx-side { width: 104px; margin-left: 10px; } }
+/* /pricing: the poster beside the headline and the three answers */
+@media (min-width: 960px) {
+  .page.has-poster { display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 36px; }
+  .page.has-poster > * { grid-column: 1 / -1; }
+  .page.has-poster > .kicker, .page.has-poster > h1, .page.has-poster > .plan-pick { grid-column: 1; }
+  .page.has-poster > .gx-poster { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .page.has-poster > .plan-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 959px) {
+  .page.has-poster > .gx-poster { float: right; width: clamp(104px, 27vw, 200px); margin: 0 0 8px 12px; }
+}
+
+/* ---------------- motion, only when asked for none less ---------------- */
+.gx-motion .gx-poster img { animation: gx-float 8s ease-in-out infinite; }
+.gx-motion .gx-poster::before { animation: gx-breathe 8s ease-in-out infinite; }
+@keyframes gx-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-7px) rotate(-.6deg); } }
+@keyframes gx-breathe { 0%, 100% { opacity: .7; transform: scaleX(1); } 50% { opacity: 1; transform: scaleX(.88); } }
+.gx-motion .gx-poster[data-gx-reveal] img { animation: gx-arrive 1.2s var(--gx-ease) both, gx-float 8s ease-in-out 1.2s infinite; }
+@keyframes gx-arrive { from { transform: translateY(18px) scale(.94); filter: brightness(.6); } to { transform: none; filter: none; } }
+
+/* things that rise in as they scroll into view: a small rise, never hidden */
+.gx-motion [data-gx-reveal]:not(.gx-poster) {
+  transform: translateY(16px);
+  transition: transform .9s var(--gx-ease), box-shadow .9s var(--gx-ease);
+  transition-delay: calc(var(--gx-d, 0) * 80ms);
+}
+.gx-motion [data-gx-reveal].gx-in:not(.gx-poster) { transform: none; }
+.gx-motion .plan-pick-card[data-gx-reveal] { transition: transform .9s var(--gx-ease), border-color .25s, box-shadow .25s; transition-delay: calc(var(--gx-d, 0) * 80ms); }
+.gx-motion .plan-pick-card.gx-in:hover { transform: translateY(-3px); box-shadow: 0 18px 50px rgba(47,107,232,.20); }
+
+/* the device frames lean as they come in, then follow the pointer */
+.gx-motion .gx-devices .gx-tilt { transition: transform .5s var(--gx-ease); }
+.gx-motion .gx-devices:not(.gx-in) .gx-tilt { transform: rotateX(16deg) rotateY(-14deg) translateY(30px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gx-poster img, .gx-poster::before, .kryo-tap, .kryo-phone-frame { animation: none !important; }
+  .gx-tilt, [data-gx-reveal] { transition: none !important; }
+}
+
+/* what follows the headline starts below the floated poster, never under it */
+@media (max-width: 1239px) {
+  .has-side #page > .slab, .has-side #page > .grid, .has-side #page > h2,
+  .has-side #page > section, .has-side #page > ul, .has-side #page > .tags { clear: right; }
+}
+@media (max-width: 959px) {
+  .page.has-poster > .plan-pick, .page.has-poster > .lede { clear: right; }
+}
