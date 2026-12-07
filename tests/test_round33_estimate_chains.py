@@ -259,9 +259,9 @@ def test_a_follow_up_that_cannot_be_placed_is_handed_off_not_guessed():
         head = lead(said[-1]["text"])
         assert "won't guess" in head, head
         assert "price calculator" in said[-1]["text"]
-        # What Pilot has is said, so a wrong reading is plain to see.
-        # 3.62.0: the estimate is forgotten on a hand-off, so it is said as the one before.
-        assert "The estimate before it was" in head
+        # 3.68.0: a refusal is what was missing and what to say, never the estimate before it (which, by the time of
+        # an unrelated message, may be about something else entirely).
+        assert "The estimate before it was" not in said[-1]["text"]
 
 
 # ---------------------------------------------------------------- the unseen batch

@@ -173,7 +173,8 @@ def test_mixed_trades_with_one_count_and_a_practice_beside_a_pharmacy():
 def test_an_estate_read_two_ways_at_two_prices_asks_which():
     (said,) = ask([{"at": "p", "turns": ["2 sites with 14 fridges"]}])
     head = lead(said[0]["text"])
-    assert "exactly right" in head and "at each location, or 14 in all" in head, head
+    # 3.68.0: the question itself leads, and "won't guess" says no figure is given.
+    assert "won't guess" in head and "at each location, or 14 in all" in head, head
     assert not re.search(r"\$\d", head)
 
 
