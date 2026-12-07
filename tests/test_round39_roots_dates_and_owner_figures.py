@@ -198,7 +198,8 @@ def test_a_named_currency_gets_the_dollars_answer():
     a, b, c = _ask([{"at": "p", "turns": ["how much in yen for a cafe with 2 fridges", "what's that in rupees"]},
                     {"at": "o", "turns": ["what's our bill", "in yen?"]},
                     {"at": "p", "turns": ["can I pay in Swiss francs"]}])
-    assert "Prices are in US dollars" in lead(a[0]["text"]) and "$59 a month" in lead(a[0]["text"]), a[0]
+    # 3.66.0: led "No: prices are in US dollars" (any other currency is a no), so the words are matched in any case.
+    assert "prices are in us dollars" in lead(a[0]["text"]).lower() and "$59 a month" in lead(a[0]["text"]), a[0]
     assert a[1]["topic"] == "currency" and "$59 a month" in lead(a[1]["text"]), a[1]
     assert b[1]["topic"] == "currency" and "your bill is $447 a month" in lead(b[1]["text"]), b[1]
     assert c[0]["topic"] == "currency", c[0]
