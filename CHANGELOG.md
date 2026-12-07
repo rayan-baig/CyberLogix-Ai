@@ -6,6 +6,68 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.67.0 — 2026-12-07
+
+Pilot keeps an estimate's number of locations, gives each place its own
+kind of business, reads "1,000" as one number and answers each message
+on its own. Round 44 found five wrong figures and a share of plain
+questions refused. Each fix is a general rule, and every figure still
+comes with how Pilot read the message. No price, brand, sector or
+currency has changed.
+
+- **The wrong figures are gone.**
+  - "4 cafés with 3 fridges each" then "actually 2 fridges each" is now
+    4 cafés with 2 each ($596), not one café with 2. A follow-up keeps
+    the estimate's number of locations unless it says the change: "add
+    one", "close two", "and a bakery with 4", or a whole new estate.
+    If Pilot can't tell, it says so and gives no figure.
+  - "a shop with 9 fridges and a pharmacy with 6" is now $348, not two
+    pharmacies. Each place takes its kind from its own word; a shop,
+    store or grocer is priced at the food rate. A place with no kind of
+    its own ("a site with 9 fridges") gets no figure, never its
+    neighbour's kind.
+  - A pharmacy stays a pharmacy: "a pharmacy with 10 fridges" then
+    "actually 13" is $244, not the café rate.
+- **One number, one total.** "1,000" and "12,000" are one number each.
+  A total said with the count at each must agree ("1,000 fridges across
+  100 restaurants, 10 at each" is $11,920); if it doesn't, Pilot asks
+  which is right. A total with no count at each names the plan but gives
+  no figure, because the split changes the price. Over 1,000 sensors is
+  a quote, never the rate card.
+- **Each message on its own.** An answer left over from one message (a
+  "spedition" quote, a florist) is never given to the next one.
+- **German:** "Rechenzentrum" and "Serverraum" are quoted like a data
+  centre, and a German noun Pilot can't place never gets the rate card.
+  Also understood: "betreiben", Foodtruck, Eiscafé, Kühltheke, "Hotel mit
+  Küche", "noch zwei Geräte mehr", one-off setup costs, "Jahresabo",
+  "bis wann läuft meine Testphase" and adding the Konditorin to the
+  alert texts.
+- **More plain wordings:**
+  - steak house, coffee roaster, "3 fridges behind the bar", "we sell
+    tacos out of a truck, two fridges on board", "a pub with a kitchen,
+    8 fridges", "a carvery pub plus a coffee kiosk, 6 and 2 fridges"
+  - "two, maybe three fridges", "between 6 and 9", "6 to 9": priced when
+    both ends cost the same, and said so; when they don't, both are
+    named and no figure is given
+  - "add a second fridge and a chest freezer", "plus another
+    under-counter fridge", "and if I add a fourth unit"
+  - "knock the fifth one off again", "drop it to six cafés", "lose
+    one", "no wait, 7 fridges in each one", "what about 3 more at each
+    instead" (instead of the last change, not on top of it)
+  - "once the free 14 days are over", "the last day of my free period",
+    "how many extra fridges can I hook up", "one-off setup fees", "if I
+    go annual, when does it renew"
+- **Owners:** who can only look, this month's alarms and who picked each
+  up, what the referral earns, anything still unresolved, the yearly
+  price of their own plan ($4,470 a year for $447 a month), how long the
+  last alert took to answer, and "three more freezers at Old Mill".
+- **Tests:** four seeded fuzz families (location counts kept, each
+  place's kind, thousands and totals, one turn after another), over
+  2,000 messages, each priced exactly by the rate card or not at all.
+  On 3.66.0 they find 205 wrong figures; now none. Rounds 42 and 43's
+  fuzz still have 0 wrong.
+
+
 ## 3.66.0 — 2026-12-07
 
 Pilot prices more of the plain food-business questions people ask, and

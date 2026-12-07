@@ -243,7 +243,8 @@ def _ask(convs):
 
 
 def test_reviewer_traps_get_the_exact_figure_or_none():
-    traps = [("Five fridges, no wait, six, at a cafe", {149.0}), ("between 6 and 8 fridges at a restaurant", set()),
+    # 3.67.0: a range whose two counts cost the same is priced, as "eight, or maybe nine" already was.
+    traps = [("Five fridges, no wait, six, at a cafe", {149.0}), ("between 6 and 8 fridges at a restaurant", {149.0}),
              ("a hundred fridges in one huge restaurant, monthly?", {1499.0}), ("a couple dozen fridges at one bistro", {359.0}),
              ("a baker's dozen of fridges at a deli", {194.0}), ("restaurants: 3. fridges per restaurant: 4.", {447.0}),
              ("a cafe with 2 fridges and a freezer, and another cafe just the same, monthly?", {298.0}),
