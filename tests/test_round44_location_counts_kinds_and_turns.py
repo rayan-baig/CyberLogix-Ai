@@ -234,7 +234,7 @@ def test_each_place_takes_its_kind_from_its_own_head_noun():
         ("v", ["a shop with 9 fridges and a pharmacy with 6"], {0: ({348.0}, None)}),
         ("v", ["a pharmacy with 2 fridges and a grocer with 5"], {0: ({348.0}, None)}),
         ("v", ["a corner shop with 4 fridges and a pharmacy with 2"], {0: ({348.0}, None)}),
-        ("v", ["a site with 9 fridges and a pharmacy with 6"], {0: (None, "**I want to get this exactly right")}),
+        ("v", ["a site with 9 fridges and a pharmacy with 6"], {0: (None, "**I read 2 counts of fridges but could name only 1 place")}),
         ("v", ["a chemist with 2 fridges and a location with 9"], {0: (None, None)}),
         ("v", ["a florist with 3 fridges and a pharmacy with 6"], {0: (None, None)}),
         ("v", ["a pharmacy with 4 fridges and another with 6"], {0: ({398.0}, None)}),
@@ -288,7 +288,7 @@ def test_plain_food_wordings_are_priced():
         ("v", ["a tea shop with two, maybe three fridges"], {0: ({59.0}, None)}),
         ("v", ["we've got between 6 and 9 fridges at our tapas bar"], {0: ({149.0}, None)}),
         ("v", ["6 to 9 fridges at a tapas bar"], {0: ({149.0}, None)}),
-        ("v", ["a bistro with somewhere from 10 to 12 fridges"], {0: (None, "**I want to get this exactly right, so I won't pick a figure.** I read this as 1 bistro × 10 or 12 fridges")}),
+        ("v", ["a bistro with somewhere from 10 to 12 fridges"], {0: (None, "**I read this as 1 bistro × 10 or 12 fridges, and the two counts come to different prices, so I won't pick a figure.**")}),
         ("v", ["a cafe with 3 fridges", "and if I add a fourth unit"], {1: ({149.0}, None)}),
         ("u", ["once the free 14 days are over what does this cost me", "what if I add a second fridge and a chest freezer", "plus another under-counter fridge", "yearly on that plus 20% VAT"],
          {0: ({59.0}, "**Your bill after the trial: Starter, $59 a month.**"), 1: ({59.0}, "**3 fridges or freezers at one location"), 2: ({149.0}, "**4 fridges or freezers at one location"),
@@ -341,5 +341,5 @@ def test_owner_answers_from_the_console():
 
 
 def test_the_version_is_3_67_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.67.0"
+    # 3.68.0 moved VERSION on; the 3.67.0 entry stays in the changelog.
     assert "## 3.67.0 — 2026-12-07" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

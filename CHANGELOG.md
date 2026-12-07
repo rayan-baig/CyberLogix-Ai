@@ -6,6 +6,66 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.68.0 — 2026-12-07
+
+Pilot prices plain questions that carry ordinary extra words, answers
+questions about terms, the trial and invoices before it tries to read
+an estimate, and keeps its refusals short. Round 45 found one wrong
+answer (a question about being locked in got a yearly price) and plain
+food price questions refused a third of the time. Each fix is a general
+rule, and every figure still comes with how Pilot read the message. No
+price, brand, sector or currency has changed.
+
+- **Ordinary words no longer stop a price.** Until now every word had to
+  be known. Now only the words that carry the price must be: the counts,
+  the units, the places and their kinds. Politeness, adjectives and
+  verbs around them ("our busy little bakery with 4 fridges, please")
+  are let be.
+  - Some words always change what is counted, and with one of them
+    beside a count Pilot gives no figure: "not", "never", "nor",
+    "without", "excluding", "except", "minus", "between", "half",
+    "twice", "few", "several", "couple", "broken", "spare", "unused",
+    "empty", and German "nicht", "kein", "ohne", "außer", "kaputt" and
+    the like. "6 not 8", "not including VAT" and "ohne MwSt" still work.
+  - An unknown word where a place or a unit goes is never read past. A
+    word that hides a trade ("a nail leased bar") or splits one place
+    in two ("a grocery hmm store") gives no figure. A name never takes
+    "a" before it.
+  - "fridges/freezers" and "fridges & freezers" are both kinds of unit.
+    "1 fridge/freezer" may be one appliance or two, so it is asked.
+- **German.** "teuer", "unsere", "stehen", "Überwachung", "klein",
+  "im Voraus", "betreiben" and "bei uns" are let be; words that change
+  a count ("zusätzlich", "weniger", "nur", "kaputt") are not. An Eisdiele, Pommesbude,
+  Biergarten, Gaststätte, Kaffeehaus, Supermarkt or Konditorei is a
+  food business; a Kühlregal is a unit. "1.200" is one number, "19
+  Prozent" in a follow-up is tax, and "doch lieber 3 Cafés mit je 2" is
+  a new estimate.
+- **Follow-ups to one location.** After "a pharmacy with 10 fridges",
+  "actually 13" (or "13 not 10", "I meant 13") is 13 at the pharmacy,
+  $244. "add a third freezer" adds one; "make that 12 units total" sets
+  the count; "same again but yearly" changes only the billing.
+- **Questions that are not estimates come first.**
+  - "Am I locked in?", "is there a minimum term?", "Mindestlaufzeit?"
+    and the like get the real terms: no lock-in, cancel any time.
+  - "When does my trial end?" in other words gets the date on a trial
+    account and the length for a visitor. Payment details during the
+    trial and the sensor cap while trialling are answered.
+  - An invoice number (CLX-2026-0001) gives that invoice's amount and
+    dates to the owner; a visitor is told where invoices are.
+  - Owners: who has view-only access, who takes over on call, and the
+    saving from switching to yearly are answered from the console.
+- **Refusals are short.** Each is at most two sentences and the price
+  calculator: what was missing, then what to say. It no longer repeats
+  "the estimate before it" after an unrelated question. A place with
+  no kind of its own ("a café with 4 and a site with 6") is asked
+  about by name.
+- **Also fixed.** "a location family with 1" was read as a second
+  pharmacy; "excluding 20% VAT" added the tax; a message counting more
+  fridges than Starter covers, which Pilot couldn't read, got a page
+  that led with Starter's price. "café and a bakery, 3 fridges at the
+  café and 8 at the bakery" is now $298.
+
+
 ## 3.67.0 — 2026-12-07
 
 Pilot keeps an estimate's number of locations, gives each place its own
