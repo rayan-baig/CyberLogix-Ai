@@ -953,7 +953,7 @@ def pilot_facts() -> Dict[str, str]:
 
 def _calculator_facts() -> Dict[str, str]:
     from domain import INDUSTRY_PROFILES, PLAN_TIERS
-    from pricing import CHAIN_DISCOUNT_TIERS, STARTER_MONTHLY_USD, STARTER_PLAN
+    from pricing import ADD_ONS, BUNDLE_ADD_ON, CHAIN_DISCOUNT_TIERS, STARTER_MONTHLY_USD, STARTER_PLAN
 
     wine = INDUSTRY_PROFILES.get("wine_and_art", {})
 
@@ -966,6 +966,8 @@ def _calculator_facts() -> Dict[str, str]:
         "starter-locations": str(PLAN_TIERS[STARTER_PLAN]["max_locations"] or ""),
         "wine-low": number(wine.get("danger_below")),
         "wine-high": number(wine.get("danger_above")),
+        # 3.65.0: the Kitchen Safety Bundle's price a location, for Pilot's "what with the bundle added".
+        "bundle-price": number(ADD_ONS.get(BUNDLE_ADD_ON, {}).get("monthly_usd")),
     }
 
 
@@ -1400,6 +1402,11 @@ def industry_page(request: Request, vertical: str = ""):
             "%%OG_DESCRIPTION%%": page["description"],
         }, markup={"%%BODY%%": page["body"]})
     if vertical and vertical not in known():
+        # 3.65.0: "/for/restaurants" is the restaurant page, "/for/butcher" the butchers': the other number of the
+        # same word goes to the page that exists, never a 404.
+        alias = _for_alias(vertical, set(known()) | set(TRADES))
+        if alias:
+            return RedirectResponse(f"/for/{alias}", status_code=status.HTTP_301_MOVED_PERMANENTLY)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="No page for that industry.")
     if vertical:
@@ -1416,7 +1423,37 @@ def industry_page(request: Request, vertical: str = ""):
         "%%PAGE_PATH%%": f"/for/{vertical}" if vertical else "/for",
         "%%OG_TITLE%%": title,
         "%%OG_DESCRIPTION%%": description,
-    })
+    }, markup={"%%PAGE_LINKS%%": _for_links(vertical)})
+
+
+def _for_alias(slug: str, pages: set) -> Optional[str]:
+    """The page a near miss of a /for address means: the same word in the
+    other number ("restaurants" for "restaurant", "butcher" for
+    "butchers"), or None."""
+    s = slug.strip().lower()
+    tries = [s[:-3] + "y" if s.endswith("ies") else "", s[:-1] if s.endswith("s") else "",
+             s[:-1] + "ies" if s.endswith("y") else "", s + "s", s.replace("-", "_"), s.replace("_", "-")]
+    for t in tries:
+        if t and t != s and t in pages:
+            return t
+    return None
+
+
+def _for_links(vertical: str) -> str:
+    """The links a /for page carries in its HTML before industry.js draws
+    it: on the index, every industry's and trade's page by name; on an
+    industry's own page, the way back to them all."""
+    from industries import known
+    from trades import TRADES
+
+    if vertical:
+        return ('<p class="sub"><a href="/for">All industries</a> &middot; '
+                '<a href="/pricing">Pricing</a></p>')
+    rows = [(v, str(INDUSTRY_PROFILES[v]["name"])) for v in known()]
+    rows += [(s, str(TRADES[s]["name"])) for s in sorted(TRADES)]
+    items = "".join(f'<li><a href="/for/{html.escape(slug)}">{html.escape(name)}</a></li>'
+                    for slug, name in rows)
+    return (f'<h1 class="lede">Who this is for</h1><ul class="for-links">{items}</ul>')
 
 
 @app.get("/for/{vertical}/sheet", include_in_schema=False)

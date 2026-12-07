@@ -6,6 +6,77 @@ file; a test checks that it does. Entries before 3.34.0 use the names of
 their time.
 
 
+## 3.65.0 — 2026-12-07
+
+Pilot gives a price only for what it fully understood. Every priced
+answer now starts with how it read the message, and one last gate checks
+every figure against a strict re-reading. Owners get more account
+answers, and the getting-started card and the /for pages work better.
+No price, brand, sector or currency has changed.
+
+- **A small price grammar.** Pilot prices only messages that fit one of
+  these shapes:
+  - "N fridges at a café"
+  - "3 cafés, 4 each"
+  - "a café with 2 and a deli with 5"
+  - the follow-ups: one more, add N, N more at each, drop one, make it
+    N, yearly, tax, "a 4th site with 6", "the third one has 15"
+
+  Some messages get no figure:
+  - a leftover word or a number with no slot
+  - a correction ("five, no wait, six")
+  - a range ("between 6 and 8")
+  - a scale word it doesn't model ("a hundred", "a gross of")
+  - a total shared between places ("20 fridges across 3"), which now
+    says only which plan the total means
+
+  - "a sensor in a wine fridge", which is where a sensor goes, not two
+    locations
+  - "a 5th location" when there are 3, which skips one
+
+  Instead Pilot says what it understood and gives the pre-filled
+  calculator link, or asks one short question ("Is the café part of
+  the pharmacy, or a location of its own?"). It never sums a correction.
+- **One final price gate.** The gate re-reads every priced answer
+  strictly and drops a figure the message doesn't say. It replaces the
+  old sums block. A question with no count in it ("what's the difference
+  between Starter and Growth", "how many sensors are we paying for") can
+  only carry the rate card, the estimate before it or the account's own
+  bill.
+- **"I read this as".** Every priced estimate starts with its reading,
+  for example "I read this as: 3 restaurants × 4 fridges, paid yearly,
+  plus 20% tax".
+- **Terms.** A new business always wins over the one before. "One
+  restaurant, 3 year term, years 2 and 3?" is $156.45 and $164.27.
+- **Asking which business.** Pilot asks "which kind of business?" only
+  for a place or trade word, keeping the person's own spelling and never
+  echoing a stray number. Salons, studios and aquariums get "priced by
+  quote". Blood donor clinics, blood banks, wine cellars and wine storage
+  are priced by quote. An animal hospital is a vet's, at the pharmacy
+  rate.
+- **German.**
+  - "aus dem Vertrag raus", "binden" and "Laufzeit" reach the cancel and
+    term answers.
+  - "N Geräte weniger" takes N away.
+  - Compounds split on -kantine, -mensa and -küche, so "Tiefkühltruhe"
+    is one freezer and "Kühlraum" is a walk-in.
+  - "zwei davon" and verb-last openings ("ein zweites Café ...
+    eröffnen") are read.
+- **Owner answers.** Pilot now answers what you're charged each month,
+  the total with the Kitchen Safety Bundle ($534), who signed the
+  agreement, how to add a person to alerts (English and German), the
+  chain discount and the PO number on the invoice.
+- **Getting started and /for.** On the one-line card, "Send a test"
+  stays visible until all four steps are done. /for lists every industry
+  and trade as real links in its HTML, and /for/restaurants redirects to
+  /for/restaurant.
+- **Measured.** We replayed the reviewers' kr36t to kr42t lists: no
+  confident wrong answer remains in any list (kr42t had 12), and the
+  correct count went up in every list. A seeded fuzz of 3,220 adversarial
+  messages has every figure exactly pricing.quote_monthly, with its tax
+  or year, or no figure at all: none wrong.
+
+
 ## 3.64.0 — 2026-12-06
 
 Pilot reads every way a count is said with one reader and uses every

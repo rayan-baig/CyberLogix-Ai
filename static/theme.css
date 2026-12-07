@@ -1617,6 +1617,8 @@ body[data-stale] #offline-banner {
 .first-day-line .card-title { font-size: 15px; flex: none; }
 .first-day-line .card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .first-day-line .first-day-more { flex: none; }
+.first-day-act { flex: none; }
+.first-day-act:empty { display: none; }
 .first-day-line .card-plain, .first-day-line .checklist, .first-day-line .checklist-out { display: none; }
 @media (max-width: 520px) {
   /* The buttons go under the words rather than squeezing them into a
@@ -1624,6 +1626,9 @@ body[data-stale] #offline-banner {
   .checklist li { flex-wrap: wrap; }
   .checklist li .grow { flex: 1 1 calc(100% - 40px); }
   .checklist li > .btn, .checklist-acts { margin-left: 34px; }
+  /* The one line keeps its next-step button (3.65.0) on a phone: the words give way, cut with an ellipsis,
+     so the line stays one line and never runs past the edge. */
+  .first-day-line .card-title, .first-day-line .card-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* A tab with nothing on it yet: one sentence and the next step. */

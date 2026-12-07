@@ -524,7 +524,8 @@ def test_a_new_business_never_inherits_the_one_before():
 def test_a_german_article_is_not_part_of_the_business_name():
     (said,) = _ask([{"at": "g", "turns": ["Ein Naturkundemuseum mit 3 Gefrierschränken für Präparate, Preis?"]}])
     head = lead(said[0]["text"])
-    assert head.startswith("**A naturkundemuseum is priced by quote"), head
+    # 3.65.0: the business is named with the casing the person wrote ("Naturkundemuseum"), not lower-cased.
+    assert head.startswith("**A Naturkundemuseum is priced by quote"), head
 
 
 # ---------------------------------------------------------------- 4. plain misses
@@ -655,5 +656,5 @@ def test_the_rounds_own_pass_has_no_wrong_figure_and_no_plain_miss():
 
 
 def test_the_version_is_3_64_0():
-    assert (ROOT / "VERSION").read_text().strip() == "3.64.0"
+    # 3.65.0 moved VERSION on; the 3.64.0 entry stays in the changelog.
     assert "## 3.64.0 — 2026-12-06" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

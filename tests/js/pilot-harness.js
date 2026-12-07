@@ -96,7 +96,7 @@ function chatAt(pathname, opts = {}) {
     unitsPerLocation: "10", extraUnit: "15", chainFrom: "5", chainPercent: "10", graceDays: "14", sectors: SECTORS_DATA, phoneCountries: PHONE_DATA,
     referralDays: "30", growthUnits: "50", enterpriseUnits: "1000",
     // 3.52.0: the what-if bill's rules and a wine cellar's range (main._calculator_facts).
-    chainTiers: "5:10;20:20", starterPrice: "59", starterLocations: "1", wineLow: "50", wineHigh: "60", defrostMax: "45",
+    chainTiers: "5:10;20:20", starterPrice: "59", starterLocations: "1", bundlePrice: "29", wineLow: "50", wineHigh: "60", defrostMax: "45",
     ...(opts.data || {}) } }), title: "Restaurants",
     addEventListener: (type, fn, capture) => { if (type === "submit" && capture) listener = fn; },
     querySelector: (q) => (q === ".pilot-input" ? box : null) };
@@ -121,7 +121,11 @@ function chatAt(pathname, opts = {}) {
       // note when nothing fits; told apart here as the note it is, with
       // `caught` saying it was shown under the question.
       if (hit.label === words && given.answeredTopic() === null) return { label: null, note: String(out), caught: true };
-      return { label: hit.label, text: String(out), caught: hit.label === words };
+      // 3.65.0: a priced answer starts with its reading ("I read this as: ..."): handed over apart (read), so the
+      // earlier rounds' checks of an answer's first sentence read the answer itself; full is the answer as shown.
+      const shown = String(out);
+      const m = /^(I read this as: [^\n]*)\n\n/.exec(shown);
+      return { label: hit.label, text: m ? shown.slice(m[0].length) : shown, read: m ? m[1] : null, full: shown, caught: hit.label === words };
     }
     return { label: null, note: PANEL.noKeyText(given.noKeyReply, true, true) };
   };
@@ -136,7 +140,9 @@ const DEMO_BILLS = { ledger: { invoices: [{ invoice_id: "INV-006732", number: "C
   // the demo's 1-year term, billed monthly, renewing by itself.
   contract: { next_billing_at: "2026-12-20T12:44:23Z", term_years: 1, started_at: "2026-11-20T12:44:23Z", ends_at: "2027-11-20T12:44:23Z",
     billing_interval: "monthly", auto_renew: true, status: "active", switching_to: null, switches_at: null, paid_until: "2026-12-20T12:44:23Z",
-    escalator_percent: 0, yearly_rise_percent: 0 } };
+    escalator_percent: 0, yearly_rise_percent: 0,
+    // 3.65.0: as records.Subscription.to_row gives them (demo_account.py): who signed, the PO, the add-ons.
+    signed_by: "Morgan Hale", purchase_order: "JV-PO-1042", add_ons: [] } };
 
 const DEMO_FIXTURE = JSON.parse(fsx.readFileSync(path.join(__dirname, "fixtures", "demo-console.json"), "utf8"));
 const ISO_AT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;

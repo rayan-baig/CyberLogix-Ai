@@ -168,7 +168,8 @@ const ROUND29 = [
   ["what if old mill gets 3 more fridges", OWN(CALC), { o: /\$447/ }],
   ["adding 2 coolers at old mill, extra cost?", OWN(CALC, "quote|fees|miss"), { o: /\$447|no extra|nothing more|\$0/i }],
   ["what if every site had 12 fridges", OWN(CALC, "quote"), { o: /\$537/ }],
-  ["how much is a 5th location", CALC, { o: /\$670\.50/ }],
+  // 3.65.0: the owner has 3 locations, so "a 5th" skips one: asked, not priced as 5.
+  ["how much is a 5th location", CALC, { o: { has: /doesn't follow on from the locations/ } }],
   ["does the chain discount kick in at 4", "quote", { all: /^No\b/ }],
   ["at what point do we get a discount for more sites", "quote", { all: /5 locations/ }],
   ["how many people get alerted when something goes wrong", { v: "team|calls|miss", p: "team|calls|miss", all: "teamcount|team|whotold" }],
