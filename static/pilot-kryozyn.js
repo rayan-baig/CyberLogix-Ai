@@ -117,6 +117,8 @@
     // how many locations it takes (pricing.STARTER_MONTHLY_USD,
     // domain.PLAN_TIERS), so Pilot prices a change the way the invoice does.
     chainTiers: d.chainTiers || "", starterPrice: d.starterPrice || "", starterLocations: d.starterLocations || "",
+    // 3.65.0: the Kitchen Safety Bundle's price a location (pricing.ADD_ONS), for "what with the bundle added".
+    bundlePrice: d.bundlePrice || "",
     // The range the wine and art storage trade starts a cellar on, for
     // "what temperature for a wine cellar" (domain.INDUSTRY_PROFILES).
     wineLow: d.wineLow || "", wineHigh: d.wineHigh || "",
@@ -648,11 +650,13 @@
   // 3.58.0: a stall or a market says no trade by itself ("fish market stall" got the florists' answer).
   const SECTOR_TAIL = new Set(["shop", "store", "clinic", "storage", "infrastructure", "transport", "cultivation", "hangar", "bay", "stall", "market"]);
   const SECTOR_COMMON = new Set(["data", "center", "cold", "chain", "school", "medical", "blood", "bank", "hospital", "country",
-    "club", "ice", "cream", "art", "engine", "wine", "solar", "vaccine", "farm"]);
+    "club", "ice", "cream", "art", "engine", "wine", "solar", "vaccine", "farm", "cellar", "donor", "donation", "centre"]);
   const SECTOR_ALIAS = { florists: ["flower shop", "flower store", "flower stall", "flowers", "florist", "flower farm"], breweries: ["brewer", "brewpub"],
     // 3.62.0: a sperm or egg bank is cryostorage; a Blutbank is a blood bank.
     cryostorage: ["sperm bank", "egg bank", "cryobank", "cryo bank", "fertility clinic", "ivf", "samenbank", "kryobank"],
-    medical_lab: ["blutbank", "blood bank", "plasma centre", "plasma center", "labor"],
+    medical_lab: ["blutbank", "blood bank", "plasma centre", "plasma center", "labor", "blood donor clinic", "blood donor centre", "blood donor center", "donor clinic", "donor centre", "donor center", "blood donation"],
+    // 3.65.0: a wine cellar or wine storage is Fine Wine & Art Storage, priced by quote.
+    wine_and_art: ["wine cellar", "wine cellars", "wine storage", "weinkeller", "weinlager"],
     "school-cafeterias": ["school canteen", "canteen", "cafeteria"] };
   const stemsOf = (text) => String(text || "").split(/[^A-Za-z0-9]+/).map(stemWord).filter(Boolean);
   const SECTORS = (() => {
@@ -1633,7 +1637,7 @@
   const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
     eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, a: 1, an: 1 };
   const UNIT_NOUN = /^(?:fridges?|freezers?|coolers?|units?|sensors?|refrigerators?|chillers?|walk-?ins?|appliances?)$/i;
-  const PLACE_NOUN = /^(?:locations?|sites?|restaurants?|stores?|shops?|cafes?|cafés?|kitchens?|branches?|bars?|pharmac(?:y|ies)|bakeries|bakery|outlets?|places?|pizzerias?|venues?|diners?|pubs?)$/i;
+  const PLACE_NOUN = /^(?:locations?|sites?|restaurants?|stores?|shops?|cafes?|cafés?|kitchens?|branch(?:es)?|bars?|pharmac(?:y|ies)|bakeries|bakery|outlets?|places?|pizzerias?|venues?|diners?|pubs?)$/i;
   const PRICE_WORDS = /\bho?w much\b|\bcosts?\b|\bprices?\b|\bpricing\b|\bquote\b|\bpay\b|\bcharge\b|\bwhat would\b.*\bbe\b|\ba month\b|\bmonthly\b|\$/i;
   // {units, places, pharmacy, noun} from a question, or null when it gives
   // no number of fridges or places.
@@ -5790,7 +5794,8 @@
     const no40 = !yes && (yesNoAsked(typed) || /^\s*(?:can|could|will|would|do|does)\b/i.test(typed)) && (otherDollar40 || (() => { try { return OTHER_MONEY35.test(typed); } catch (_) { return false; } })()) && /\b(?:bill|charge|invoice|price|prices|priced|quote|take|accept|pay|paid|come)\w*\b/i.test(typed);
     const cheaper = /\bcheaper\b/i.test(typed);
     // 3.62.0: "what's that in rupees" after a price: the estimate just given, in dollars.
-    const estate = estateSaid34(typed) || (est33 && est33.sites && est33.sites.length && est33.sites.every((x) => x.n !== null) && (MONEY33.test(String(prevTopic39 || "")) && /\b(?:that|this|those|these)\b/i.test(typed) || MONEY33.test(String(prevTopic39 || "")) && /^\s*(?:(?:and|so|ok|what about|how about)\s+)*(?:in|into)\s+\S+(?:\s+\S+)?\s*\??\s*$/i.test(typed)) ? copy33(est33) : null);
+    // 3.65.0: "that" is the estimate the chat last priced and kept (g42), never an older one left over.
+    const estate = estateSaid34(typed) || (est33 && g42 && est33.sites && g42.sites.length === est33.sites.length && g42.sites.every((x, k) => x.n === est33.sites[k].n) && est33.sites && est33.sites.length && est33.sites.every((x) => x.n !== null) && (MONEY33.test(String(prevTopic39 || "")) && /\b(?:that|this|those|these)\b/i.test(typed) || MONEY33.test(String(prevTopic39 || "")) && /^\s*(?:(?:and|so|ok|what about|how about)\s+)*(?:in|into)\s+\S+(?:\s+\S+)?\s*\??\s*$/i.test(typed)) ? copy33(est33) : null);
     if (estate) {
       note33(estate);
       const p = price33(estate);
@@ -6224,6 +6229,7 @@
     { id: "monthleft39", labels: [], ask: "How many months are left on a term?", answer: (ctx) => MONTHLEFT39(ctx) },
     { id: "perunit40", labels: [], ask: "What do we pay per fridge?", answer: () => PERUNIT40(), only: () => ownPage && signedIn() },
     { id: "start41", labels: [], ask: "When did our agreement start?", answer: () => START41(), only: () => ownPage && signedIn() },
+    { id: "owner42", labels: [], ask: "Who signed our agreement?", answer: (ctx) => owner42(String(ctx && typeof ctx.label === "string" ? ctx.label : "")) || NOT_LOADED, only: () => ownPage && signedIn() },
     { id: "renew41", labels: [], ask: "When does our plan roll over?", answer: () => RENEW41(), only: () => ownPage && signedIn() },
     { id: "termleft40", labels: [], ask: "How long is left on our agreement?", answer: () => TERMLEFT40(), only: () => ownPage && signedIn() },
     { id: "lastack40", labels: [], ask: "Who answered the last alert?", answer: () => LASTACK40(), only: () => ownPage && signedIn() },
@@ -6991,6 +6997,14 @@
     [/\b(?:kann|darf) (?:ich|man) (?:jederzeit |immer |monatlich )?k(?:ü|ue)ndigen\b|\bk(?:ö|oe)nnen wir (?:jederzeit |immer )?k(?:ü|ue)ndigen\b/giu, "can I cancel anytime"],
     [/\bwie (?:kann ich |k(?:ü|ue)ndige ich)(?:k(?:ü|ue)ndigen)?\b/giu, "how do I cancel"],
     [/\bk(?:ü|ue)ndigungsfrist\b/giu, "notice period to cancel"], [/\bk(?:ü|ue)ndig\w*/giu, "cancel"],
+    // 3.65.0: tied in: "Muss ich mich für ein Jahr binden?", "Wie lange ist die Laufzeit?", "aus dem Vertrag raus".
+    [/\b(?:muss|m(?:ü|ue)ssen|soll|sollen) (?:ich|wir|man) (?:mich |uns |sich )?(?:f(?:ü|ue)r [\p{L}\d ]{1,20}? )?(?:binden|festlegen|verpflichten)\b|\b(?:wie lange|wie lang) (?:ist|sind|l(?:ä|ae)uft|dauert) (?:die |der |eine |meine |unsere )?(?:mindest|vertrags)?laufzeit\b|(?<!jahre?n?\s)\b(?:mindest|vertrags)?laufzeit\b(?!\s+(?:von|f(?:ü|ue)r)\s+\d)|\bvertragsbindung\b|\bgebunden\b/giu, "am I locked in to a minimum contract term"],
+    // Someone else on the alerts: "Meine Schichtleiterin soll die Warnungen aufs Handy kriegen, wie geht das?"
+    [/\b(?:mein(?:e|en)?|unser(?:e|en)?)\s+[\p{L}-]+\s+(?:soll|sollen|m(?:ö|oe)chte|will)\s+(?:auch\s+)?(?:die\s+)?(?:warnungen|alarme|alerts?|benachrichtigungen|sms|nachrichten)\b[^?]*?\b(?:kriegen|bekommen|erhalten)\b(?:,?\s*wie geht das)?/giu, "how do I add someone to get the alerts"],
+    // The chain discount: "Wird es billiger, wenn wir fünf Läden haben?"
+    [/\bwird es (?:g(?:ü|ue)nstiger|billiger),? wenn wir (\d+|zwei|drei|vier|f(?:ü|ue)nf|sechs|sieben|acht|neun|zehn) (?:l(?:ä|ae)den|filialen|standorte|restaurants|caf(?:e|é)s|gesch(?:ä|ae)fte|apotheken) haben\b/giu, "do $1 locations get a chain discount"],
+    [/\bwird es (?:g(?:ü|ue)nstiger|billiger) (?:mit|bei) mehr(?:eren)? (?:l(?:ä|ae)den|filialen|standorten)\b|\bgibt es (?:einen )?(?:mengen|ketten|filial)rabatt\b/giu, "is there a chain discount"],
+    [/\b(?:komme|kommen) (?:ich|wir) (?:jeden monat |monatlich |jederzeit )?(?:wieder )?aus dem vertrag (?:raus|heraus)\b|\baus dem vertrag (?:raus|heraus)(?:kommen)?\b/giu, "can I leave the contract any time"],
     [/\bgibt es (?:eine |ein )?app\b/giu, "is there an app"], [/\bhandy[- ]?app\b/giu, "app"],
     [/\bwas passiert,? wenn (?:der )?strom ausf(?:ä|ae)llt\b|\bbei (?:einem )?stromausfall\b|\bwenn der strom weg ist\b/giu, "what happens if the power goes out"],
     [/\bwas passiert,? wenn (?:das )?(?:wlan|wifi|internet) ausf(?:ä|ae)llt\b|\bwenn das (?:wlan|internet) weg ist\b/giu, "what happens if the wifi goes down"],
@@ -7225,7 +7239,10 @@
       [/(?:^|(?<=[^\p{L}]))ruft\s+(?:ihr|man|kryozyn|es|das system)\s+(?:auch\s+)?(?:nachts|in der nacht)\s+an(?![\p{L}])/giu, "do you call at night"],
       [/(?:^|(?<=[^\p{L}]))im\s+(zweiten|dritten|vierten|f(?:ü|ue)nften)\s+jahr(?![\p{L}])/giu, (m, k) => `in year ${({ zweiten: 2, dritten: 3, vierten: 4 })[k.toLowerCase()] || 5}`],
       [/(?:^|(?<=[^\p{L}]))(?:einem\s+|einen\s+|ein\s+)?(zwei|drei|vier|f(?:ü|ue)nf)jahres(?:vertrag|vertrags|laufzeit)(?![\p{L}])/giu, (m, k) => `a ${({ zwei: 2, drei: 3, vier: 4 })[k.toLowerCase()] || 5}-year agreement`],
-      [/(?<=\p{L}{3})(k(?:ü|ue)hlschr(?:ä|ae|a)nk\p{L}*|gefrierschr(?:ä|ae|a)nk\p{L}*|k(?:ü|ue)hltruhe\p{L}*|gefriertruhe\p{L}*|k(?:ü|ue)hlger(?:ä|ae)t\p{L}*)(?![\p{L}])/giu, " $1"],
+      // 3.65.0: "Tiefkühltruhe" is one freezer, never "Tief" and a chest; "Kühlraum", "Kühlzelle" a walk-in.
+      [/(?:^|(?<=[^\p{L}]))tiefk(?:ü|ue)hl(?:truhe|schrank|schr(?:ä|ae)nke|ger(?:ä|ae)t|ger(?:ä|ae)te|zelle)(n)?(?![\p{L}])/giu, (m, pl) => (pl || /schr(?:ä|ae)nke|ger(?:ä|ae)te$/i.test(m) ? "freezers" : "freezer")],
+      [/(?:^|(?<=[^\p{L}]))k(?:ü|ue)hl(?:r(?:ä|ae)ume|zellen)n?(?![\p{L}])/giu, "walk-ins"], [/(?:^|(?<=[^\p{L}]))k(?:ü|ue)hl(?:raum|zelle)(?![\p{L}])/giu, "walk-in"],
+      [/(?<=\p{L}{3})(?<![Tt]ief)(k(?:ü|ue)hlschr(?:ä|ae|a)nk\p{L}*|gefrierschr(?:ä|ae|a)nk\p{L}*|k(?:ü|ue)hltruhe\p{L}*|gefriertruhe\p{L}*|k(?:ü|ue)hlger(?:ä|ae)t\p{L}*)(?![\p{L}])/giu, " $1"],
       // 3.62.0: chains, the trial's end, a minimum term, the trial ("im Test" is the trial, never a place), a setup fee, monthly notice.
       [/(?:^|(?<=[^\p{L}]))(?:bieten sie|bietet ihr|gibt es|gibt's|gibts|habt ihr|haben sie)\s+(?:auch\s+)?(?:einen\s+|eine\s+)?(?:rabatt|nachlass|preisnachlass|mengenrabatt|kettenrabatt|erm(?:ä|ae)(?:ß|ss)igung)\s+(?:f(?:ü|ue)r|bei)\s+(?:ketten|filialketten|mehrere (?:standorte|filialen|l(?:ä|ae)den)|viele (?:standorte|filialen)|filialen)\??(?![\p{L}])/giu, "do you offer a chain discount for several locations?"],
       [/(?:^|(?<=[^\p{L}]))(?:kettenrabatt|mengenrabatt|filialrabatt)(?![\p{L}])/giu, "chain discount"],
@@ -11474,10 +11491,20 @@
     return null;
   }
   // "Which kind of business is it?": the honest answer for a business Pilot can't place.
-  function whichTrade39(found) {
+  function whichTrade39(found, raw) {
     const r = priceRules();
-    const name = String(found.phrase || "").replace(/^(?:a|an|one|ein|eine|einen|einem|einer|der|die|das|den|dem|unser|unsere|unseren|unserem)\s+/i, "");
-    if (found.quote !== null && found.quote !== undefined) return quoteAnswer38(found.quote, name);
+    let name = String(found.phrase || "").replace(/^(?:a|an|one|ein|eine|einen|einem|einer|der|die|das|den|dem|unser|unsere|unseren|unserem)\s+/i, "");
+    if (found.quote !== null && found.quote !== undefined) return quoteAnswer38(found.quote, raw === undefined ? name : cased42(raw, name));
+    // 3.65.0: "which kind of business is it?" only for a place or trade word ("the hospice", "a poutine shop"), never
+    // for words that only stand where a business might ("12 months paid together", "jahr binden"): null, and the
+    // answer goes on as the topic router gave it. A business plainly not food or a pharmacy ("a nail salon", "a
+    // pottery studio") is priced by quote, as the pricing page says of every other trade, and is not asked back.
+    // Never a stray number ("41"), and the words as the person wrote them ("NHS hospital").
+    name = name.replace(/\b\d+(?:st|nd|rd|th)?\b/g, " ").replace(/\s+/g, " ").trim();
+    const last = name.split(" ").pop() || "";
+    if (!name || !(HEAD40.test(last) || TRADEW42.test(last) || /^\p{L}{3,}(?:shops?|stores?)$/u.test(last) || Boolean(sectorIn(name)))) return null;
+    if (raw !== undefined) name = cased42(raw, name);
+    if (QUOTEHEAD42.test(last.toLowerCase())) return quoteAnswer38("", name);
     return [`**Which kind of business is the ${name}?** I won't put a plan price on a business I can't place.`,
       `The pricing page prices food businesses (restaurants, cafés, bars, food shops) at ${usd(r.growth)} a month a location, or Starter, ${usd(r.starter)} a month for one small café or shop with up to ${r.starterUnits} fridges or freezers, and pharmacies and clinics at ${usd(r.pharmacy)} a location. Every other trade is priced by quote: ${TALK} for one, or say what kind of business it is ("a café with 2 fridges").`].join("\n\n");
   }
@@ -11490,7 +11517,7 @@
   // too (English and German, "twenty-four", "vierundzwanzig"); without it, for the text every answer reads (normalise),
   // only the forms no reader knew: "x2" / "×2" / "2x", "a dozen and a half" (18), "half a dozen" (6), "two dozen" (24),
   // "a brace of", "a pair of", "a couple of", "a trio of" and "a score of". A count with a half in it ("two and a half
-  // fridges") can't be priced, so it is marked (halfcount41) and the quantity check (qty41) hands it off; "a few",
+  // fridges") can't be priced, so it is marked (halfcount41) and the final price gate (gate42) hands it off; "a few",
   // "several" and "dozens of" are marked as a count nobody gave (fewcount41).
   const NUMW41 = "(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|zwei|zwo|drei|vier|f(?:ü|ue)nf|sechs|sieben|acht|neun|zehn|elf|zw(?:ö|oe)lf)";
   const UNIT41 = "(?:fridges?|freezers?|coolers?|chillers?|refrigerators?|units?|sensors?|walk-?ins?|reach-?ins?|cabinets?|displays?|display cases?|cold rooms?|k(?:ü|ue)hl\\p{L}*|tiefk(?:ü|ue)hl\\p{L}*|gefrier\\p{L}*|truhen?|ger(?:ä|ae)te?n?)";
@@ -12838,7 +12865,8 @@
       if (/\$\d/.test(head39) && !/won't guess|can't tell|built-in answer|isn't built in|exactly right|priced by quote/.test(head39)) {
         let found = null;
         try { found = unknownTrade39(raw); } catch (_) { found = null; }
-        if (found && !(ctx.ownPrevSaid && !found.quote)) { est33 = null; fig33 = null; last38 = null; lost38 = true; return whichTrade39(found); }
+        const asked = found && !(ctx.ownPrevSaid && !found.quote) ? whichTrade39(found, raw) : null;
+        if (asked) { est33 = null; fig33 = null; last38 = null; lost38 = true; return asked; }
       }
     }
     if (ctx.skip) {
@@ -12974,18 +13002,8 @@
     }
     return got;
   }
-  // ---- 3.64.0: every quantity said is in the estimate, or the figure is not given (qty41)
-  //
-  // The three confident-wrong answers of the 3.63.0 score each misread a count ("fridges x2, freezers x2" as 1, "a dozen
-  // and a half" as 13) and still gave a figure: the readers checked the numbers they had read, not the ones said. So
-  // this is the last gate a price passes, after every reader and guard, on every path (a new estimate, a follow-up,
-  // the owner's own estate, German): every quantity in the message (digits, number words, "x2", dozens, pairs) must be
-  // a count of the estimate the answer priced, a count of its locations, what a change added or took away, or a date,
-  // a tax, a year, a phone number, people or time. A count with a half in it, "a few" or "several", a count left
-  // over, or a location's count that nothing said gives, and the figure is not given: Pilot hands over the calculator
-  // filled in with what it understood. tests/test_round41_counts_trades_and_heads.py fuzzes it with 2,000 messages.
+  // Counted things that are no fridge and no place (people, money, time): never a count of an estate.
   const NONCOUNT41 = /^(?:people|persons?|staff|employees?|users?|logins?|seats?|accounts?|alerts?|alarms?|texts?|messages?|sms|calls?|numbers?|phones?|mobiles?|contacts?|readings?|times?|percent|items?|products?|bottles?|cases?|dollars?|bucks|euros?|pounds?|francs?|cents?|degrees?|grad|years?|yrs?|months?|weeks?|days?|hours?|hrs?|minutes?|mins?|seconds?|secs?|jahre?n?|monate?n?|wochen?|tage?n?|stunden?|minuten?|sekunden?|mitarbeiter(?:innen|n)?|personen|leute|nutzer(?:n)?|kunden|customers?|guests?|covers|meals?|tables?|questions?|reports?|invoices?|bills?|doors?|shelves|racks?|probes?|am|pm|uhr|o'?clock|year-?old|kg|kilos?|litres?|liters?|cubic|sq|square|feet|ft|metres?|meters?|m2|m²)$/;
-  const QTY_PREV41 = /^(?:year|jahr|option|plan|tier|level|step|number|no|nr|version|zone|room|floor|suite|unit|route|bus|line|stage|phase|week|day|month|page|item|point|#)$/;
   // 3.64.0: "a café with a few fridges", "several freezers, how much": no count to price, so the calculator, not a guess.
   function fewAsk41(raw) {
     const lowF = String(raw || "").toLowerCase().replace(/caf[eé]/g, "cafe");
@@ -12997,118 +13015,2177 @@
     }
     return null;
   }
-  function qty41(raw, got, prevs, ctx) {
-    if (typeof got !== "string" || !got || ctx.info) return got;
+  // ---- 3.65.0: a figure only for a message read whole (strict42)
+  //
+  // Seven rounds widened the free-text price reader, and every review found new wordings it misread: "a hundred
+  // fridges" as 1, "five, sorry, six" as 11, "between 6 and 8" as 14, "5 restaurants, 50 fridges, 10 at each" as 300.
+  // The 3.64.0 quantity check asked whether the numbers in a message could be found in the estimate, adding numbers in a
+  // row until they matched, so a misreading that happened to add up passed. It is gone. In its place, one rule: a
+  // figure is given only for a message Pilot has read whole.
+  //
+  // lex42 turns the message into tokens: a count, a fridge or freezer (with its count), a place (with its trade and
+  // its count), a joining word ("with", "each", "and"), an edit word ("more", "drop", "make", "the second"), yearly, a
+  // tax. Greetings, "how much", "please" and the like are dropped. Any other word is left over, and a left-over word
+  // means no figure. So do a correction ("five, sorry, six" is six, by its own rule, never added up), a range
+  // ("between 6 and 8", "5 or 6", "6-8": Pilot asks which), and a scale word it doesn't price ("a hundred", "a gross",
+  // "a baker's dozen"). parse42 then matches the tokens, as a whole, to one of a small set of templates ("<place>
+  // with <N> fridges", "<K> places, <N> each", "<place> with <N> and <place> with <M>", "<N> more at each", "drop the
+  // one with <N>", "make it <N>", yearly, a tax), each of which says exactly which estate the message means.
+  //
+  // gate42 is the last gate every answer passes, on every path that prints a figure (a new estimate, a follow-up, the
+  // owner's own estate, German, paying ahead, a tax, a year): the estate the answer priced must be the estate the
+  // message says, count for count and trade for trade, or the figure is not given and Pilot says what it understood,
+  // with the calculator filled in, or asks the one thing it needs. An answer that passes starts with its reading
+  // ("I read this as: 3 restaurants × 4 fridges."), so a misreading is visible.
+  // tests/test_round42_strict_price_grammar.py fuzzes it with over 3,000 messages built from the traps.
+  const NUM42 = { ...NUM_EN38, ...NUM_DE38, single: 1 };
+  const TENS42 = /^(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/;
+  const ONES42 = /^(?:one|two|three|four|five|six|seven|eight|nine)$/;
+  const ART42 = /^(?:a|an|one|ein|eine|einen|einem|einer|eines)$/;
+  // The things counted, and the words that can stand before one.
+  const UHEAD42 = /^(?:fridges?|freezers?|cellars?|coolers?|chillers?|refrigerators?|units?|sensors?|walk-ins?|reach-ins?|under-counters?|displays?|cabinets?|merchandisers?|kegerators?|lowboys?|cold-rooms?|display-cases?)$/;
+  const UMOD42 = new Set(("display glass glass-door glass-fronted door double-door single-door two-door three-door upright chest commercial big small large little "
+    + "mini tall standard regular domestic kitchen prep bar back-bar backbar drinks drink beverage bottle soda milk dairy meat fish seafood salad sandwich dessert "
+    + "cake pastry ice-cream gelato wine beer keg vaccine medicine medication meds pharmacy insulin flower produce deli pizza sushi food cold deep blast walk-in "
+    + "reach-in under-counter counter countertop old front back main storage stock refrigerated frozen chilled grab-and-go fridge freezer double triple "
+    + "tiny upright-freezer chest-freezer").split(" "));
+  // A place's last word, and the words that can stand before one.
+  const GENERIC42 = /^(?:ones|locations?|sites?|branch(?:es)?|outlets?|venues?|premises|places?|shops?|stores?|franchises?|spots?|propert(?:y|ies)|business(?:es)?)$/;
+  const PHEAD42 = /^(?:restaurants?|cafes?|coffeeshops?|coffee-houses?|bars?|pubs?|bistros?|diners?|delis?|delicatessens?|bakery|bakeries|pizzerias?|taquerias?|trattorias?|osterias?|brasseries?|tavernas?|taverns?|inns?|kitchens?|canteens?|cafeterias?|takeaways?|eatery|eateries|hotels?|motels?|hostels?|bnbs?|guesthouses?|trucks?|vans?|stalls?|kiosks?|stands?|carts?|joints?|butchers?|butchery|butcheries|fishmongers?|grocers?|grocery|groceries|greengrocers?|supermarkets?|minimarts?|bodegas?|creperies?|gelaterias?|patisseries?|boulangeries?|chippy|chippies|steakhouses?|gastropubs?|commissary|commissaries|teahouses?|tearooms?|parlou?rs?|lounges?|caterers?|halls?|pharmac(?:y|ies)|chemists?|drugstores?|clinics?|practices?|surger(?:y|ies)|dentists?|vets?)$/;
+  const PMOD42 = new Set(("small little big busy local new independent family family-run tiny large popular cosy cozy corner high-street neighbourhood "
+    + "neighborhood downtown city town village seaside beach rooftop hotel museum hospital school university uni college campus office airport station train "
+    + "mall market zoo gallery stadium cinema theatre theater gym church library care home lab biotech army ramen sushi pizza taco burrito burger kebab doner "
+    + "döner noodle poke bagel sandwich donut doughnut crepe gelato coffee tea bubble boba juice smoothie ice-cream frozen yogurt yoghurt dessert cake cupcake "
+    + "chocolate candy sweet wine cocktail sports beer craft cheese fish chip chips fish-and-chips chicken steak seafood vegan vegetarian organic health food "
+    + "salad soup dumpling bbq barbecue grill curry thai indian chinese italian mexican japanese korean french greek turkish lebanese vietnamese spanish tapas "
+    + "halal kosher breakfast brunch lunch hot dog milkshake waffle pancake pastry bread butcher farm convenience grocery deli bakery meal-prep meal prep catering "
+    + "cooking street pop-up popup takeout take-out fast casual dining dental vet veterinary animal pet doctor doctors gp medical vaccine vaccination community "
+    + "retail outpatient compounding dentist snack krankenhaus betriebs schul studenten firmen werks").split(" "));
+  // Words that only frame the question: dropped.
+  const FILL42 = new Set(("hi hello hey hiya yo ok okay so right um umm hmm hm well please pls plz thanks thank thx cheers just quick question quickly "
+    + "roughly about around approximately approx ish ballpark estimate estimated rough guess price prices pricing priced cost costs costing quote quoted "
+    + "how much what is are be would will could can do does did i we you me us my our your for of pay paid paying charge charged charges fee fees damage "
+    + "tab outlay overall then now also too instead actually there here exactly figure tell know need want like give get looking look see show work run "
+    + "running own operate operating manage managing currently today wondering curious interested monthly-total grand amount say "
+    + "was wie viel kostet kosten kostets das es ist sind fuer für bei ich wir haben hätte hätten würde würden wäre bitte danke dann wenn denn "
+    + "insgesamt zusammen preis preise betrag summe zahle zahlen zahlt bezahlen bezahlt mal etwa ca rund on by from von aus zu zum zur been being "
+    + "were am new spot's where help pick choose any only discount discounts enough handle together respectively later save saving savings "
+    + "will shall soon eventually currently right-now total combined altogether still starter growth plan plans tier enterprise become becomes difference extra-cost zahlung zahlungsweise").split(" "));
+  // Phrases, first: [words, what they are]. A word in [] is a pattern; "#" is any count.
+  const PHRASES42 = [
+    // A count Pilot doesn't model, or a hedge on one: no figure.
+    [["baker", "dozen"], "fail:scale"], [["bakers", "dozen"], "fail:scale"], [["couple", "of", "dozen"], "fail:scale"], [["couple", "dozen"], "fail:scale"],
+    [["a", "few"], "fail:few"], [["ein", "paar"], "fail:few"], [["and", "a", "half"], "fail:half"],
+    [["or", "so"], "fail:hedge"], [["or", "more"], "fail:hedge"], [["or", "less"], "fail:hedge"], [["at", "least"], "fail:hedge"], [["at", "most"], "fail:hedge"],
+    [["up", "to"], "fail:hedge"], [["no", "more", "than"], "fail:hedge"], [["more", "than"], "fail:hedge"], [["less", "than"], "fail:hedge"],
+    [["fewer", "than"], "fail:hedge"], [["give", "or", "take"], "fail:hedge"], [["plus", "or", "minus"], "fail:hedge"],
+    [["mehr", "als"], "fail:hedge"], [["more", "als"], "fail:hedge"], [["weniger", "als"], "fail:hedge"], [["fewer", "als"], "fail:hedge"], [["bis", "zu"], "fail:hedge"],
+    [["with", "a", "total", "of"], "fail:total"], [["in", "total"], "total"], [["in", "all"], "total"], [["all", "told"], "total"],
+    // Frames.
+    [["we", "have", "got"], "drop"], [["i", "have", "got"], "drop"], [["we", "have"], "drop"], [["i", "have"], "drop"], [["we", "got"], "drop"],
+    [["i", "got"], "drop"], [["we", "run"], "drop"], [["i", "run"], "drop"], [["we", "own"], "drop"], [["i", "own"], "drop"], [["we", "operate"], "drop"],
+    [["we", "manage"], "drop"], [["there", "are"], "drop"], [["there", "is"], "drop"], [["we", "are"], "drop"], [["i", "am"], "drop"], [["it", "is"], "drop"],
+    [["this", "is"], "drop"], [["that", "is"], "drop"], [["how", "much"], "drop"], [["set", "me", "back"], "drop"], [["set", "us", "back"], "drop"],
+    [["fork", "out"], "drop"], [["all", "in"], "drop"], [["all-in"], "drop"], [["bottom", "line"], "drop"], [["come", "to"], "drop"], [["work", "out"], "drop"],
+    [["was", "macht", "das"], "drop"], [["was", "kostet", "das"], "drop"], [["on", "that"], "drop"], [["on", "it"], "drop"], [["on", "this"], "drop"],
+    [["on", "the", "total"], "drop"], [["on", "top"], "drop"], [["as", "well"], "drop"], [["after", "that"], "drop"], [["quick", "question"], "drop"],
+    [["thinking", "of"], "drop"], [["thinking", "about"], "drop"], [["planning", "to"], "drop"], [["planning", "on"], "drop"], [["going", "to"], "drop"],
+    [["about", "to"], "drop"], [["hoping", "to"], "drop"], [["want", "to"], "drop"], [["eyeing"], "drop"], [["considering"], "drop"], [["planning"], "drop"],
+    [["go", "up"], "drop"], [["goes", "up"], "drop"], [["go", "down"], "drop"], [["how", "much", "more"], "drop"], [["how", "much", "extra"], "drop"],
+    [["how", "much", "less"], "drop"], [["cheapest", "way", "to"], "drop"], [["best", "way", "to"], "drop"], [["after", "the", "trial"], "drop"],
+    [["once", "the", "trial", "ends"], "drop"], [["when", "the", "trial", "ends"], "drop"], [["after", "my", "trial"], "drop"], [["after", "our", "trial"], "drop"],
+    [["across", "town"], "drop"], [["after", "trial"], "drop"], [["after", "the", "free", "trial"], "drop"], [["when", "my", "trial", "ends"], "drop"], [["which", "plan"], "drop"], [["what", "plan"], "drop"], [["which", "tier"], "drop"], [["what", "tier"], "drop"],
+    [["which", "package"], "drop"], [["setup", "fee"], "drop"], [["setup", "fees"], "drop"], [["set-up", "fee"], "drop"], [["set", "up", "fee"], "drop"], [["can", "i", "get"], "drop"], [["can", "we", "get"], "drop"], [["could", "i", "get"], "drop"], [["could", "we", "get"], "drop"],
+    [["which", "price"], "drop"], [["what", "price"], "drop"], [["which", "rate"], "drop"], [["cost", "more", "than", "#"], "drop"], [["costs", "more", "than", "#"], "drop"],
+    [["more", "expensive", "than", "#"], "drop"], [["pay", "more", "than", "for", "#"], "drop"], [["my", "bill", "change"], "drop"], [["bill", "change"], "drop"], [["the", "bill", "change"], "drop"],
+    [["change", "my", "bill"], "drop"], [["change", "the", "bill"], "drop"], [["change", "anything"], "drop"], [["get", "a", "discount"], "drop"], [["get", "the", "discount"], "drop"], [["get", "any", "discount"], "drop"], [["chain", "discount"], "drop"], [["group", "discount"], "drop"], [["with", "the", "discount"], "drop"],
+    [["with", "discount"], "drop"], [["with", "a", "discount"], "drop"], [["chain", "price"], "drop"], [["chain", "pricing"], "drop"],
+    [["[starter|growth|enterprise]", "or", "[starter|growth|enterprise]"], "drop"], [["monthly", "vs", "yearly"], "drop"], [["monthly", "or", "yearly"], "drop"],
+    [["yearly", "or", "monthly"], "drop"], [["monthly", "versus", "yearly"], "drop"], [["extra", "cost"], "drop"], [["next", "year"], "drop"], [["next", "month"], "drop"],
+    [["this", "year"], "drop"], [["all", "fridges"], "drop"], [["all", "units"], "drop"], [["is", "there"], "drop"], [["are", "there"], "drop"],
+    [["does", "that", "include", "[calls|phone|sensors]"], "drop"], [["the", "new", "bill"], "drop"], [["new", "bill"], "drop"], [["do", "i", "need"], "drop"], [["do", "we", "need"], "drop"], [["would", "i", "need"], "drop"],
+    [["would", "we", "need"], "drop"], [["will", "i", "need"], "drop"], [["will", "we", "need"], "drop"], [["cheapest", "plan"], "drop"], [["right", "plan"], "drop"], [["best", "plan"], "drop"], [["the", "new", "monthly"], "M"], [["new", "monthly"], "M"],
+    [["[at|in|by|near|on]", "the", "[airport|station|mall|market|beach|harbour|harbor|park|square|seafront|waterfront|high-street|centre|center|corner|university|hospital|stadium]"], "drop"],
+    [["[in|at|near]", "[town|downtown|uptown|midtown|the city|the suburbs]"], "drop"],
+    [["what", "if"], "follow"], [["and", "if"], "follow"], [["what", "about"], "follow"], [["how", "about"], "follow"], [["and", "what", "about"], "follow"],
+    [["and", "then"], "follow"],
+    // "the one with 12", "the 12-fridge one": a location picked out by what it has.
+    [["the", "one", "with", "#"], "sel"], [["the", "one", "that", "has", "#"], "sel"], [["the", "one", "which", "has", "#"], "sel"],
+    [["the", "one", "having", "#"], "sel"], [["the", "[location|site|branch|shop|store|place]", "with", "#"], "sel"], [["the", "#", "[fridge|freezer|unit]", "one"], "sel"],
+    [["the", "#-[fridge|freezer|unit]", "[one|location|site|place|shop|branch|store]"], "sel"],
+    // "with", "has" and the like.
+    [["that", "has"], "w"], [["that", "have"], "w"], [["which", "has"], "w"], [["which", "have"], "w"], [["that", "would", "need"], "w"], [["that", "needs"], "w"],
+    [["that", "need"], "w"], [["that", "will", "have"], "w"], [["that", "would", "have"], "w"],
+    // "each", "apiece", "at each", "per location".
+    [["at", "each", "one"], "e"], [["in", "each", "one"], "e"], [["at", "each"], "e"], [["in", "each"], "e"], [["for", "each"], "e"], [["to", "each"], "e"],
+    [["each", "one"], "e"], [["in", "every", "one"], "e"], [["at", "every", "one"], "e"], [["a", "piece"], "e"],
+    [["per", "[location|site|shop|store|branch|place|restaurant|cafe|pharmacy|outlet|venue|unit]"], "e"],
+    [["each", "of", "them"], "A"], [["all", "of", "them"], "A"], [["they", "all"], "A"], [["they", "each"], "A"], [["them", "all"], "A"],
+    [["every", "[location|site|one|place|shop|store|branch|cafe|restaurant|pharmacy]"], "A"],
+    [["each", "[place|location|site|shop|store|branch|cafe|restaurant|pharmacy]"], "A"], [["all", "the", "[locations|sites|places|shops|stores|branches]"], "A"],
+    [["all", "[locations|sites|places|shops|stores|branches]"], "A"], [["the", "remaining", "ones"], "A"], [["the", "rest"], "A"], [["the", "others"], "A"],
+    [["the", "remaining", "[locations|sites|ones|places]"], "A"],
+    // Yearly, monthly, paying ahead.
+    [["per", "year"], "Y"], [["a", "year"], "Y"], [["each", "year"], "Y"], [["every", "year"], "Y"], [["per", "annum"], "Y"], [["for", "the", "whole", "year"], "Y"],
+    [["for", "the", "year"], "Y"], [["for", "a", "year"], "Y"], [["the", "whole", "year"], "Y"], [["whole", "year"], "Y"], [["by", "the", "year"], "Y"],
+    [["for", "12", "months"], "Y"], [["12", "months"], "Y"], [["up", "front"], "Y"], [["in", "advance"], "Y"], [["paid", "ahead"], "Y"], [["pay", "ahead"], "Y"],
+    [["paying", "ahead"], "Y"], [["lump", "sum"], "Y"], [["annual", "sum"], "Y"], [["in", "one", "go"], "Y"], [["at", "once"], "Y"], [["pro", "jahr"], "Y"],
+    [["im", "jahr"], "Y"], [["im", "voraus"], "Y"], [["per", "month"], "M"], [["a", "month"], "M"], [["each", "month"], "M"], [["every", "month"], "M"],
+    [["by", "the", "month"], "M"], [["pro", "monat"], "M"], [["im", "monat"], "M"], [["month", "to", "month"], "M"], [["a", "mo"], "M"], [["per", "mo"], "M"],
+    [["in", "[£|€|\\$|pounds|euros?|eur|gbp|aud|cad|usd|dollars|bucks|sterling|quid]"], "drop"],
+    [["in", "[canadian|australian|us|american|nz]", "dollars"], "drop"], [["in", "swiss", "francs"], "drop"],
+    [["in", "[yen|jpy|rupees|inr|francs|chf|krona|kronor|krone|kroner|sek|nok|dkk|zloty|pln|rand|zar|pesos|mxn|nzd|hkd|sgd|real|reais|brl|lira|try|won|krw]"], "drop"],
+    [["how", "many", "[pounds|euros|dollars|bucks|quid|yen|rupees|francs]"], "drop"],
+    [["one", "more", "[location|site|place|branch|shop|store]"], "add1"], [["one", "[location|site|place|branch|shop|store]", "more"], "add1"],
+  ];
+  // The longest phrase first ("how much extra" before "how much").
+  PHRASES42.sort((a, b) => b[0].length - a[0].length);
+  const TAXW42 = /^(?:tax|taxes|vat|gst|hst|pst|qst|mwst|mehrwertsteuer|ust|umsatzsteuer|btw|iva|tva|moms|steuer|sales-tax)$/;
+  const YEAR42 = /^(?:yearly|annually|annual|annum|upfront|up-front|prepay|prepaid|prepaying|pre-pay|j(?:ä|ae)hrlich\w*|vorab|jahreszahlung\w*|jahresweise)$/;
+  const MONTH42 = /^(?:monthly|monatlich\w*|pm|\/month|\/mo)$/;
+  const CORR42 = ["sorry", "i mean", "i meant", "no wait", "scratch that", "correction", "or rather", "rather", "oops", "make that", "actually", "wait", "no", "nein", "ich meine", "äh"];
+  const RANGEW42 = /^(?:between|either|maybe|perhaps|possibly|probably|might|zwischen|vielleicht|oder)$/;
+  const SCALE42 = /^(?:hundreds?|thousands?|millions?|gross|dozens|scores|lakhs?|hundert|tausend|dutzende|grand)$/;
+  // A count anywhere in the message: a digit, a number word, or a word that stands for one.
+  // "each fridge over 10": the rate past Growth's allowance, asked as a rate; the 10 counts nothing.
+  const PASTN42 = /\b((?:each|every|per|an?)\s+(?:extra\s+|additional\s+)?(?:fridge|freezer|unit|sensor)s?)\s+(?:over|past|above|beyond|after|more than)\s+(?:the\s+(?:first\s+)?)?(?:10|ten)(?:\s+(?:fridges?|freezers?|units?))?\b/gi;
+  const COUNTW42 = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|dozen|couple|pair|single|another|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|ein|eine|einen|einem|einer|eins|zwei|drei|vier|f(?:ü|ue)nf|sechs|sieben|acht|neun|zehn|elf|zw(?:ö|oe)lf|zweite\w*|dritte\w*|vierte\w*|noch)\b/i;
+  const FEW42 = /^(?:few|several|handful|bunch|lots|loads|many|multiple|numerous|einige|mehrere|viele)$/;
+  const ORDV42 = { ...ORD38, last: -1, latest: -1, newest: -1, final: -1, letzte: -1 };
+  const ADDV42 = /^(?:add|adding|added|include|including|open|opening|opened|bolt|throw|tack|put|putting|hinzu|dazu)$/;
+  const DROPV42 = /^(?:drop|dropping|dropped|close|closes|closing|closed|remove|removing|removed|lose|losing|lost|sell|selling|sold|shut|shuts|shutting|without|cut|minus|ohne)$/;
+  const MAKEV42 = /^(?:make|change|changed|set|bump|switch|turn|raise|downsize|downsized|downsizing|shrink|shrank|cut back|scale|scaled)$/;
+  const GETV42 = /^(?:gets?|getting|grows?|grew|growing|goes|go|went|becomes?|became|rises?|rose|jumps?|jumped|increases?|increased|moves?|moved)$/;
+  const WITHV42 = /^(?:with|has|have|had|having|got|containing|holding|needs|need|needing|hat|haben|hätte|hätten|featuring)$/;
+  const MOREW42 = /^(?:more|extra|additional|another|else|noch|weitere[nmrs]?|zus(?:ä|ae)tzliche[nmrs]?)$/;
+  const LESSW42 = /^(?:fewer|less)$/;
+  const REFW42 = /^(?:it|that|this|those|these|them|they|estimate|bill|figure|total|sum|quote|price|setup|set-up|lot)$/;
+  const SAMEW42 = /^(?:same|identical|likewise|ditto)$/;
+  // German words read as the English ones (after a compound is split: "Krankenhauskantine" is "krankenhaus kantine").
+  const DE42 = { und: "and", mit: "with", je: "each", jeweils: "each", "à": "each", pro: "per", filiale: "location", filialen: "locations", standort: "location",
+    standorte: "locations", standorten: "locations", laden: "shop", "läden": "shops", laeden: "shops", "geschäft": "shop", "geschäfte": "shops", geschaeft: "shop",
+    geschaefte: "shops", betrieb: "location", betriebe: "locations", niederlassung: "location", niederlassungen: "locations", apotheke: "pharmacy",
+    apotheken: "pharmacies", "bäckerei": "bakery", "bäckereien": "bakeries", baeckerei: "bakery", baeckereien: "bakeries", metzgerei: "butcher",
+    metzgereien: "butchers", konditorei: "patisserie", konditoreien: "patisseries", kantine: "canteen", kantinen: "canteens", mensa: "canteen", krankenhaus: "hospital", schul: "school", schule: "school", uni: "university", betriebs: "staff", werks: "staff", hotel: "hotel",
+    "küche": "kitchen", "küchen": "kitchens", kueche: "kitchen", kuechen: "kitchens", imbiss: "takeaway", imbisse: "takeaways", eisdiele: "ice-cream shop", eisdielen: "ice-cream shops",
+    eisdielen: "parlours", "gaststätte": "restaurant", "gaststätten": "restaurants", kneipe: "pub", kneipen: "pubs", lokal: "restaurant", lokale: "restaurants",
+    supermarkt: "supermarket", "supermärkte": "supermarkets", praxis: "practice", praxen: "practices", tierarzt: "vet", zahnarzt: "dental", arzt: "doctor", habe: "have", hab: "have", "dönerladen": "kebab shop", "dönerläden": "kebab shops",
+    "kühlschrank": "fridge", "kühlschränke": "fridges", "kühlschränken": "fridges", kuehlschrank: "fridge", kuehlschraenke: "fridges", kuehlschraenken: "fridges",
+    "kühlgerät": "fridge", "kühlgeräte": "fridges", "kühlgeräten": "fridges", "gerät": "unit", "geräte": "units", "geräten": "units", geraet: "unit", geraete: "units",
+    geraeten: "units", gefrierschrank: "freezer", "gefrierschränke": "freezers", "gefrierschränken": "freezers", gefriertruhe: "freezer", gefriertruhen: "freezers",
+    truhe: "freezer", truhen: "freezers", "tiefkühler": "freezer", "tiefkühlern": "freezers", "kühltruhe": "freezer", "kühltruhen": "freezers", "kühlzelle": "cold-room",
+    "kühlzellen": "cold-rooms", "kühlraum": "cold-room", "kühlräume": "cold-rooms", "kühlvitrine": "display", "kühlvitrinen": "displays", vitrine: "display",
+    vitrinen: "displays", sensoren: "sensors", "fühler": "sensor",
+    noch: "more", weitere: "more", weiteren: "more", weiterer: "more", "zusätzliche": "more", "zusätzlichen": "more", weniger: "fewer", mehr: "more",
+    erste: "first", ersten: "first", zweite: "second", zweiten: "second", dritte: "third", dritten: "third", letzte: "last", letzten: "last",
+    gleiche: "same", gleichen: "same", "jährlich": "yearly", jaehrlich: "yearly", monatlich: "monthly", vorab: "upfront",
+    mehrwertsteuer: "vat", mwst: "vat", ust: "vat", umsatzsteuer: "vat", steuer: "tax", dazu: "add", hinzu: "add", "schließen": "close",
+    schliessen: "close", "schließt": "closes", ohne: "without", statt: "instead", stattdessen: "instead", eins: "one" };
+  const DE_HEADS42 = "praxis|praxen|apotheken?|kantinen?|mensa|k(?:ü|ue)chen?|l(?:ä|ae)den|laden|b(?:ä|ae)ckerei(?:en)?|imbisse?|metzgerei(?:en)?|konditorei(?:en)?|lokale?|filialen?";
+  const plural42 = (w) => (/(?:s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`);
+  const single42 = (w) => String(w || "").replace(/ies$/, "y").replace(/(ch|sh|ss|x)es$/, "$1").replace(/([^s])s$/, "$1");
+  const val42 = (w) => (/^\d{1,4}$/.test(String(w)) ? Number(w) : NUM42[w] !== undefined ? NUM42[w] : null);
+  // The words of a message, made plain: lower case, punctuation as words of its own, German as English.
+  function prep42(raw, names) {
+    let s0 = String(raw || "");
+    try { SLANG.forEach(([re, to]) => { s0 = s0.replace(re, to); }); } catch (_) { s0 = String(raw || ""); }
+    // "we're opening in Bristol with 8 fridges": a new location, wherever it is (a town's name prices nothing).
+    s0 = s0.replace(/\b(open(?:ing)?|launch(?:ing)?|add(?:ing)?)\s+(?:(?:a|one)\s+(?:new\s+)?(?:site|location|branch|shop|store|restaurant|cafe|café)\s+)?in\s+(?:[A-Z][\p{L}'-]+)(?:\s+[A-Z][\p{L}'-]+)?/gu, "$1 a new site");
+    // "2 pubs in Leeds and York", "a second café in Bristol": a town's name prices nothing.
+    s0 = s0.replace(/(\S)\s+(?:in|near)\s+((?:the\s+)?[A-Z][\p{Ll}'-]+(?:\s+[A-Z][\p{Ll}'-]+)?(?:\s*(?:,|and|&|or)\s*[A-Z][\p{Ll}'-]+(?:\s+[A-Z][\p{Ll}'-]+)?)*)/gu, (m, pre, names) => (/\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Spring|Summer|Autumn|Fall|Winter|Euros?|Dollars?|Pounds?|Francs?|Canadian|Australian|Swiss|British|German|English|Deutsch)\b/.test(names) ? m : `${pre} `));
+    // "my company has seven clinics": the company says nothing about the places.
+    s0 = s0.replace(/\b(?:my|our)\s+(?:company|business|firm|group|organi[sz]ation)\s+(?:has|have|runs|operates|owns)\b/gi, "we have").replace(/\bje eins\b/gi, "je 1");
+    // "one with 3 fridges and the other with twice that": the count the multiple is of, said once before it.
+    s0 = s0.replace(/\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(\s+(?:fridges?|freezers?|units?))?((?:\s+[a-z]+){1,6}?\s+)(twice|double|three times|triple)\s+(?:that|as many)\b/gi, (m, n, u, mid, x) => {
+      const v = val42(String(n).toLowerCase());
+      if (v === null || /\b(?:or|maybe|either|between)\b/i.test(mid)) return m;
+      return `${n}${u || ""}${mid}${v * (/^(?:three|triple)/i.test(x) ? 3 : 2)}`;
+    });
+    s0 = s0.replace(/\binc\.?\s+(?=\d{1,2}(?:\.\d+)?\s*%)/gi, "including ").replace(/\b(?:per|a|\/)\s*(?:yr|year)\b/gi, " yearly ");
+    let s = ` ${s0} `.replace(/\$(?!\s*\d)/g, " ").normalize("NFC").replace(/[’‘`´]/g, "'").replace(/[“”„]/g, '"').replace(/[–—]/g, " - ");
+    // The owner's own locations, by name, each one word.
+    (names || []).forEach((nms, k) => {
+      [].concat(nms || []).filter(Boolean).sort((p, q) => q.length - p.length).forEach((nm) => {
+        const esc = String(nm || "").trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+        if (esc.length >= 3) s = s.replace(new RegExp(`(^|[^\\p{L}⟨])(?:the\\s+)?${esc}(?:'s)?(?![\\p{L}])`, "giu"), `$1 site⟨${k}⟩ `);
+      });
+    });
+    s = s.toLowerCase()
+      .replace(/caf[eé]/g, "cafe").replace(/\bw\/\s*/g, "with ").replace(/&/g, " and ").replace(/(\d)\s*\+/g, "$1 ormore ").replace(/\+/g, " plus ").replace(/×/g, " x ")
+      .replace(/\bb and b\b|\bbed and breakfast\b/g, "bnb").replace(/\bfish (?:and|n|'n') chips?\b/g, "fish-and-chips").replace(/\bdrug store/g, "drugstore")
+      .replace(/\bwalk[ -]?in(s?)\b/g, "walk-in$1").replace(/\breach[ -]?in(s?)\b/g, "reach-in$1").replace(/\bunder[ -]?counter(s?)\b/g, "under-counter$1")
+      .replace(/\bcold rooms?\b/g, (m) => m.replace(" ", "-")).replace(/\bdisplay cases?\b/g, (m) => m.replace(" ", "-")).replace(/\bice[ -]cream\b/g, "ice-cream")
+      .replace(/\bsales tax\b/g, "sales-tax").replace(/\bhalf-dozen\b/g, "half dozen").replace(/\btea rooms?\b/g, (m) => m.replace(" ", ""))
+      .replace(/\bcoffee ?houses?\b/g, (m) => m.replace(/coffee ?/, "coffee-")).replace(/\bcoffee ?shops?\b/g, (m) => m.replace(/coffee ?/, "coffee "))
+      .replace(/\bwhat's\b/g, "what is").replace(/\bthat's\b/g, "that is").replace(/\bit's\b/g, "it is").replace(/\bwe're\b/g, "we are").replace(/\bi'm\b/g, "i am")
+      .replace(/\b(we|i|you|they)'ve\b/g, "$1 have").replace(/\b(we|i|you|they|that|it)'d\b/g, "$1 would").replace(/\b(what|it|that)'ll\b/g, "$1 will")
+      .replace(/\bthere's\b/g, "there is").replace(/\bhow's\b/g, "how is").replace(/\bwhats\b/g, "what is").replace(/\b(\p{L}+)'s dozen\b/gu, "$1 dozen")
+      .replace(/(\p{L})'s\b/gu, "$1").replace(/(\p{L})s'(?=\s)/gu, "$1s")
+      // "do 5 locations get a chain discount": the discount asked about, no change to the estate.
+      .replace(/\b(?:get|qualify for|have|receive)\s+(?:a|the|any)\s+(?:chain |group |volume |multi-site |bulk )?discount\b/g, " discount ")
+      .replace(/\bover\s+(?:yearly|12 months|twelve months)\b/g, " yearly ")
+      // "the first cafe has 9 not 6", "12 fridges instead of 10": the count said first stands, the other is what it
+      // replaces (an explicit correction, never a sum).
+      .replace(/\b(\d{1,4})((?:\s+[a-z-]+)?)\s*,?\s+(?:not|instead of|rather than)\s+\d{1,4}\b/g, "$1$2")
+      // "take 2 sites off that", "take away a location": dropped.
+      .replace(/\btake\s+((?:\S+\s+)?(?:sites?|locations?|branch(?:es)?|shops?|stores?|restaurants?|cafes?|pharmacies|pharmacy|outlets?)\s+)(?:off|away)\b/g, " drop $1 ").replace(/\btake away\b/g, " drop ")
+      // "growth or starter, which is less money", "which plan do I need": the plan asked about.
+      .replace(/\bwhich(?:\s+one)?(?:\s+(?:is|would be|works out|comes out|will be))?\s+(?:less money|cheaper|cheapest|better|best|less|more economical|the better deal)\b/g, " plan ")
+      .replace(/\bwhich\s+(?:plan|tier|package|option)\b/g, " plan ")
+      // "a fifth one opening in spring", "in March 2027", "next year", "early 2028": when, which prices nothing.
+      .replace(/\b(?:(?:opening|opens|coming|launching|starting|due)\s+)?(?:in|by|from|early|late|mid|this|next|around)\s+(?:the\s+)?(?:early\s+|late\s+)?(?:spring|summer|autumn|fall|winter|new year|january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|sept?|oct|nov|dec|20[2-4]\d)\b(?:\s+20[2-4]\d)?/g, " ")
+      .replace(/\b(?:(?:opening|opens|coming|launching|starting|due)\s+)?(?:this|next|later this|early next|late next)\s+(?:year|month|week|quarter)\b/g, " ")
+      // "2 shops with 3/12 fridges": two places and two counts split by a slash are a list, one count each.
+      .replace(/\b((?:2|two)\s+[a-z]+\s+(?:with|having|that have)\s+)(\d{1,3})\s*\/\s*(\d{1,3})(?![\d\/])/g, "$1$2 and $3")
+      // "is there a discount from 5 locations", "how much dosh for": the question's frame, which prices nothing.
+      .replace(/\b(?:is there|are there|do you (?:offer|give|do|have)|do we get|would we get|any|what(?:'s| is))\s+(?:an?\s+|the\s+|any\s+)?(?:chain\s+|volume\s+|multi-?site\s+|bulk\s+|group\s+)?discounts?\s+(?:from|for|at|with|over|above|starting at)\b/g, " ")
+      .replace(/\bhow much (?:dosh|money|cash|moolah|quid|bucks|dough)\b/g, "how much")
+      // "settle the full twelve months in one go", "in one go for 12 months": paying yearly.
+      .replace(/\b(?:(?:we\s+)?(?:settle|pay|cover|clear|do)\s+)?(?:for\s+)?(?:the\s+)?(?:full|whole|entire|all)?\s*(?:twelve|12)\s+months\s+(?:in one go|at once|up ?front|in advance|together|in one payment)\b|\bin one (?:go|payment|lump)\s+for\s+(?:the\s+)?(?:twelve|12)\s+months\b/g, " yearly ")
+      // "slap 7.5% sales tax on that yearly number": the tax put on the figure.
+      .replace(/\b(?:slap|stick|whack|throw|tack|bung|put|add)\s+(?:on\s+|in\s+)?(?=\d{1,2}(?:[.,]\d+)?\s*%)/g, " plus ")
+      .replace(/\bon\s+(?:that|the|this)\s+(?:yearly|annual|monthly)?\s*(?:number|figure|amount|price|total)\b/g, " ")
+      .replace(/\b(?:gibt es|gibt's|gibts|bekommen wir|bieten sie|habt ihr)\s+(?:einen\s+|eine\s+|auch\s+)?(?:rabatt|nachlass|preisnachlass|mengenrabatt|kettenrabatt|filialrabatt)\s+(?:ab|f(?:ü|ue)r|bei)\b/g, " ")
+      // "from 3 March", "we open on the 14th", "starting the 1st of June": when, which prices nothing.
+      .replace(/\b(?:from|on|by|until|till|starting|before|after)\s+(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\b|\b(?:from|on|by|until|till|starting)\s+(?:january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\s+\d{1,2}(?:st|nd|rd|th)?\b|\b(?:we|i|they)\s+(?:open|start|launch|begin)\s+(?:on|from)\s+the\s+\d{1,2}(?:st|nd|rd|th)\b/g, " ")
+      // "add one more fridge to what I've got": what they have is the estimate the change is on.
+      .replace(/\b(?:to|on top of|onto|with)\s+what\s+(?:i|we)(?:'ve|\s+have)?(?:\s+got)?(?:\s+(?:now|already|today))?\b/g, " ")
+      // Fillers and frames that price nothing: "oh and", "gimme the bottom line for", "grand total", "yearly billing".
+      .replace(/^\s*(?:oh|um+|uh+|hmm+|ah|well|btw|so|ok(?:ay)?|right)\b[,\s]*/g, " ").replace(/\b(?:gimme|give me|tell me|show me|quote me|hit me with)\b/g, " ")
+      .replace(/\b(?:the\s+)?bottom line\s+(?:for|on)\b/g, " for ").replace(/\bgrand total\b/g, "total")
+      .replace(/\b(?:yearly|annual|annually)\s+(?:billing|invoicing|payment)\b|\bbill(?:ed)?\s+(?:yearly|annually)\b/g, " yearly ").replace(/\b(?:monthly)\s+(?:billing|invoicing|payment)\b/g, " monthly ")
+      .replace(/\b(?:we|i)\s+(?:bought|buy|got|get|install(?:ed)?|put in|stick in|added)\s+(?=(?:one|1|a|an|another|two|three|\d{1,3})\s+(?:more\s+)?)/g, " add ")
+      .replace(/\b(?:a|one)\s+(?:single\s+)?(?:solitary|lone|lonely|sole)\s+(?=(?:fridge|freezer|unit|cooler))/g, "1 ")
+      .replace(/\s*,?\s*\b(?:jede[rs]?|alle)\s+gleich\b(?!\s*,?\s*(?:mit|with)\b)/g, " ")
+      // "a second bistro just like the first": one more the same.
+      .replace(/\ba\s+(?:second|third|fourth|fifth|new)\s+([a-z-]+(?:\s+[a-z-]+)?)\s+(?:just\s+|exactly\s+)?like\s+the\s+(?:first|other|others|rest|last)(?:\s+(?:one|ones))?\b/g, " another $1 the same ")
+      // "2 fridges for the cake counter": what the fridges are for is no other place.
+      .replace(/\b(fridges?|freezers?|units?|coolers?|chillers?)\s+for\s+(?:the|our|my|its|a|an)\s+(?:[a-z-]+\s+){0,2}?(?:counter|bar|kitchen|display|area|front|back|room|stock|drinks|dairy|meat|fish|cakes?|desserts?|prep|storage)\b(?:\s+(?:counter|bar|kitchen|display|area|room|storage|section|cabinet)s?\b)?/g, "$1")
+      .replace(/\bquick (?:one|q|question)\b|\bhi there\b|\bhello there\b/g, " ")
+      // 3.65.0: which plan, said several ways: "starter vs growth for 3 fridges", "the difference between starter and
+      // growth", "the cheapest option for", "is there a bigger discount at 25 locations".
+      .replace(/\b(?:the\s+)?(?:difference\s+between\s+)?(?:starter|growth|enterprise)\s+(?:vs\.?|versus|or|and|against|compared to)\s+(?:starter|growth|enterprise)\b/g, " plan ")
+      // "the cheapest way to add another site": the add is the estimate.
+      .replace(/\b(?:what(?:'?s| is)\s+)?(?:the\s+)?(?:cheapest|best|most economical)\s+way\s+to\s+(add|open)\b/g, " $1")
+      .replace(/\b(?:the\s+)?(?:cheapest|best|right|best value|most economical)\s+(?:option|plan|tier|package|deal|way)\b/g, " plan ")
+      .replace(/\b(?:is there|are there|do you (?:offer|give|do|have)|do we get|would we get|any)\s+(?:an?\s+|the\s+|any\s+)?(?:bigger|better|larger|extra|further|more|higher|deeper)\s+(?:chain\s+|volume\s+|bulk\s+)?discounts?\s+(?:from|for|at|with|over|above)\b/g, " ")
+      // "AUD please", "in euros": the answer is in US dollars and says so; a currency prices nothing.
+      .replace(/\s*,?\s*\b(?:in\s+)?(?:aud|cad|nzd|gbp|eur|chf|euros?|pounds?|australian dollars?|canadian dollars?)(?:\s+please)?\s*(?=[?.!,]|$)/g, " ")
+      // "what if I end up with 5 fridges", "my business is a pub", "my accountant wants the yearly figure".
+      .replace(/\b(?:i|we)\s+(?:end|ended|wind|finish)\s+up\s+(?:with|having)\b/g, " we have ")
+      .replace(/\b(?:my|our)\s+(?:business|company|shop|place)\s+is\s+(?=(?:a|an|one)\s)/g, " ")
+      // "a school district with 3 campus kitchens": the body that runs the places says nothing about them.
+      .replace(/\b(?:(?:a|an|our|my|the)\s+)?(?:school|hospital|university|college|council|county|city|health|nhs)\s+(?:district|trust|board|system|authority)\s+(?:with|that has|which has|has|running|that runs|runs)\b/g, " we have ")
+      .replace(/\b(?:my|our)\s+(?:accountant|bookkeeper|boss|manager|finance team|cfo|partner)\s+(?:wants|needs|asked for|asks for|would like)\s+(?:the\s+)?/g, " ")
+      // "a chiller and a display counter": a refrigerated display counter is one unit.
+      // "an animal hospital" is a vet's (US), not a hospital.
+      .replace(/\banimal\s+(hospital|clinic)(s?)\b/g, "vet clinic$2")
+      .replace(PASTN42, (m, x) => x.replace(/\b(?:extra\s+|additional\s+)?(fridge|freezer|unit|sensor)/i, "extra $1"))
+      .replace(/\b(?:refrigerated\s+|chilled\s+|cold\s+)?display\s+counters?\b/g, (m) => (/s$/.test(m) ? "display-cases" : "display-case"))
+      // "Drei Bäckereien, zwei davon mit 5, eine mit 12": two of them, and one with 12.
+      .replace(/\bdavon\b/g, " of them ").replace(/(^|[,;]|\band|\bund)\s+(?:a|eine[mnrs]?)\s+(with|has|having|mit|hat)\b/g, "$1 one $2")
+      .replace(/\s*,?\s*\bwhich\s+one\s*(?=[?.!]|$)/g, " plan ")
+      // "4 in each of the others", "at each of the rest": at the others.
+      .replace(/\b(in|at)\s+(?:each|every one|all)\s+of\s+the\s+(others|rest)\b/g, "$1 the $2")
+      // "6 bakeries at 4 units each": the count at each place, said with "at".
+      .replace(/\bat\s+(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+((?:[a-z-]+\s+)?(?:fridges?|freezers?|units?|coolers?|chillers?|sensors?))\s+(each|apiece|a piece|per (?:site|location|shop|store|place|branch))\b/g, "with $1 $2 $3")
+      // "we plan to open in early 2027 with 3 fridges": the opening is the estimate itself.
+      .replace(/\b(?:we|i)(?:'re|\s+are|'m|\s+am)?\s+(?:plan(?:ning)?|want(?:ing)?|hop(?:e|ing)|intend(?:ing)?|going|aim(?:ing)?|about)\s+to\s+(?:open|start|launch)\b/g, " ")
+      // "7.7% swiss VAT", "the Ontario HST": whose tax it is prices nothing; the rate does.
+      .replace(/\b(?:swiss|german|uk|british|french|dutch|irish|austrian|belgian|spanish|italian|danish|swedish|norwegian|polish|eu|australian|canadian|new zealand|nz|ontario|quebec|indian|singapore|japanese|local|state|city|county)\s+(?=(?:vat|gst|hst|pst|qst|mwst|tva|iva|sales tax|tax)\b)/g, " ")
+      // "and if we a second café with 2 units open" (German word order): the opening said first.
+      .replace(/\b(if|when|wenn)\s+(we|wir)\s+(.+?)\s+(open|opened|add|eröffnen|aufmachen)\s*([?.!]*)\s*$/g, (m, a, w, mid, v, q) => (/\b(?:open|add|with)\b/.test(mid) && !/\bwith\b/.test(mid) ? m : `${a} ${w} open ${mid} ${q}`))
+      .replace(/\b(zweit|dritt|viert|f(?:ü|ue)nft|sechst)e[nmrs]?\b/g, "$1e")
+      // "one more, each the same", "noch eine, jede gleich": one more place like the others.
+      .replace(/\b(?:noch\s+(?:eine[nrs]?|1)|(?:one|1|a)\s+more|another(?:\s+one)?)\s*,?\s+(?:(?:each|all|every one|jede[rs]?|alle)\s+)?(?:the same|same again|gleich|genauso|identical|alike|like the (?:others|rest)|wie die anderen)\b/g, " another one the same ")
+      // "Drei Restaurants, jede gleich, mit 5 Kühlschränken": the same count at each.
+      .replace(/\s*,?\s*\b(?:jede[rs]?|alle|each|all)\s+(?:gleich|the same|identical|alike)\s*,?\s*(mit|with)\s+([\p{L}\d]+)\s+([\p{L}]+)/gu, " $1 $2 $3 each ")
+      // Form-style: "number of delis: 2", "locations = 3": the thing counted, then its count.
+      .replace(/\s*=\s*/g, ": ").replace(/\b(?:number|no\.?|count|amount|total) of\s+(?=[a-z]+\s*:)/g, "")
+      // "fridge count of four": the count of fridges.
+      .replace(/\b(fridge|freezer|unit|cooler)\s+count\s+(?:of|is|:)\s+([a-z0-9]+)/g, "$2 $1s")
+      // "while the restaurant has 9", "a further 3 fridges".
+      .replace(/\b(?:while|whereas|whilst)\b/g, " and ").replace(/\ba further\s+(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, "$1 more")
+      .replace(/\banderthalb\s+dutzend\b/g, "18").replace(/\beineinhalb\s+dutzend\b/g, "18").replace(/\bein\s+dutzend\b/g, "12").replace(/\bzwei\s+dutzend\b/g, "24")
+      // "a dental practice next door", "a bakery across the road": where a place is prices nothing.
+      .replace(/\b(?:right\s+|just\s+)?(?:next door|downstairs|upstairs|across the (?:road|street|way|square|hall)|over the road|(?:round|around) the corner|down the (?:road|street)|up the (?:road|street)|on the corner|nearby|close by|in the same building|in town|in the city|out of town)\b/g, " ")
+      // "three fridges between them": the count is the total over the places said.
+      .replace(/\b(?:between|among|amongst|across)\s+(?:them|both|those|all\s+of\s+them|the\s+(?:two|both|three|four|five|lot))\b/g, " in total ")
+      // "55 sensors in total over 6 restaurants": "over" spreads a total, no hedge.
+      .replace(/\b(in total|total|in all|altogether|all together|combined)\s+over\b/g, "$1 across")
+      // "20 percent" is "20%"; "7,5 %" (German) is "7.5%".
+      .replace(/(\d)\s*(?:%|percent\b|per ?cent\b|prozent\b)/g, "$1% ").replace(/(\d),(\d{1,3})%/g, "$1.$2%")
+      // "ten-ish", "twenty-four", "3x", "x3", "6-8", "3rd".
+      .replace(/(\d)-?ish\b/g, "$1 ish").replace(/(\p{L})-ish\b/gu, "$1 ish").replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|dozen)ish\b/g, "$1 ish").replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)-(one|two|three|four|five|six|seven|eight|nine)\b/g, "$1 $2")
+      .replace(/(\d)\s*-\s*(\d)/g, "$1 - $2").replace(/\b(\d{1,3})x\b/g, "$1 x").replace(/\bx(\d{1,3})\b/g, "x $1").replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/g, "$1th")
+      .replace(/#\s*(\d)/g, "#$1")
+      // A German compound split on its place word: "Krankenhauskantine" is "krankenhaus kantine", "Dönerläden" "döner läden".
+      .replace(new RegExp(`(\\p{L}{3,}?)(${DE_HEADS42})(?![\\p{L}])`, "gu"), (m, a, b) => (/^(?:filiale|laden|lokal)/.test(b) && !/[äöüß]/.test(m) && !/(?:döner|doener|eis|kranken|schul|betriebs|werks|firmen|haupt|neben)$/.test(a) ? m : `${a} ${b}`));
+    // Punctuation is a word of its own; a decimal point is not.
+    s = s.replace(/(\d)\.(\d)/g, "$1⁘$2").replace(/([,;:!?()"\/=*.])/g, " $1 ").replace(/⁘/g, ".");
+    return s.split(/\s+/).filter(Boolean).flatMap((w) => (DE42[w] !== undefined ? DE42[w].split(" ") : [w]));
+  }
+  const PUNCT42 = /^[,.;:!?()"=*\/-]$/;
+  // A run of words that names a unit or a place: [mods..., head]. j is where it starts.
+  // Business words the lexer has no list for, that the sector data prices flat ("a catering company", "an omakase
+  // counter", "a poutine shop"): found per message (lex42) and read as a place, with its words as they were said.
+  let extraHeads42 = new Set();
+  let extraMods42 = new Set();
+  function run42(ws, j) {
+    const isHead = (w) => UHEAD42.test(w) || PHEAD42.test(w) || GENERIC42.test(w) || extraHeads42.has(w);
+    const isWord = (w) => w !== undefined && (isHead(w) || UMOD42.has(w) || PMOD42.has(w) || extraMods42.has(w) || /^\d+-(?:door|deck|litre|liter|shelf|tier|foot|ft|drawer|bay)s?$/.test(w));
+    let end = j;
+    while (end < ws.length && end - j < 5 && isWord(ws[end])) end += 1;
+    let h = -1;
+    for (let k = end - 1; k >= j; k -= 1) if (isHead(ws[k])) { h = k; break; }
+    if (h < 0) return null;
+    const mods = ws.slice(j, h);
+    const head = ws[h];
+    if (UHEAD42.test(head)) {
+      if (!mods.every((m) => UMOD42.has(m) || /^\d+-/.test(m))) return null;
+      return { type: "u", head, mods, next: h + 1 };
+    }
+    if (!mods.every((m) => PMOD42.has(m) || PHEAD42.test(m) || FOOD39.test(m) || CARE38.test(m) || extraMods42.has(m))) return null;
+    return { type: "p", head, mods, next: h + 1 };
+  }
+  function place42(head, mods, extra) {
+    const label = mods.concat([head]).join(" ");
+    const gen = GENERIC42.test(head) && !mods.some((m) => FOOD39.test(m) || CARE38.test(m) || PHEAD42.test(m));
+    return { c: "p", label, head, mods, gen, plural: /s$/.test(head) && !/^(?:premises|bnbs?)$/.test(head) || /^(?:bakeries|eateries|groceries|butcheries|commissaries|pharmacies|surgeries|chippies)$/.test(head), ...extra };
+  }
+  // One message is read several times a turn (the gate, the owner's base, the names): the reading is kept for the
+  // last few messages, with the heads and modifiers it found, and each caller gets its own copy.
+  const lexSeen42 = new Map();
+  // The phrases that can start at a word, in their order: those whose first word is that word, and those that start
+  // with a word class ("#", "[...]").
+  let phraseIdx42 = null;
+  const phrasesAt42 = (w) => {
+    if (!phraseIdx42) {
+      const lit = new Map();
+      const open = [];
+      PHRASES42.forEach((e, k) => { const f = e[0][0]; if (f === "#" || f[0] === "[" || f.startsWith("#-[")) open.push([k, e]); else { if (!lit.has(f)) lit.set(f, []); lit.get(f).push([k, e]); } });
+      phraseIdx42 = { lit, open };
+    }
+    const a = phraseIdx42.lit.get(w);
+    if (!a) return phraseIdx42.open.map((x) => x[1]);
+    return a.concat(phraseIdx42.open).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  };
+  // The phrase patterns' word classes, compiled once.
+  const rxSeen42 = new Map();
+  const rx42 = (src) => { let r = rxSeen42.get(src); if (!r) { r = new RegExp(src); rxSeen42.set(src, r); } return r; };
+  function lex42(raw, opts = {}) {
+    const key = `${String(raw || "")}\u0001${JSON.stringify(opts.names || [])}`;
+    const hit = lexSeen42.get(key);
+    if (hit) {
+      extraHeads42 = new Set(hit.heads);
+      extraMods42 = new Set(hit.mods);
+      return { ...hit.lx, toks: (hit.lx.toks || []).map((t) => ({ ...t, ...(Array.isArray(t.mods) ? { mods: t.mods.slice() } : {}) })) };
+    }
+    const lx = lexRead42(raw, opts);
+    if (lexSeen42.size >= 16) lexSeen42.delete(lexSeen42.keys().next().value);
+    lexSeen42.set(key, { lx: { ...lx, toks: (lx.toks || []).map((t) => ({ ...t, ...(Array.isArray(t.mods) ? { mods: t.mods.slice() } : {}) })) }, heads: [...extraHeads42], mods: [...extraMods42] });
+    return lx;
+  }
+  function lexRead42(raw, opts = {}) {
+    let ws = prep42(raw, opts.names || []);
+    extraHeads42 = new Set();
+    extraMods42 = new Set();
+    try {
+      const plain = (w) => /^\p{L}[\p{L}'-]*$/u.test(w || "") && !FILL42.has(w) && val42(w) === null && !UHEAD42.test(w) && !PHEAD42.test(w) && !GENERIC42.test(w) && (!UMOD42.has(w) || PMOD42.has(w)) && !MOREW42.test(w) && ORDV42[w] === undefined && !/^(?:ein|eine|einen|einem|einer|eines|der|die|das|den|dem|des|wir|ich|und|mit|je|f(?:ü|ue)r|zu|von|bei|im|am|haben|hat|habe|unser|unsere|unseren|unserem|noch|neue[nmrs]?|zweite[nmrs]?|dritte[nmrs]?|with|and|or|at|in|of|has|have|had|each|per|the|a|an|plus|for|to|another|more|extra|other|others|new|same|further|additional|every|all|our|my|their|your|this|that|these|those|one|ones|we|i|they|you|it|is|are|was|were|be|got|get|run|own|opening|open|add|adding|close|closing|drop|make|only|just|also|then|now|too|still|again)$/.test(w);
+      // "my izakaya has 1 freezer": one word the sector data prices flat, said where a place's head stands.
+      ws.forEach((w, h) => {
+        const nx = ws[h + 1] || "";
+        if (w.length >= 4 && plain(w) && !PMOD42.has(w) && !UMOD42.has(w) && !(HEAD40.test(nx) || PHEAD42.test(nx) || plain(nx)) && bizClass40(w, w) === "flat") extraHeads42.add(w);
+      });
+      ws.forEach((w, h) => {
+        if (UHEAD42.test(w) || !(HEAD40.test(w) || PHEAD42.test(w) || /^(?:manufacturers?|makers?|producers?|wash(?:es)?|institutes?|centres?|centers?|startups?|compan(?:y|ies)|business(?:es)?|firms?|ventures?|outfits?|concepts?|brands?)$/.test(w))) return;
+        let a = h;
+        while (a > 0 && h - a < 3 && plain(ws[a - 1])) a -= 1;
+        for (let k = a; k <= h; k += 1) {
+          const phrase = ws.slice(k, h + 1).join(" ");
+          if (bizClass40(phrase, phrase) === "flat") {
+            if (!PHEAD42.test(w) && !GENERIC42.test(w)) extraHeads42.add(w);
+            ws.slice(k, h).forEach((m) => extraMods42.add(m));
+            break;
+          }
+        }
+      });
+    } catch (_e) { extraHeads42 = new Set(); extraMods42 = new Set(); }
+    const fail = (why, extra = {}) => ({ fail: why, ...extra });
+    let corr = null;
+    let follow = false;
+    let ref = false;
+    let total = false;
+    let plan = false;
+    let there = false;
+    // "inc vat" with no rate said: the price before tax, and the rate asked for.
+    let taxAsk = false;
+    // Form-style counts: "restaurants: 3. fridges per restaurant: 4" is 3 restaurants with 4 each.
+    {
+      const j = ws.join(" ");
+      const m = /^(.*?)(\p{L}+) : (\d{1,3}) [.,;]? ?(\p{L}+) (?:per|each|a|in each|at each) ?(\p{L}+)? : (\d{1,3})(.*)$/u.exec(j);
+      if (m && (PHEAD42.test(m[2]) || GENERIC42.test(m[2])) && UHEAD42.test(m[4])) ws = `${m[1]} ${m[3]} ${m[2]} with ${m[6]} ${m[4]} each ${m[7]}`.split(/\s+/).filter(Boolean);
+      else {
+        // "a juice bar, fridges: 3, freezers: 2": counts of each kind of unit at the one place said before them.
+        const jn = j.replace(/ : (?:a )?(?:couple|pair)\b(?! of)/g, " : 2").replace(/ : (?:none|zero|no)\b/g, " : 0").replace(/ : (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, (m, w) => ` : ${val42(w)}`);
+        const u2 = /^(.*?) [,;]? ?(\p{L}+) : (\d{1,3}) [.,;]? ?(?:and )?(\p{L}+) : (\d{1,3}) ?[.,;?!]? ?(.*)$/u.exec(jn);
+        const u1 = u2 ? null : /^(.*?\p{L}) [,;]? ?(\p{L}+) : (\d{1,3}) ?[.,;?!]? ?(.*)$/u.exec(jn);
+        if (u2 && UHEAD42.test(u2[2]) && UHEAD42.test(u2[4]) && !/:/.test(u2[1] + u2[6])) ws = `${u2[1]} with ${u2[3]} ${u2[2]} and ${u2[5]} ${u2[4]} ${u2[6]}`.split(/\s+/).filter(Boolean);
+        else if (u1 && UHEAD42.test(u1[2]) && !/:/.test(u1[1] + u1[4])) ws = `${u1[1]} with ${u1[3]} ${u1[2]} ${u1[4]}`.split(/\s+/).filter(Boolean);
+        else if (/\p{L} : \d{1,3}(?: [.,;])? \p{L}+(?: \p{L}+)? : \d/u.test(j)) return fail("form");
+      }
+    }
+    // Count words: "twenty four", "a dozen and a half", "half a dozen", "two dozen", "a pair of".
+    const W = [];
+    for (let i = 0; i < ws.length; i += 1) {
+      const [w, n1, n2, n3, n4] = ws.slice(i, i + 5);
+      const v = val42(w);
+      if (TENS42.test(w) && n1 && ONES42.test(n1)) { W.push(String(NUM42[w] + NUM42[n1])); i += 1; continue; }
+      if (/^(?:a|one)$/.test(w) && n1 === "dozen" && n2 === "and" && n3 === "a" && n4 === "half") { W.push("18"); i += 4; continue; }
+      if (w === "dozen" && n1 === "and" && n2 === "a" && n3 === "half") { W.push("18"); i += 3; continue; }
+      if (v !== null && n1 === "and" && n2 === "a" && n3 === "half" && n4 === "dozen") { W.push(String(Math.round((v + 0.5) * 12))); i += 4; continue; }
+      if (w === "half" && n1 === "a" && n2 === "dozen") { W.push("6"); i += 2; continue; }
+      if (w === "a" && n1 === "half" && n2 === "dozen") { W.push("6"); i += 2; continue; }
+      if (w === "half" && n1 === "dozen") { W.push("6"); i += 1; continue; }
+      if (v !== null && v > 0 && (n1 === "dozen" || n1 === "dutzend")) { W.push(String(v * 12)); i += 1; continue; }
+      if (/^(?:a|ein)$/.test(w) && (n1 === "dozen" || n1 === "dutzend")) { W.push("12"); i += 1; continue; }
+      if (w === "dozen" || w === "dutzend") { W.push("12"); continue; }
+      if (/^(?:a|one)$/.test(w) && /^(?:pair|couple|brace|trio|quartet|score)$/.test(n1) && n2 === "of") { W.push(String({ pair: 2, couple: 2, brace: 2, trio: 3, quartet: 4, score: 20 }[n1])); i += 2; continue; }
+      if (/^(?:pair|couple|brace|trio|quartet)$/.test(w) && n1 === "of") { W.push(String({ pair: 2, couple: 2, brace: 2, trio: 3, quartet: 4 }[w])); i += 1; continue; }
+      if (w === "a" && n1 === "couple") { W.push("2"); i += 1; continue; }
+      if (/^(?:pair|couple|brace|trio|quartet|score)$/.test(w)) return fail("scale", { said: w });
+      W.push(w);
+    }
+    ws = W;
+    // A correction: "five, sorry, six" is six (by this rule, never added up); a correction word anywhere else, no figure.
+    for (let i = 0; i < ws.length; i += 1) {
+      const c = CORR42.find((x) => x.split(" ").every((y, k) => ws[i + k] === y));
+      if (!c) continue;
+      const len = c.split(" ").length;
+      let a = i - 1; while (a >= 0 && PUNCT42.test(ws[a])) a -= 1;
+      let b = i + len; while (b < ws.length && PUNCT42.test(ws[b])) b += 1;
+      let va = a >= 0 ? val42(ws[a]) : null;
+      const vb = b < ws.length ? val42(ws[b]) : null;
+      // "five fridges, no wait, six": the count before the thing counted.
+      if (va === null && a >= 1 && UHEAD42.test(ws[a]) && val42(ws[a - 1]) !== null && vb !== null && !(ws[b + 1] && (UHEAD42.test(ws[b + 1]) || PHEAD42.test(ws[b + 1]) || GENERIC42.test(ws[b + 1])))) {
+        va = val42(ws[a - 1]);
+        if (va !== vb) {
+          corr = { from: va, to: vb };
+          ws = ws.slice(0, a - 1).concat([String(vb), ws[a]], ws.slice(b + 1));
+          i = Math.max(-1, a - 2);
+          continue;
+        }
+      }
+      if (va !== null && vb !== null && va !== vb && !/^(?:more|fewer|less|longer)$/.test(ws[b + 1] || "")) {
+        corr = { from: va, to: vb };
+        ws = ws.slice(0, a).concat(ws.slice(b));
+        i = Math.max(-1, a - 1);
+        continue;
+      }
+      const before = ws.slice(0, i).filter((x) => !PUNCT42.test(x) && !/^(?:oh|ah|um|hmm|ok|okay|so)$/.test(x));
+      if (!before.length && /^(?:sorry|actually|oops|wait|no|nein|äh)$/.test(c)) { ws = ws.slice(0, i).concat(ws.slice(i + len)); i -= 1; continue; }
+      // "one of them actually has 12": "actually" with no count before it to correct says nothing more.
+      // 3.65.0: and "the third one actually has 15", "one of them has 14 fridges actually": one count in the whole
+      // message, so nothing for it to correct ("the third one" and "one of" are places, not counts).
+      const counts = ws.filter((x, k) => val42(x) !== null && ORDV42[x] === undefined && ws[k + 1] !== "of" && !(x === "one" && (ORDV42[ws[k - 1] || ""] !== undefined || /^(?:the|that|this|which|each|every|any)$/.test(ws[k - 1] || ""))));
+      if (c === "actually" && (counts.length <= 1 || !ws.slice(0, i).some((x, k) => val42(x) !== null && ws[k + 1] !== "of"))) { ws = ws.slice(0, i).concat(ws.slice(i + len)); i -= 1; continue; }
+      // "make that 2 cafes": a change to the last estimate, said as one.
+      if (!before.length && c === "make that") { ws = ws.slice(0, i).concat(["make"], ws.slice(i + len)); ref = true; continue; }
+      // "no more than" was read above; "no" alone ("no tax") is a word of its own.
+      if (c === "no" || c === "nein" || c === "äh") continue;
+      return fail("correction", { said: c });
+    }
+    // A range: "5 or 6", "6 to 8", "6-8".
+    for (let i = 0; i < ws.length; i += 1) {
+      const a = val42(ws[i]);
+      if (a === null) continue;
+      const mid = ws[i + 1];
+      const b = val42(ws[i + 2] || "");
+      if (b === null || !/^(?:or|to|-|\/|oder|bis)$/.test(mid)) continue;
+      // "from 6 to 9", "change it to 8": a change, not a range.
+      if (mid === "to" && /^(?:from|von)$/.test(ws[i - 1] || "")) continue;
+      const unit = ws.slice(i + 3, i + 7).find((x) => UHEAD42.test(x));
+      return fail("range", { ask: `Is that ${a} or ${b} ${unit ? (/s$/.test(unit) ? unit : plural42(unit)) : "fridges"}? Say the one number and I'll work it out.` });
+    }
+    const out = [];
+    const take = (tok) => { out.push(tok); return tok; };
+    const last = () => out[out.length - 1];
+    let i = 0;
+    while (i < ws.length) {
+      const w = ws[i];
+      let hit = null;
+      for (const [pat, what] of phrasesAt42(w)) {
+        const ok = pat.every((p, k) => {
+          const x = ws[i + k];
+          if (x === undefined) return false;
+          if (p === "#") return val42(x) !== null;
+          if (p.startsWith("#-[")) return rx42(`^\\d{1,3}-(?:${p.slice(3, -1)})s?$`).test(x);
+          if (p[0] === "[" && p[p.length - 1] === "]") return rx42(`^(?:${p.slice(1, -1)})$`).test(x);
+          return x === p;
+        });
+        if (ok) { hit = [pat, what]; break; }
+      }
+      if (hit) {
+        const [pat, what] = hit;
+        if (what.startsWith("fail:")) return fail(what.slice(5), { said: pat.join(" ") });
+        if (what === "follow") follow = true;
+        else if (what === "total") total = true;
+        else if (what === "sel") {
+          const nw = ws.slice(i, i + pat.length).find((x) => val42(x) !== null || /^\d{1,3}-/.test(x));
+          take({ c: "h", v: val42(nw) !== null ? val42(nw) : Number(nw.split("-")[0]) });
+        } else if (what === "add1") { take({ c: "+" }); take(place42("location", [], { k: 1, art: true })); }
+        else if (what !== "drop") take({ c: what });
+        i += pat.length;
+        continue;
+      }
+      if (PUNCT42.test(w)) { i += 1; continue; }
+      if (w === ":") { take({ c: "w", colon: true }); i += 1; continue; }
+      // A tax: "plus 20% VAT", "VAT at 20%", "with 7.5% sales tax".
+      const pct = /^(\d{1,2}(?:\.\d{1,3})?)%$/.exec(w);
+      if (pct) {
+        let j = i + 1;
+        while (ws[j] && (TAXW42.test(ws[j]) || /^(?:sales|state|local|federal|provincial)$/.test(ws[j]))) j += 1;
+        const before = (ws[i - 1] && TAXW42.test(ws[i - 1])) || (ws[i - 2] && TAXW42.test(ws[i - 2]) && /^(?:at|of|von|is)$/.test(ws[i - 1]));
+        if (j === i + 1 && !before) return fail("percent", { said: w });
+        take({ c: "%", v: Number(pct[1]) });
+        i = j;
+        continue;
+      }
+      if (TAXW42.test(w) && /^(?:at|of|von|is)$/.test(ws[i + 1] || "") && /%$/.test(ws[i + 2] || "")) { i += 2; continue; }
+      if (TAXW42.test(w) && /%$/.test(ws[i + 1] || "")) { i += 1; continue; }
+      if (/^(?:plus|with|add|incl|including|inkl|stick|put|apply|and)$/.test(w) && /%$/.test(ws[i + 1] || "")) { i += 1; continue; }
+      if (!ws.some((x) => /%$/.test(x)) && (TAXW42.test(w) || (/^(?:inc|incl|including|inkl|plus|with|add|and|before|after|excluding|excl|ex)$/.test(w) && TAXW42.test(ws[i + 1] || "")))) { if (TAXW42.test(w)) taxAsk = true; i += 1; continue; }
+      // Blockers.
+      if (SCALE42.test(w)) return fail("scale", { said: w });
+      // "how many sensors are we paying for", "wie viele": a question, not a count.
+      if (/^(?:many|viele)$/.test(w) && /^(?:how|wie)$/.test(ws[i - 1] || "")) { i += 1; continue; }
+      if (FEW42.test(w) || (w === "some" && ws[i + 1] && run42(ws, i + 1))) return fail("few", { said: w });
+      if (w === "half" || w === "halbe" || /½/.test(w)) return fail("half", { said: w });
+      if (w === "ormore" || w === "odd" || ((w === "over" || w === "under" || w === "nearly" || w === "almost" || w === "max" || w === "maximum" || w === "minimum") && val42(ws[i + 1] || "") !== null)) return fail("hedge", { said: w === "ormore" ? "+" : w });
+      if (RANGEW42.test(w)) {
+        // "maybe 5", "between 4 and 6": a count hedged. "we might open another" hedges the plan, not a count.
+        if (/^(?:between|either|zwischen|oder)$/.test(w) || val42(ws[i + 1] || "") !== null || (/^(?:be|have|need|get|add|about|around)$/.test(ws[i + 1] || "") && val42(ws[i + 2] || "") !== null)) return fail("range", { said: w });
+        i += 1;
+        continue;
+      }
+      if (/^fridge-?freezers?$/.test(w)) return fail("unit", { said: w });
+      // "2030 fridges": a number that reads as a year is never priced as a count.
+      if (/^20(?:2[4-9]|3\d|40)$/.test(w)) return fail("date", { said: w });
+      if (/^\$\d|^\d+k$|^\d{1,3}(?:,\d{3})+$|^\d{5,}$|^\d+\.\d+$|^[£€$]\d/.test(w)) return fail("number", { said: w });
+      if (YEAR42.test(w)) { take({ c: "Y" }); i += 1; continue; }
+      if (MONTH42.test(w)) { take({ c: "M" }); i += 1; continue; }
+      const site = /^site⟨(\d+)⟩$/.exec(w);
+      if (site) { take({ c: "N", v: Number(site[1]) }); i += 1; continue; }
+      // An ordinal: "the second", "#2", "the last one", "a third".
+      const ordN = /^(\d{1,2})th$/.exec(w) || /^#(\d{1,2})$/.exec(w);
+      if (ordN || ORDV42[w] !== undefined) {
+        const named = /^(?:location|site|shop|store|branch|place|restaurant|cafe|pharmacy|outlet)$/.test(ws[i + 1] || "");
+        take({ c: "o", v: ordN ? Number(ordN[1]) : ORDV42[w], place: named, label: named ? ws[i + 1] : "", art: /^(?:a|an|another|ein|eine|einen|einem)$/.test(ws[i - 1] || "") ? "a" : /^(?:the|that|this|der|die|das|den|dem)$/.test(ws[i - 1] || "") ? "the" : "" });
+        i += 1 + (named || ws[i + 1] === "one" ? 1 : 0);
+        continue;
+      }
+      if (/^(?:other|andere[nm]?)$/.test(w)) { take({ c: "O" }); i += 1 + (/^(?:one|location|site)$/.test(ws[i + 1] || "") ? 1 : 0); continue; }
+      if (/^(?:others|rest)$/.test(w)) { take({ c: "O", rest: true }); i += 1; continue; }
+      if (/^(?:except|but|apart|ausser|außer)$/.test(w)) { take({ c: "E" }); i += 1 + (w === "apart" && ws[i + 1] === "from" ? 1 : 0); continue; }
+      // "every location had 11": all of them.
+      if (/^(?:every|jede[nmrs]?)$/.test(w)) { take({ c: "A" }); const r0 = run42(ws, i + 1); i = r0 && r0.type === "p" ? r0.next : i + 1; continue; }
+      // "the big one has 18 and the small one 2".
+      if (PMOD42.has(w) && ws[i + 1] === "one" && !run42(ws, i)) { take(place42("location", [w], { k: 1, pron: true })); i += 2; continue; }
+      // "site A", "cafe B": a location's letter.
+      if (/^[a-h]$/.test(w) && last() && last().c === "p" && last().bare && !last().plural) { i += 1; continue; }
+      // "3 cafes x 5 fridges": x is each.
+      if (w === "x" && last() && last().c === "p") { take({ c: "X" }); i += 1; continue; }
+      // "fridges x3", "creperie x2": the count after the thing counted.
+      if (w === "x" && last() && (last().c === "u" || last().c === "p") && val42(ws[i + 1] || "") !== null) {
+        const t = last();
+        if (t.c === "u" ? t.n !== null : t.k !== null && !t.bare) return fail("number", { said: "x" });
+        if (t.c === "u") t.n = val42(ws[i + 1]); else { t.k = val42(ws[i + 1]); t.bare = false; }
+        i += 2;
+        continue;
+      }
+      if (w === "x") return fail("word", { said: w });
+      // A count, with the thing it counts: "3 fridges", "a dozen cafes", "an ice-cream shop".
+      const v = val42(w);
+      if (v !== null || ART42.test(w)) {
+        const art = v === null || /^(?:a|an)$/.test(w);
+        const n = v !== null ? v : 1;
+        let j = i + 1;
+        if (ws[j] === "x") j += 1;
+        const r = run42(ws, j);
+        if (r && r.type === "u") {
+          // "6 fridges or freezers", "10 fridges and freezers": one count of both.
+          let k = r.next;
+          if (/^(?:or|and)$/.test(ws[k] || "") && UHEAD42.test(ws[k + 1] || "") && /s$/.test(ws[k + 1]) && /s$/.test(r.head) && n >= 1) k += 2;
+          take({ c: "u", n, art, unit: single42(r.head), mods: r.mods });
+          i = k;
+          continue;
+        }
+        if (r && r.type === "p") {
+          let k = r.next;
+          const topic = /^(?:chain|group|business|company)$/.test(ws[k] || "");
+          if (topic) k += 1;
+          take(place42(r.head, r.mods, { k: n, art, topic }));
+          i = k;
+          continue;
+        }
+        // "one has 4", "the one", "another one": a location, said without its name.
+        if (w === "one" && (ws[i + 1] === undefined || WITHV42.test(ws[i + 1]) || /^(?:that|which|gets|is)$/.test(ws[i + 1]) || PUNCT42.test(ws[i + 1]))) {
+          const prev = last();
+          if (prev && /^[+oOs]$/.test(prev.c)) take(place42("location", [], { k: 1, pron: true })); else take({ c: "n", v: 1, one: true });
+          i += 1;
+          continue;
+        }
+        if (v === null) { i += 1; continue; }
+        // "4 locations a 2": German "à".
+        take({ c: "n", v });
+        i += 1;
+        continue;
+      }
+      // A unit or a place with no count ("fridges x3", "the deli", "pharmacy chain").
+      const r = run42(ws, i);
+      if (r) {
+        if (r.type === "u") {
+          // "3 fridges + freezer": a unit said bare after others is one of them.
+          const one = !/s$/.test(r.head) && last() && last().c === "&" && out[out.length - 2] && out[out.length - 2].c === "u" && out[out.length - 2].n !== null;
+          take({ c: "u", n: one ? 1 : null, unit: single42(r.head), mods: r.mods });
+          i = r.next;
+          continue;
+        }
+        let k = r.next;
+        const topic = /^(?:chain|group|business|company)$/.test(ws[k] || "");
+        if (topic) k += 1;
+        const p = place42(r.head, r.mods, { topic, bare: true });
+        p.k = p.plural ? null : 1;
+        take(p);
+        i = k;
+        continue;
+      }
+      if (/^(?:the|der|die|das|dem|den|des)$/.test(w)) { take({ c: "_" }); i += 1; continue; }
+      if (w === "chain" && ws[i + 1] === "of") { i += 2; continue; }
+      if (WITHV42.test(w)) { take({ c: "w" }); i += 1; continue; }
+      if (/^(?:each|apiece|jeweils|je)$/.test(w)) { take({ c: GETV42.test(ws[i + 1] || "") || WITHV42.test(ws[i + 1] || "") ? "A" : "e" }); i += 1; continue; }
+      if (/^(?:all|both|alle|beide)$/.test(w)) {
+        // "what would both cost": no count follows, so nothing to read.
+        const nx = ws[i + 1] || "";
+        if (!(WITHV42.test(nx) || GETV42.test(nx) || val42(nx) !== null || run42(ws, i + 1) || /^(?:of|the|have|had|get|got|at|in|at)$/.test(nx))) { i += 1; continue; }
+        take({ c: "A" });
+        i += 1;
+        continue;
+      }
+      if (/^(?:and|plus|along|und|sowie)$/.test(w)) {
+        if (!out.some((t) => t.c !== "_")) { if (w === "plus") take({ c: "a" }); follow = true; } else take({ c: "&" });
+        i += 1 + (w === "along" && ws[i + 1] === "with" ? 1 : 0);
+        continue;
+      }
+      if (/^(?:if|wenn|falls|suppose|imagine)$/.test(w)) { follow = true; i += 1; continue; }
+      if (/^(?:across|between|among|amongst|spread|split|verteilt)$/.test(w)) return fail("total", { said: w });
+      if (/^(?:at|in|im|bei|inside|within|innerhalb)$/.test(w)) { take({ c: "@" }); i += 1; continue; }
+      if (/^(?:to|into|auf)$/.test(w)) { take({ c: "t" }); i += 1; continue; }
+      if (MOREW42.test(w)) {
+        take({ c: "+", another: w === "another" });
+        i += 1;
+        if (w === "another" && ws[i] === "one") { take(place42("location", [], { k: 1, pron: true })); i += 1; }
+        continue;
+      }
+      if (LESSW42.test(w)) { take({ c: "-" }); i += 1; continue; }
+      if (ADDV42.test(w)) { take({ c: "a" }); i += 1 + (/^(?:bolt|throw|tack)$/.test(w) && /^(?:on|in)$/.test(ws[i + 1] || "") ? 1 : 0); continue; }
+      if (DROPV42.test(w)) { take({ c: "d" }); i += 1 + (/^(?:down|off)$/.test(ws[i + 1] || "") ? 1 : 0); continue; }
+      if (w === "take" && /^(?:away|off|out)$/.test(ws[i + 1] || "")) { take({ c: "d" }); i += 2; continue; }
+      if (w === "get" && ws[i + 1] === "rid" && ws[i + 2] === "of") { take({ c: "d" }); i += 3; continue; }
+      if (MAKEV42.test(w)) { take({ c: "m" }); i += 1; continue; }
+      if (GETV42.test(w)) { take({ c: "g" }); i += 1; continue; }
+      if (SAMEW42.test(w)) { take({ c: "s" }); i += 1; continue; }
+      if (w === "again" && last() && last().c === "s") { i += 1; continue; }
+      if (w === "of" && /^(?:them|those|these)$/.test(ws[i + 1] || "")) { take({ c: "f" }); i += 2; continue; }
+      if (w === "one") { take(place42("location", [], { k: 1, pron: true })); i += 1; continue; }
+      // "the price for 1 cafe with 12 fridges", "a quote for 3 shops": what follows is the estate, not one said before.
+      if (/^(?:price|prices|estimate|quote|cost|total|bill|figure)$/.test(w) && /^(?:for|of|on)$/.test(ws[i + 1] || "") && !/^(?:it|that|this|them|those|these)$/.test(ws[i + 2] || "")) {
+        if (out.length && out[out.length - 1].c === "_") out.pop();
+        i += 2; continue;
+      }
+      if (REFW42.test(w)) { ref = true; i += 1; continue; }
+      if (FILL42.has(w)) { if (w === "there") there = true; if (/^(?:then|now|also|too|instead|actually)$/.test(w)) follow = true; if (/^(?:starter|growth|enterprise|plan|plans|tier)$/.test(w)) plan = true; i += 1; continue; }
+      if (w === "again" || w === "too" || w === "ormore") { i += 1; continue; }
+      // "Soho has 4 fridges and Camden has 11": locations by their own names, in a list of two or more.
+      {
+        let j = i;
+        while (j < ws.length && j - i < 3 && /^\p{L}[\p{L}'-]*$/u.test(ws[j]) && !WITHV42.test(ws[j]) && !FILL42.has(ws[j]) && val42(ws[j]) === null) j += 1;
+        const nm = ws.slice(i, j).join(" ");
+        const listed = (String(raw || "").replace(/\b(?:we|i|you|they)\s+(?:have|has)\b/gi, " ").match(/\b(?:has|have|with)\s+(?:\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/gi) || []).length >= 2;
+        let biz = "unknown";
+        try { biz = bizClass40(nm, nm); } catch (_) { biz = "x"; }
+        if (j > i && listed && val42(ws[i - 1] || "") === null && /^(?:has|have|with)$/.test(ws[j] || "") && val42(ws[j + 1] || "") !== null && (biz === "unknown" || biz === "neutral")
+          && !NONFOOD40.test(nm) && !ws.slice(i, j).some((x) => (HEAD40.test(x) && !GENERIC42.test(x)) || NONFOODHEAD41.test(x) || CARE38.test(x) || UHEAD42.test(x))) {
+          take(place42("location", [], { k: 1, pron: true, named: true }));
+          i = j;
+          continue;
+        }
+      }
+      if (/^\d{4}$/.test(w) || /^(?:january|february|march|april|may|june|july|august|september|october|november|december|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/.test(w)) return fail("date", { said: w });
+      // A word before a business's head word ("a cosmetics manufacturer", "a car wash") is a trade Pilot can't place.
+      return fail("word", { said: w, biz: ws.slice(i, i + 3).some((x) => HEAD40.test(x) || TRADEW42.test(x) || QUOTEHEAD42.test(x) || /^(?:manufacturers?|makers?|producers?|wash(?:es)?|institutes?|suppliers?|alleys?|rinks?|arenas?|rooms?|halls?|parlou?rs?|undertakers?|banks?|centres?|centers?|clubs?|courts?|pools?|studios?)$/.test(x)) });
+    }
+    // "the" before a place marks it as one already said; on its own it says nothing.
+    const toks = [];
+    out.forEach((t, k) => {
+      if (t.c === "_") { if (out[k + 1] && out[k + 1].c === "p") out[k + 1].def = true; return; }
+      toks.push(t);
+    });
+    return { toks, corr, follow, ref, total, plan, there, taxAsk, raw: String(raw || "") };
+  }
+  // The rate a place is priced at: FOOD33, PHARM33, "gen" (a place word that names no trade), or null (priced by quote,
+  // or not known): no figure.
+  function kindOf42(p) {
+    if (p.gen) return "gen";
+    // "a pizza place", "a coffee spot": a food word on a word that names no trade.
+    if (GENERIC42.test(p.head) && p.mods.some((m) => FOOD39.test(m)) && p.mods.every((m) => FOOD39.test(m) || PMOD42.has(m)) && !p.mods.some((m) => NONFOOD40.test(m) || CARE38.test(m))) return FOOD33;
+    let c = "unknown";
+    try { c = bizClass40(p.label, p.label); } catch (_) { c = "unknown"; }
+    if (c === "neutral") return "gen";
+    if (c !== "flat") return null;
+    const k = placeKind38(p.label);
+    if (k === FOOD33 || k === PHARM33) return k;
+    // A flat trade the older reader has no word for ("tea rooms", "a catering company"): by its head word, or food
+    // (the sector data's flat rows are food places and pharmacies; a care word makes it a pharmacy).
+    try { if (FOODHEAD41.test(p.head)) return FOOD33; if (CAREHEAD41.test(p.head) || p.mods.some((m) => CARE38.test(m))) return PHARM33; } catch (_) { /* not yet */ }
+    return FOOD33;
+  }
+  const cnt42 = (t) => (t.c === "u" ? t.n : t.c === "n" ? t.v : null);
+  const site42 = (n, kind, label) => ({ n, kind, label: label || "" });
+  // Locations said one by one: "2 cafes, one with 3 fridges, the other with 12", "12 fridges in one and 3 in the other",
+  // "the first site has 15 units and the second 4", "5 sites, 4 of them with 6 fridges and one with 20", "6 locations,
+  // all with 4 fridges except one with 16", "site A has 5 fridges and site B has 15". Every word has its slot, the
+  // locations named add up to the count said, or there is no estate.
+  function items42(T) {
+    const t = T.filter((x) => x.c !== "&" && x.c !== "a");
+    let i = 0;
+    let header = null;
+    if (t[0] && t[0].c === "p" && t[0].k > 1 && !t[0].pron) { header = t[0]; i = 1; if (t[i] && t[i].c === "w" && t[i + 1] && t[i + 1].c !== "e") i += 1; }
+    const items = [];
+    const isCount = (x) => x && (x.c === "u" || x.c === "n");
+    const counts = () => {
+      const cs = [];
+      while (isCount(t[i]) && !(t[i].c === "n" && (cs.length || (t[i + 1] && /^[fwg]$/.test(t[i + 1].c))))) { cs.push(t[i]); i += 1; }
+      return cs;
+    };
+    // A location named: {kind of reference, how many, the place word}.
+    const ref = (afterAt) => {
+      const x = t[i];
+      if (!x) return null;
+      if (x.c === "O") {
+        i += 1;
+        let mult = 1;
+        const rest = Boolean(x.rest);
+        if (t[i] && t[i].c === "n" && t[i + 1] && /^[wgu]$/.test(t[i + 1].c)) { mult = t[i].v; i += 1; }
+        let p = null;
+        if (t[i] && t[i].c === "p" && (t[i].k === 1 || t[i].bare || t[i].k === mult) && !(t[i + 1] && t[i + 1].c === "w" && t[i + 2] && t[i + 2].c === "O")) { p = t[i]; i += 1; }
+        return { how: "other", mult, rest: rest || (mult > 1 && !header ? false : false), p };
+      }
+      if (x.c === "o") { i += 1; let p = null; if (t[i] && t[i].c === "p" && (t[i].bare || t[i].k === 1)) { p = t[i]; i += 1; } return { how: "ord", v: x.v, mult: 1, p }; }
+      if (x.c === "+" && x.another) { i += 1; let p = null; if (t[i] && t[i].c === "p" && (t[i].k === 1 || t[i].bare)) { p = t[i]; i += 1; } return { how: "another", mult: 1, p }; }
+      if (x.c === "A") { i += 1; return { how: "all", mult: 0, rest: true }; }
+      if (x.c === "n" && t[i + 1] && t[i + 1].c === "f") { i += 2; return { how: "of", mult: x.v }; }
+      if (x.c === "n" && x.v === 1 && (afterAt || x.one || (t[i + 1] && /^[wgf]$/.test(t[i + 1].c)))) { i += 1; return { how: "one", mult: 1 }; }
+      if (x.c === "n" && header && t[i + 1] && t[i + 1].c === "w") { i += 1; return { how: "num", mult: x.v }; }
+      if (x.c === "p" && (x.k === 1 || x.pron || (x.bare && !x.plural))) {
+        i += 1;
+        // "location one has 12", "site 2: 12 fridges": the location's number is its name.
+        if (x.bare && t[i] && t[i].c === "n" && t[i + 1] && (t[i + 1].c === "w" || t[i + 1].c === "u" || t[i + 1].c === "n")) i += 1;
+        return { how: "place", mult: 1, p: x };
+      }
+      return null;
+    };
+    while (i < t.length) {
+      if (t[i].c === "E") { i += 1; continue; }
+      const start = i;
+      let r = ref();
+      let cs;
+      if (r) {
+        while (t[i] && (t[i].c === "w" || t[i].c === "g" || t[i].c === "@")) i += 1;
+        cs = counts();
+      } else {
+        cs = counts();
+        if (!cs.length) return null;
+        if (!(t[i] && t[i].c === "@")) return null;
+        i += 1;
+        r = ref(true);
+        if (!r) return null;
+      }
+      let each = false;
+      while (t[i] && (t[i].c === "e" || t[i].c === "X")) { each = true; i += 1; }
+      if (!cs.length || i === start) return null;
+      const vals = cs.map(cnt42);
+      if (vals.some((v) => v === null)) return null;
+      if (vals.length > 1 && !cs.every((c) => c.c === "u")) return null;
+      items.push({ r, n: vals.reduce((a, v) => a + v, 0), each });
+    }
+    if (items.length < 2 && !(header && items.length === 1 && items[0].r.mult === header.k)) return null;
+    // Each reference must be one a list of locations uses.
+    if (!items.some((it) => /^(?:other|another|ord|one|of|all|num)$/.test(it.r.how)) && !items.every((it) => it.r.how === "place")) return null;
+    if (items.some((it) => it.r.how === "num") && !header) return null;
+    const named = items.filter((it) => !it.r.rest).reduce((a, it) => a + it.r.mult, 0);
+    const rests = items.filter((it) => it.r.rest);
+    const total = header ? header.k : named;
+    if (rests.length > 1) return { why: "groups" };
+    if (rests.length && !header) return null;
+    const restN = total - named;
+    if (header && (rests.length ? restN < 1 : named !== header.k)) return { why: "groups" };
+    if (items.some((it) => it.r.mult > 1 && !it.each && items.length < 2)) return null;
+    // "one cafe with 2 and another with 8": the other is a café too.
+    items.forEach((it, k) => { if (!it.r.p && /^(?:another|other)$/.test(it.r.how) && k && items[k - 1].r.p && !items[k - 1].r.p.pron) it.r.p = items[k - 1].r.p; });
+    const kindOfRef = (it) => (it.r.p && !it.r.p.gen && !it.r.p.pron ? kindOf42(it.r.p) : header ? kindOf42(header) : "gen");
+    const labelOf = (it) => (it.r.p && !it.r.p.pron && !it.r.p.gen ? it.r.p.label : header ? header.label : "");
+    // Ordinals: each in its place.
+    if (items.some((it) => it.r.how === "ord")) {
+      const sites = [];
+      let next = 0;
+      for (const it of items) {
+        const at = it.r.how === "ord" ? (it.r.v === -1 ? total - 1 : it.r.v - 1) : next;
+        if (at < 0 || at >= Math.max(total, items.length) || sites[at]) return { why: "order" };
+        sites[at] = site42(it.n, kindOfRef(it), labelOf(it));
+        next = at + 1;
+      }
+      if (sites.length !== (header ? header.k : sites.length) || sites.some((x) => !x)) return { why: "order" };
+      return sites;
+    }
+    const sites = [];
+    items.forEach((it) => { const m = it.r.rest ? restN : it.r.mult; for (let j = 0; j < m; j += 1) sites.push(site42(it.n, kindOfRef(it), labelOf(it))); });
+    return sites;
+  }
+  // An estate said whole: [{n, kind, label}], or {why} / {ask}.
+  function estate42(T) {
+    const sk0 = T.map((t) => t.c).join("");
+    // "a pharmacy and a cafe, 13 fridges each", "a dental practice and a bakery with 14 each": one count said once with
+    // "each" after two or more locations named one by one is the count at each of them.
+    {
+      // "ein Restaurant und eine Apotheke mit je 4": "je" before the count says the same.
+      const m = /&/.test(sk0) ? /^((?:p&?)+p)(w?)([un])e$/.exec(sk0.replace(/^((?:p&?)+p)(w?)e([un])$/, "$1$2$3e")) : null;
+      // "a pharmacy plus two coffee shops, 4 fridges each": every place counted, each with the count.
+      // "2 cafes now + 1 new ones with 12 fridges each": "each" is of the new ones only, said apart from the others.
+      const ps = T.filter((x) => x.c === "p");
+      const newLast = ps.length > 1 && (ps[ps.length - 1].gen || (ps[ps.length - 1].mods || []).includes("new"));
+      if (m && !newLast && ps.every((x) => x.k >= 1 && x.k <= 99 && !x.def && !x.pron && !x.named)) {
+        const c = cnt42(T.filter((x) => x.c === "u" || x.c === "n").pop());
+        if (c === null) return null;
+        return T.filter((x) => x.c === "p").flatMap((x) => Array.from({ length: x.k }, () => site42(c, kindOf42(x), x.k > 1 ? single42(x.label) : x.label)));
+      }
+    }
+    return estate42a(T);
+  }
+  function estate42a(T) {
+    const sk = T.map((t) => t.c).join("");
+    if (!sk) return null;
+    if (!/^o?u$/.test(sk)) {
+      const it = items42(T);
+      // "15 at one, 4 at the other": a list of locations says what its numbers count.
+      if (it) return it;
+    }
+    // A bare count with nothing it counts is no estate ("what about 9").
+    if (!/[pu]/.test(sk)) return null;
+    const bad = sk.replace(/[pnuw&@eXsO+oaA]/g, "");
+    if (bad) return null;
+    // "2 shops, one has 4 fridges, the other 9".
+    {
+      const m = /^p&?w?n(w)(u|n)&?Ow?(u|n)$/.exec(sk.replace(/@/g, ""));
+      const t = T.filter((x) => x.c !== "@" && x.c !== "&");
+      if (m && t[0].k === 2 && t[1].v === 1) {
+        const a = cnt42(t[3]); const b = cnt42(t[t.length - 1]);
+        if (a === null || b === null) return null;
+        return [site42(a, kindOf42(t[0]), t[0].label), site42(b, kindOf42(t[0]), t[0].label)];
+      }
+    }
+    // "2 fridges at one, 5 at the other", "15 fridges at one restaurant and 4 at the other".
+    {
+      const t = T.filter((x) => x.c !== "@" && x.c !== "&");
+      const s = t.map((x) => x.c).join("");
+      if (/^u(n|p)(u|n)O$/.test(s) && (t[1].c === "n" ? t[1].one : t[1].k === 1 && !t[1].plural)) {
+        const a = cnt42(t[0]); const b = cnt42(t[2]);
+        if (a === null || b === null) return null;
+        const kind = t[1].c === "p" ? kindOf42(t[1]) : "gen";
+        const label = t[1].c === "p" ? t[1].label : "";
+        return [site42(a, kind, label), site42(b, kind, label)];
+      }
+      // "how much is a 12th fridge": the price of that one, past the ones before it.
+      if (s === "ou" && t[0].v >= 2 && t[0].v <= 999 && t[1].n === null) return { marg: t[0].v };
+      // "what if I add an 11th freezer", "do I pay more for an 11th fridge": the same, with the adding said.
+      if (/^[a+]ou$/.test(s) && t[1].v >= 2 && t[1].v <= 999 && t[2].n === null) return { marg: t[1].v };
+    }
+    // "3 restaurants: the first has 4, the second 9, the third 12".
+    {
+      const t = T.filter((x) => x.c !== "@" && x.c !== "&");
+      const s = t.map((x) => x.c).join("");
+      if (/^pw?(ow?(u|n))+$/.test(s) && t[0].k > 1) {
+        const items = [];
+        for (let k = 0; k < t.length; k += 1) if (t[k].c === "o") { const c = t.slice(k + 1).find((x) => x.c === "u" || x.c === "n"); items.push([t[k].v, cnt42(c)]); }
+        if (items.length !== t[0].k || items.some(([o, c], k) => o !== k + 1 || c === null)) return { why: "order" };
+        return items.map(([, c]) => site42(c, kindOf42(t[0]), t[0].label));
+      }
+    }
+    // Groups: a subject (a place, or a count of places: "two with 4"), then its counts.
+    const t = T.filter((x) => x.c !== "&" && !(x.c === "@" && 0));
+    const groups = [];
+    let i = 0;
+    while (i < t.length) {
+      let x = t[i];
+      if (x.c === "@" || x.c === "a" || (x.c === "w" && i === 0)) { i += 1; continue; }
+      // "2 more", "a 4th with 11", after locations said: more locations.
+      const prevPlace = groups.length && groups[groups.length - 1].subj;
+      if (prevPlace && x.c === "n" && t[i + 1] && t[i + 1].c === "+" && !(t[i + 2] && t[i + 2].c === "u")) {
+        const g = { subj: { c: "p", k: x.v, gen: true, label: "", more: true }, counts: [], each: false, same: false };
+        i += 2;
+        if (t[i] && t[i].c === "p" && (t[i].k === null || t[i].bare || t[i].k === x.v || t[i].gen)) { g.subj = { ...t[i], k: x.v }; i += 1; }
+        if (t[i] && (t[i].c === "w" || t[i].c === "A")) { if (t[i].c === "A") g.each = true; i += 1; }
+        if (t[i] && t[i].c === "e") { g.each = true; i += 1; }
+        while (t[i] && (t[i].c === "u" || t[i].c === "n")) { g.counts.push(t[i]); i += 1; }
+        if (t[i] && t[i].c === "e") { g.each = true; i += 1; }
+        if (g.subj.k === 1) g.each = true;
+        groups.push(g);
+        continue;
+      }
+      if (x.c === "o" && prevPlace) {
+        const g = { subj: { c: "p", k: 1, gen: true, label: "", ord: x.v }, counts: [], each: true, same: false };
+        i += 1;
+        if (t[i] && t[i].c === "p" && (t[i].bare || t[i].k === 1)) { g.subj = { ...t[i], k: 1, ord: x.v }; i += 1; }
+        if (t[i] && t[i].c === "w") i += 1;
+        while (t[i] && (t[i].c === "u" || t[i].c === "n")) { g.counts.push(t[i]); i += 1; }
+        groups.push(g);
+        continue;
+      }
+      if (x.c === "+" && t[i + 1] && t[i + 1].c === "p") { i += 1; x = t[i]; }
+      const g = { subj: null, counts: [], each: false, same: false };
+      if (x.c === "p") { g.subj = x; i += 1; }
+      else if (x.c === "n" && t[i + 1] && t[i + 1].c === "w") { g.subj = { c: "p", k: x.v, gen: true, label: "", fromNum: true }; i += 1; }
+      else if (x.c !== "u" && x.c !== "n") return null;
+      if (t[i] && t[i].c === "A") { g.each = true; i += 1; }
+      if (t[i] && t[i].c === "w") i += 1;
+      if (t[i] && (t[i].c === "e" || t[i].c === "X")) { g.each = true; i += 1; }
+      if (t[i] && t[i].c === "s") { g.same = true; i += 1; }
+      while (t[i] && (t[i].c === "u" || (t[i].c === "n" && !(t[i + 1] && (t[i + 1].c === "w" || t[i + 1].c === "+" || t[i + 1].c === "f"))))) { g.counts.push(t[i]); i += 1; }
+      if (t[i] && t[i].c === "e") { g.each = true; i += 1; }
+      // "5 fridges at a café": the place after its units.
+      if (!g.subj && t[i] && t[i].c === "@" && t[i + 1] && t[i + 1].c === "e" && t[i + 2] && t[i + 2].c === "p" && t[i + 2].k > 1) { g.subj = t[i + 2]; g.each = true; i += 3; }
+      else if (!g.subj && t[i] && t[i].c === "@" && t[i + 1] && t[i + 1].c === "p" && !(t[i + 2] && t[i + 2].c === "w")) { g.subj = t[i + 1]; i += 2; }
+      else if (!g.subj && t[i] && t[i].c === "p" && !(t[i + 1] && (t[i + 1].c === "w" || t[i + 1].c === "u" || t[i + 1].c === "n" || t[i + 1].c === "e"))) { g.subj = t[i]; i += 1; }
+      if (t[i] && t[i].c === "e") { g.each = true; i += 1; }
+      if (!g.subj && !g.counts.length) return null;
+      groups.push(g);
+    }
+    if (!groups.length) return null;
+    // A place said first that only names the trade ("pharmacy chain: 5 branches with 4 each", "a bakery with 3
+    // locations with 5 fridges each").
+    let topic = null;
+    if (groups.length >= 1 && groups[0].subj && groups[0].subj.c === "p" && !groups[0].counts.length && !groups[0].same) {
+      const g0 = groups[0].subj;
+      const rest = groups.slice(1);
+      if (!g0.gen && (g0.k === 1 || g0.k === null || g0.topic) && rest.length && rest.every((g) => g.subj && g.subj.gen && !g.subj.fromNum && !g.subj.more && !g.subj.ord)) { topic = kindOf42(g0); groups.shift(); }
+    }
+    // A header and its sub-groups: "3 shops: 2 with 4 fridges and one with 9".
+    let header = null;
+    if (groups.length >= 2 && groups[0].subj && !groups[0].counts.length && groups[0].subj.k > 1 && groups.slice(1).every((g) => g.subj && g.subj.fromNum)) {
+      header = groups.shift().subj;
+      const sum = groups.reduce((a, g) => a + g.subj.k, 0);
+      if (sum !== header.k) return { why: "groups" };
+    }
+    const sites = [];
+    let prevEach = null;
+    for (const g of groups) {
+      if (g.subj && g.subj.ord && g.subj.ord !== sites.length + 1) return { why: "order" };
+      // "4 shops, three with 6 fridges and one with 14": under a count of locations, "three with 6" is 6 at each.
+      if (header && g.subj && g.subj.fromNum) g.each = true;
+      const subj = g.subj ? (g.subj.fromNum && header ? { ...header, k: g.subj.k } : g.subj) : { k: 1, gen: true, label: "" };
+      const kind = topic && subj.gen ? topic : kindOf42(subj);
+      const k = subj.k;
+      const cs = g.counts.map(cnt42);
+      if (g.same) {
+        if (prevEach === null || cs.length) return null;
+        for (let j = 0; j < (k || 1); j += 1) sites.push(site42(prevEach, kind, subj.label));
+        continue;
+      }
+      if (cs.some((c) => c === null)) return null;
+      if (!cs.length) {
+        if (k === null || g.each) return null;
+        for (let j = 0; j < k; j += 1) sites.push(site42(null, kind, subj.label));
+        prevEach = null;
+        continue;
+      }
+      if (k === 1 || (k === null && !subj.plural && !g.subj)) {
+        // One location: the units said there, added up ("2 fridges and a freezer").
+        if (cs.length > 1 && !g.counts.every((c) => c.c === "u")) return null;
+        const sum = cs.reduce((a, c) => a + c, 0);
+        sites.push(site42(sum, kind, subj.label));
+        prevEach = sum;
+        continue;
+      }
+      if (k === null) return null;
+      if (g.each) {
+        // "6 fridges and a freezer each": the units at each, added up.
+        if (cs.length !== 1 && !g.counts.every((c) => c.c === "u")) return null;
+        const per = cs.reduce((a, c) => a + c, 0);
+        for (let j = 0; j < k; j += 1) sites.push(site42(per, kind, subj.label));
+        prevEach = per;
+        continue;
+      }
+      if (cs.length === 1) return { ask: "each", n: cs[0], k, label: subj.label, unit: g.counts[0].unit || "fridge" };
+      if (cs.length !== k) return { why: "list" };
+      // "5 and 7 fridges": one list, in one kind of unit.
+      const units = new Set(g.counts.filter((c) => c.c === "u").map((c) => c.unit));
+      if (units.size > 1 || g.counts[g.counts.length - 1].c !== "u" && g.counts.some((c) => c.c === "u")) return { why: "list" };
+      cs.forEach((c) => sites.push(site42(c, kind, subj.label)));
+      prevEach = null;
+    }
+    return sites;
+  }
+  // Every place is placed on a published rate, and a place word with no trade takes the trade said with it.
+  function kinds42(sites, base) {
+    if (!sites || !Array.isArray(sites)) return sites;
+    if (sites.some((x) => x.kind === null)) return { why: "trade" };
+    const named = [...new Set(sites.filter((x) => x.kind !== "gen").map((x) => x.kind))];
+    const baseKinds = base ? [...new Set(base.map((x) => x.kind))] : [];
+    const gen = named.length === 1 ? named[0] : named.length === 0 ? (baseKinds.length === 1 ? baseKinds[0] : baseKinds.length ? null : FOOD33) : null;
+    if (sites.some((x) => x.kind === "gen") && gen === null) return { why: "trade" };
+    return sites.map((x) => ({ ...x, kind: x.kind === "gen" ? gen : x.kind }));
+  }
+  // A follow-up's change to the estimate: the new sites, {why}/{ask}, or null when it is no change of this kind.
+  let focus42 = null;
+  // The estimate this chat made was lost at a hand-off: a bare "and yearly?" after it has nothing to go on from (not the
+  // account's own bill, which it never asked about).
+  let lost42 = false;
+  // The kind of unit the estimate counts, as said: "fridge", "freezer" or both ("2 freezers" is read as freezers).
+  let unit42 = "fridge";
+  function edit42(T, G, lx) {
+    focus42 = null;
+    const S = G.sites.map((x) => ({ ...x }));
+    const F0 = Number.isInteger(G.focus) && G.focus >= 0 && G.focus < G.sites.length ? G.focus : null;
+    const L = S.length;
+    let t = T.filter((x) => x.c !== "&");
+    // "what if we had a third one with 6": the "we had" before an ordinal says nothing more.
+    if (/^wo/.test(t.map((x) => x.c).join(""))) t = t.slice(1);
+    // "a second bakery with 3 fridges": the ordinal with its place word is one token, labelled by the place.
+    { const j = t.findIndex((x, k) => x.c === "o" && t[k + 1] && t[k + 1].c === "p" && (t[k + 1].k === 1 || t[k + 1].k === null) && !t[k + 1].plural && !t[k + 1].named);
+      if (j >= 0 && !t[j].label) t = t.slice(0, j).concat([{ ...t[j], label: t[j + 1].label, place: true }], t.slice(j + 2)); }
+    const sk = t.map((x) => x.c).join("");
+    const uniform = S.every((x) => x.n === S[0].n && x.kind === S[0].kind);
+    const pick = (re, k = 0) => t.filter((x) => re.test(x.c))[k];
+    const numOf = (k = 0) => cnt42(t.filter((x) => x.c === "u" || x.c === "n")[k] || {});
+    const idx = (o) => (o.v === -1 ? L - 1 : o.v - 1);
+    const which = { ask: "which" };
+    // k locations closed, said without which: every way of choosing them, if they all come to the same.
+    const dropK = (k) => {
+      if (k <= 0 || k >= L) return { why: "empty" };
+      if (uniform) { const X = S.map((x) => ({ ...x })); X.splice(L - k, k); return X; }
+      const outs = [];
+      const pickK = (from, left, chosen) => {
+        if (outs.length > 64) return;
+        if (left === 0) { outs.push(S.filter((_, j) => !chosen.includes(j)).map((x) => ({ ...x }))); return; }
+        for (let j = from; j < L; j += 1) pickK(j + 1, left - 1, chosen.concat([j]));
+      };
+      pickK(0, k, []);
+      const figs = new Set(outs.map((X) => figure42({ sites: X, yearly: false, tax: null })));
+      return figs.size === 1 ? { choices: outs, say: `${L - k} of the ${L} locations (whichever ${k === 1 ? "one closes" : `${k} close`})` } : which;
+    };
+    const sign = /-/.test(sk) || (/d/.test(sk) && /u/.test(sk) && !/[pNho]/.test(sk)) ? -1 : 1;
+    let m;
+    if (!sk || sk === "w" || (/^[at]$/.test(sk) && lx.taxed)) return S;
+    // "and with a freezer too?", "with a freezer as well", "and with a freezer?": one more unit, never "make it 1".
+    if (/^w?u$/.test(sk) && (lx.too || (t[t.length - 1].art && t[t.length - 1].n === 1)) && (lx.follow || lx.too)) {
+      const c = cnt42(t[t.length - 1]);
+      if (c === null) return null;
+      if (L !== 1 && F0 === null) return which;
+      S[L === 1 ? 0 : F0].n += c;
+      return S;
+    }
+    // A chain said by its locations alone: "plus 2 more?" is 2 more locations, "what about 5 of them" 5 of them.
+    const chainOnly = L > 1 && uniform && S[0].n === null;
+    if (chainOnly && /^a?n[+-]$|^[+-]n$/.test(sk)) {
+      const k = numOf();
+      const want = L + sign * k;
+      return want > 0 && want < 1000 ? Array.from({ length: want }, () => ({ ...S[0] })) : { why: "number" };
+    }
+    // "and if one of them had 15?": any one of them; priced only if every choice comes to the same.
+    // "what if one site has 16", "one branch has 14 instead", "and if a single branch had 20": the same, said by a
+    // location word (one of the estimate's own kind, or a word for any location).
+    const oneOf = /^p[wg]t?(?:u|n)$/.test(sk) && t[0].k === 1 && !t[0].bare && !t[0].named && L > 1 && (t[0].gen || (!t[0].pron && S.every((x) => x.kind === kindOf42(t[0])))) && (!t[0].art || t[0].single || (lx.follow && /\b(?:has|had|have|hat|hätte|haette|instead|stattdessen)\b/i.test(String(lx.raw || ""))));
+    // "and if each new one had 10", "the new ones had 10 each", "what if the new one had 12": the locations just
+    // added (the ones with no count yet, or the ones the last change added).
+    if (/^e?p[wg]t?(?:u|n)e?$/.test(sk) && (t.find((x) => x.c === "p").mods || []).includes("new") && !t.find((x) => x.c === "p").art) {
+      const pp = t.find((x) => x.c === "p");
+      const c = numOf();
+      if (c === null || c < 0) return null;
+      const blank = S.map((x, j) => (x.n === null ? j : -1)).filter((j) => j >= 0);
+      let js = blank.length && blank.length < L ? blank : F0 !== null ? (pp.plural || /e/.test(sk) ? S.map((_, j) => j).filter((j) => j >= F0) : [F0]) : null;
+      if (!js || !js.length) return which;
+      if (js.length > 1 && !pp.plural && !/e/.test(sk)) return which;
+      js.forEach((j) => { S[j].n = c; });
+      focus42 = js[js.length - 1];
+      return S;
+    }
+    if ((/^nf[wg]t?(?:u|n)$/.test(sk) && cnt42(t[0]) === 1) || oneOf) {
+      const c = cnt42(t[t.length - 1]);
+      if (c === null || c < 0) return null;
+      if (L === 1) { S[0].n = c; return S; }
+      const outs = S.map((_, j) => S.map((x, k) => ({ ...x, n: k === j ? c : x.n })));
+      const figs = new Set(outs.map((X) => figure42({ sites: X, yearly: false, tax: null })));
+      return figs.size === 1 ? { choices: outs, say: `one of the ${L} locations with ${c} (whichever it is)` } : which;
+    }
+    // "and if two of them had 13 fridges": any two of them; priced only if every choice comes to the same.
+    if (/^nf[wg]t?(?:u|n)$/.test(sk) && cnt42(t[0]) >= 2 && cnt42(t[0]) <= L) {
+      const k = cnt42(t[0]);
+      const c = cnt42(t[t.length - 1]);
+      if (c === null || c < 0 || L > 12) return null;
+      const outs = [];
+      const pick = (from, left, chosen) => { if (!left) { outs.push(S.map((x, j) => ({ ...x, n: chosen.includes(j) ? c : x.n }))); return; } for (let j = from; j < L; j += 1) pick(j + 1, left - 1, chosen.concat([j])); };
+      pick(0, k, []);
+      const figs = new Set(outs.map((X) => figure42({ sites: X, yearly: false, tax: null })));
+      return figs.size === 1 ? { choices: outs, say: `${k} of the ${L} locations with ${c} each (whichever they are)` } : which;
+    }
+    // "the yearly price for all three": the estimate as it is, its locations counted again.
+    if (/^An$/.test(sk) && cnt42(t[1]) === L) return S;
+    if (/^nf$/.test(sk)) {
+      const k = numOf();
+      if (k === null || k <= 0) return null;
+      if (k === L) return S;
+      if (k < L) return dropK(L - k);
+      return uniform ? Array.from({ length: k }, () => ({ ...S[0] })) : which;
+    }
+    // "2 more", "add 2 fridges", "another freezer", "2 fewer", "take away a fridge", "N Geräte weniger".
+    if (/^w?(?:a?n[+-]u?|au|[+]u|n-|u-|du|a?n[+-]?u-?)$/.test(sk) && !/^w?(?:n|u)$/.test(sk)) {
+      const c = /^[+]u$/.test(sk) ? (pick(/u/).n === null ? 1 : pick(/u/).n) : numOf();
+      if (c === null) return null;
+      // "and 8 more there": at the location the last change was about.
+      // A count never said ("a restaurant", fridges not said) has nothing to add to.
+      if (L !== 1 && F0 !== null && (lx.there || lx.ref)) { if (S[F0].n === null) return { why: "unknown" }; S[F0].n += sign * c; focus42 = F0; return S[F0].n < 0 ? { why: "negative" } : S; }
+      if (L !== 1) {
+        // Said without where, at a chain: each place it could go, if they all come to the same.
+        const outs = S.map((_, j) => S.map((x, i) => ({ ...x, n: i === j && x.n !== null ? x.n + sign * c : x.n })));
+        if (outs.some((X) => X.some((x) => x.n === null || x.n < 0))) return which;
+        const figs = new Set(outs.map((X) => figure42({ sites: X, yearly: false, tax: null })));
+        return figs.size === 1 ? { choices: outs, say: `the ${L} locations with ${c} ${sign > 0 ? "more" : "fewer"} ${c === 1 ? "fridge" : "fridges"} at one of them (whichever it is)` } : which;
+      }
+      if (S[0].n === null) return { why: "unknown" };
+      S[0].n += sign * c;
+      return S[0].n < 0 ? { why: "negative" } : S;
+    }
+    // "2 more at each", "each place gets 2 more", "they each get 2 fewer", "add 2 fridges to each".
+    if ((m = /^(?:Ag?|Aw)?a?n[+-]u?e?$|^Ag?a?n[+-]?u?[+-]?e?$|^a[un]e$|^[un]ae$/.exec(sk.replace(/ /g, ""))) && (/A|e/.test(sk))) {
+      const c = numOf();
+      if (c === null) return null;
+      if (!/[+-]/.test(sk) && !/a/.test(sk)) return null;
+      S.forEach((x) => { x.n = x.n === null ? null : x.n + sign * c; });
+      if (S.some((x) => x.n === null)) return { why: "unknown" };
+      return S.some((x) => x.n < 0) ? { why: "negative" } : S;
+    }
+    // "make it 12", "change that to 6", "what if I had 5 fridges", "and 5?".
+    if (/^(?:mt?(?:u|n)|wu|w?n)$/.test(sk) && (sk[0] === "m" || lx.follow || lx.ref)) {
+      if (sk === "n" && !lx.follow && !lx.ref) return null;
+      // A chain said by its locations alone ("5 restaurants"): "what about 7?" is 7 of them.
+      if (/^w?n$/.test(sk) && L > 1 && uniform && S[0].n === null) { const k = numOf(); return k > 0 && k < 1000 ? Array.from({ length: k }, () => ({ ...S[0] })) : { why: "number" }; }
+      if (L !== 1 && F0 !== null && lx.ref) { S[F0].n = numOf(); focus42 = F0; return S; }
+      if (L !== 1) return which;
+      S[0].n = numOf();
+      return S;
+    }
+    // "and a freezer": one more of a unit said with "a".
+    if (sk === "u" && lx.follow && t[0].art && t[0].n === 1) { if (L !== 1) return which; S[0].n += 1; return S; }
+    // "make it 6 each", "what if they all had 6", "all of them 12", "and 6 each".
+    if (/^(?:mt?(?:u|n)e|mAw?(?:u|n)|Aw?(?:u|n)|Agt?(?:u|n)|(?:u|n)e|w(?:u|n)e|Aw?(?:u|n)e)$/.test(sk) && (!/^[un]/.test(sk) || lx.follow)) {
+      const c = numOf();
+      S.forEach((x) => { x.n = c; });
+      return S;
+    }
+    // "the second has 9", "make the last one 6", "the second one grows to 14", "3 in the first and 4 in the second".
+    // "and a third with 14" said to six locations: "a third" adds one, which six can't take; never the third changed.
+    if (/^o[wg]?(?:u|n)$/.test(sk) && t[0].art === "a" && t[0].v <= L) return { why: "index" };
+    if ((/^(?:o(?:w|g)?t?(?:u|n))+$/.test(sk) || /^m(?:o(?:t)?(?:u|n))$/.test(sk) || /^(?:(?:u|n)@o)+$/.test(sk)) && !(/^o[wg]?(?:u|n)$/.test(sk) && idx(t[0]) === L)) {
+      const os = t.filter((x) => x.c === "o");
+      const cs = t.filter((x) => x.c === "u" || x.c === "n").map(cnt42);
+      if (os.length !== cs.length) return null;
+      for (let k = 0; k < os.length; k += 1) { const j = idx(os[k]); if (j < 0 || j >= L) return { why: "index" }; S[j].n = cs[k]; focus42 = j; }
+      return S;
+    }
+    // "3 more at the first one", "the second one gets 9 more", "the first has 2 fewer".
+    if (/^(?:n[+-]u?@?o|o[gw]n[+-]u?|o[gw]?n[+-]u?)$/.test(sk)) {
+      const j = idx(pick(/o/));
+      if (j < 0 || j >= L) return { why: "index" };
+      S[j].n += sign * numOf();
+      return S[j].n < 0 ? { why: "negative" } : S;
+    }
+    // A location added: "add a pharmacy with 11", "another café with 4", "and another one with 14", "noch eine Filiale mit 12".
+    // Said with no count, it is priced as a location with up to its allowance (or, where the others are all alike and
+    // it comes to the same, as one more of them).
+    const added = (k, c, kind, label) => {
+      focus42 = L;
+      const one = (n) => { const X = S.map((x) => ({ ...x })); for (let j = 0; j < k; j += 1) X.push(site42(n, kind, label)); return kinds42(X, G.sites); };
+      if (c !== undefined) return one(c);
+      const blank = one(null);
+      if (!uniform || !Array.isArray(blank)) return blank;
+      const copy = one(S[0].n);
+      return Array.isArray(copy) ? { choices: [blank, copy] } : blank;
+    };
+    // "our bill with 12 fridges at the new site", "a new site with 12": one location more, with its count.
+    if ((/^w?[un]@p$/.test(sk) || /^p[wg][un]$/.test(sk)) && (pick(/p/).mods || []).includes("new") && !pick(/p/).plural && (pick(/p/).k === 1 || pick(/p/).k === null)
+      && !S.some((x) => x.n === null) && !(F0 !== null && (pick(/p/).def || pick(/p/).pron || lx.ref))) {
+      const pp = pick(/p/);
+      const lab = pp.gen ? "" : pp.label.replace(/^new\s+/, "");
+      return added(1, numOf(), lab ? kindOf42(place42(single42(pp.head), [], { k: 1 })) : "gen", lab);
+    }
+    if ((m = /^(a?[+]?|[+]?a?)(n?)([+]?)p([eA]?)(w?)((?:u|n)?)(e?)a?$/.exec(sk)) && (m[1] || m[3] || (lx.follow && t.find((x) => x.c === "p").art && t.find((x) => x.c === "p").k === 1 && m[6]))) {
+      const p = t.find((x) => x.c === "p");
+      const k = m[2] ? numOf(0) : p.k;
+      const c = m[6] ? cnt42(t.filter((x) => x.c === "u" || x.c === "n")[m[2] ? 1 : 0]) : undefined;
+      if (k === null || (k > 1 && m[6] && !m[7] && !m[4])) return k > 1 && m[6] ? { ask: "each", n: c, k, label: p.label, unit: "fridge" } : null;
+      return added(k, c, kindOf42(p), p.pron ? "" : p.label);
+    }
+    // "3 sites now plus 2 new ones with 8 each": the locations there are, and the new ones.
+    if (/^p&?[+a]?p(w)?(u|n)e?$/.test(sk) && t[0].gen && t[0].k === L && t[1].k > 0) {
+      if (t[1].k > 1 && !/e$/.test(sk)) return { ask: "each", n: numOf(), k: t[1].k, label: "", unit: "fridge" };
+      return added(t[1].k, numOf(), "gen", "");
+    }
+    // "add a third with 4", "if we open a fourth restaurant".
+    if (/^[a+]?o[wg]?(u|n)?$/.test(sk) && (/[a+]/.test(sk) || lx.follow || pick(/o/).v > L)) {
+      const o = pick(/o/);
+      if (o.v <= L) return /[a+]/.test(sk) ? { why: "index" } : null;
+      if (o.v > L + 1 && /[un]$/.test(sk)) return { why: "index" };
+      // "what if the second had 12" said to one location: "the second" is one there already, and there isn't one.
+      if (o.art === "the" && !/[a+]/.test(sk)) return { why: "index" };
+      const lab = o.label && o.label !== "location" && o.label !== "site" ? o.label : "";
+      return added(o.v - L, /[un]$/.test(sk) ? numOf() : undefined, lab ? kindOf42(place42(lab, [], { k: 1 })) : "gen", lab);
+    }
+    // "a 4th and 5th site": the next ones, in order.
+    if (/^[a+]?o{2,}$/.test(sk)) {
+      const os = t.filter((x) => x.c === "o").map((x) => x.v);
+      if (os.some((v, k) => v !== L + 1 + k)) return { why: "index" };
+      return added(os.length, undefined, "gen", "");
+    }
+    // "another 1 with 5 fridges", "another with 5".
+    if (/^[a+]{1,2}n?w(u|n)$/.test(sk) && t.some((x) => x.c === "+" && x.another) && (!pick(/n/) || pick(/n/).v === 1 || (t.filter((x) => x.c === "n" || x.c === "u").length === 2 && cnt42(t.filter((x) => x.c === "n" || x.c === "u")[0]) === 1))) {
+      const cs = t.filter((x) => x.c === "u" || x.c === "n");
+      return added(1, cnt42(cs[cs.length - 1]), "gen", "");
+    }
+    // "and 2 more with 7 each", "one more with 4", "3 more with 6 fridges apiece", "opened 2 more, each with 6": that
+    // many locations more, each with the count (a count said after "more" and "with" is at each new one).
+    if (/^a?n\+(?:A|e)?w[un]e?$/.test(sk)) {
+      const k = cnt42(pick(/n/));
+      const cs = t.filter((x) => x.c === "u" || x.c === "n");
+      if (k === null || k <= 0 || k > 50 || cs.length !== 2) return { why: "number" };
+      return added(k, cnt42(cs[1]), "gen", "");
+    }
+    // "add another 2 with 7 fridges each", "another 3 with 5 each": that many locations more, each with the count.
+    if (/^[a+]{1,2}nw[un]e?$/.test(sk) && t.some((x) => x.c === "+" && x.another) && t.filter((x) => x.c === "u" || x.c === "n").length === 2 && cnt42(pick(/n/)) > 1) {
+      const k = cnt42(pick(/n/));
+      const cs = t.filter((x) => x.c === "u" || x.c === "n");
+      if (k === null || k <= 0 || k > 50) return { why: "number" };
+      return added(k, cnt42(cs[cs.length - 1]), "gen", "");
+    }
+    // "we have 3 sites now" (and nothing else): the estate as it is.
+    if (sk === "p" && t[0].gen && t[0].k === L && !lx.follow) return S;
+    // "with 4 locations", "drop to 2 sites", "make it 5 locations", "what about 12 locations": that many.
+    // 3.65.0: also the places by the kind they already are ("make that 2 cafes" after "1 cafe with 15").
+    const sameKind = (p) => p.gen || (!p.pron && !p.bare && S.every((x) => x.kind === kindOf42(p)));
+    if (/^g?(?:w|m|dt|t|gt?|mt)?p$/.test(sk) && sameKind(t[t.length - 1]) && t[t.length - 1].k > 0 && (sk !== "p" || lx.follow) && (sk.length > 1 || lx.follow)) {
+      const k = t[t.length - 1].k;
+      if (k === L) return S;
+      if (k > L) return t[t.length - 1].gen ? added(k - L, uniform ? undefined : null, "gen", "") : added(k - L, uniform ? undefined : null, S[0].kind, t[t.length - 1].label);
+      return dropK(L - k);
+    }
+    // "another café just the same", "same again", "one more the same".
+    if (/^(?:[+a]{0,2}p?s|s[+]?|[+a]{1,2}p?ws)$/.test(sk)) {
+      const p = t.find((x) => x.c === "p");
+      if (!(L === 1 || uniform)) {
+        // Like which one? Each one it could be like, if they all come to the same.
+        if (p && !p.gen && !p.pron) return which;
+        const like = [...new Map(S.map((x) => [`${x.kind}:${x.n}`, x])).values()];
+        const outs = like.map((x) => S.concat([site42(x.n, x.kind, x.label)]));
+        const figs = new Set(outs.map((X) => figure42({ sites: X, yearly: false, tax: null })));
+        return figs.size === 1 ? { choices: outs, say: `the ${L} locations and one more like any of them (whichever it is like)` } : which;
+      }
+      const kind = p && !p.gen && !p.pron ? kindOf42(p) : S[L - 1].kind;
+      S.push(site42(S[L - 1].n, kind, p && !p.pron ? p.label : S[L - 1].label));
+      return kinds42(S, G.sites);
+    }
+    // "drop one", "close one of them", "if 2 of them close", "one fewer location".
+    if (/^(?:d(?:n|p)f?|nfd|n-p|p-|df?n)$/.test(sk)) {
+      const p = t.find((x) => x.c === "p");
+      if (p && (p.def || (!p.gen && !p.pron && kindOf42(p) !== S[0].kind))) {
+        // "close the deli": the one so named.
+        const hits = S.map((x, j) => (single42(x.label) && single42(p.label).split(" ").pop() === single42(x.label).split(" ").pop() ? j : -1)).filter((j) => j >= 0);
+        if (hits.length !== 1 || !p.def) return which;
+        S.splice(hits[0], 1);
+        return S.length ? S : { why: "empty" };
+      }
+      const k = p ? p.k : numOf();
+      if (k === null || k >= L) return { why: "empty" };
+      return dropK(k);
+    }
+    // "drop the one with 12", "the 12-fridge one is closing", "close the second one".
+    if (/^(?:dh|hd|hgd?|do|od|og?d)$/.test(sk)) {
+      const h = pick(/h/);
+      const o = pick(/o/);
+      const hits = h ? S.map((x, j) => (x.n === h.v ? j : -1)).filter((j) => j >= 0) : [idx(o)];
+      if (hits.length !== 1 || hits[0] < 0 || hits[0] >= L) return h && hits.length > 1 && S.filter((x) => x.n === h.v).every((x) => x.kind === S[hits[0]].kind) ? (S.splice(hits[0], 1), S) : which;
+      S.splice(hits[0], 1);
+      return S.length ? S : { why: "empty" };
+    }
+    // "the deli has 12", "make the deli 12".
+    if (/^(?:pw(?:u|n)|mpt?(?:u|n)|pg t?(?:u|n))$/.test(sk.replace(/ /g, "")) && t.find((x) => x.c === "p").def) {
+      const p = t.find((x) => x.c === "p");
+      const hits = S.map((x, j) => (x.label && single42(x.label).split(" ").pop() === single42(p.label).split(" ").pop() ? j : -1)).filter((j) => j >= 0);
+      if (hits.length !== 1) return which;
+      S[hits[0]].n = numOf();
+      return S;
+    }
+    // The owner's locations by name: "2 more fridges at Harbourside", "if Old Mill closed", "Harbourside has 9".
+    if (/N/.test(sk)) {
+      const nm = pick(/N/);
+      if (!G.named || nm.v >= L) return null;
+      const j = nm.v;
+      focus42 = j;
+      if (/^(?:dN|Nd)$/.test(sk)) { S.splice(j, 1); return S.length ? S : { why: "empty" }; }
+      if (/^(?:a?n[+-]u?@?N|au@?N|an[+-]?u?@N|N[gw]a?n[+-]u?|Na?n[+-]u?)$/.test(sk)) { S[j].n += sign * numOf(); return S[j].n < 0 ? { why: "negative" } : S; }
+      if (/^(?:Nw(?:u|n)|mNt?(?:u|n)|Ngt(?:u|n))$/.test(sk)) { S[j].n = numOf(); return S; }
+      return null;
+    }
+    // "what about 12 locations": the same locations, that many.
+    if (sk === "p" && lx.follow) {
+      const p = t[0];
+      if (!p.gen || !(p.k > 1) || !uniform) return null;
+      return Array.from({ length: p.k }, () => ({ ...S[0] }));
+    }
+    return null;
+  }
+  // The whole message read: {state, fresh, read} with the estate it says, or {why}/{ask}.
+  // "swap one cafe for a pharmacy": k of the estimate's places of one trade become another trade, the counts kept.
+  const SWAP42 = /^\s*(?:(?:ok(?:ay)?|and|so|then|now|right)[,\s]+)*(?:(?:what if|suppose|say)\s+(?:we|i)\s+|(?:let's|can we|could we)\s+)?(?:swap|switch|replace|change|turn|convert)\s+(?:out\s+)?(one|a|an|1|two|2|three|3|the)\s+(?:of\s+(?:the|our|them|those)\s+)?([a-z' -]*?)\s*(?:for|with|to|into)\s+(?:a|an|one|two|2|three|3)?\s*([a-z' -]+?)\s*[?.!]*\s*$/i;
+  function swap42(raw, base) {
+    const m = SWAP42.exec(String(raw || "").replace(/caf[eé]/gi, "cafe"));
+    if (!m || !base || !base.sites || !base.sites.length) return null;
+    const k = /^(?:one|a|an|1|the)$/i.test(m[1]) ? 1 : /^(?:two|2)$/i.test(m[1]) ? 2 : 3;
+    const tok = (w) => { const L = lex42(`a ${w}`, {}); return L.toks && L.toks.length === 1 && L.toks[0].c === "p" ? L.toks[0] : null; };
+    const to = tok(m[3].replace(/^(?:second|third|fourth|fifth|sixth|another|new|extra)\s+/, ""));
+    const toKind = to ? kindOf42(to) : null;
+    if (!to || !toKind || toKind === "gen" || isQuote38(toKind)) return { why: "trade" };
+    let at = base.sites.map((x, j) => j);
+    if (m[2] && !/^(?:them|those|these|location|locations|site|sites|one|ones)$/.test(m[2].trim())) {
+      const from = tok(m[2].trim());
+      if (!from) return { why: "word", said: m[2].trim() };
+      const fk = kindOf42(from);
+      const head = single42(from.head);
+      at = at.filter((j) => (base.sites[j].label ? single42(base.sites[j].label).split(" ").pop() === head : false) || (!from.gen && fk && fk !== "gen" && base.sites[j].kind === fk && !base.sites[j].label));
+      if (!at.length) at = base.sites.map((x, j) => j).filter((j) => fk && fk !== "gen" && base.sites[j].kind === fk);
+    }
+    if (at.length < k) return { why: "index" };
+    // "swap the pharmacy": the one there is; with two, which one is not said.
+    if (/^the$/i.test(m[1]) && at.length !== 1) return { why: "which", ask: "Which location is that? Say it by its count (\"the one with 7\") or its place (\"the second one\")." };
+    const pick = (js) => base.sites.map((x, j) => (js.includes(j) ? site42(x.n, toKind, single42(to.label)) : { ...x }));
+    const combos = [];
+    const walk = (start, acc) => { if (acc.length === k) { combos.push(acc.slice()); return; } for (let j = start; j < at.length; j += 1) walk(j + 1, acc.concat(at[j])); };
+    walk(0, []);
+    const seen = new Set();
+    const outs = combos.slice(0, 200).map(pick).filter((sites) => { const key = sites.map((x) => `${x.kind}:${x.n}`).sort().join("|"); if (seen.has(key)) return false; seen.add(key); return true; });
+    const figs = new Set(outs.map((sites) => figure42({ sites, yearly: false, tax: null })));
+    if (figs.size > 1) return { why: "which", ask: "Which location is that? Say it by its count (\"the one with 7\") or its place (\"the second one\")." };
+    return { sites: outs[0], choices: outs, k, to: single42(to.label) };
+  }
+  function parse42(raw, base, opts = {}) {
+    const sw = swap42(raw, base);
+    if (sw && !sw.sites) return sw;
+    if (sw) {
+      const st = { sites: sw.sites, yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax };
+      if (sw.choices.length > 1) { st.choices = sw.choices; st.say = `${read42Line({ sites: sw.sites, yearly: false, tax: null }).replace(/^I read this as: |\.$/g, "")}, whichever ${sw.k === 1 ? "one becomes the" : `${sw.k} become`} ${sw.to}`; }
+      return { state: st, fresh: false, corr: null, lx: { toks: [], follow: true } };
+    }
+    const lx = lex42(raw, { names: base && base.named ? base.names : [] });
+    if (lx.fail) return { why: lx.fail, ask: lx.ask || null, said: lx.said || null, biz: Boolean(lx.biz) };
+    // "bei jährlicher Zahlung", "at yearly": the "at" before a period says nothing.
+    const T0 = lx.toks.filter((x, k, a) => !(x.c === "@" && a[k + 1] && /^[YM%]$/.test(a[k + 1].c)));
+    // "a sensor in a wine fridge", "two sensors in one walk-in": a unit inside a unit is where a sensor goes, not two
+    // locations.
+    if (/(?:^|[un])@u/.test(T0.map((x) => x.c).join(""))) return { why: "shape", sk: T0.map((x) => x.c).join("") };
+    const Y = T0.some((x) => x.c === "Y");
+    const M = T0.some((x) => x.c === "M");
+    const taxes = T0.filter((x) => x.c === "%");
+    if ((Y && M) || taxes.length > 1) return { why: "period" };
+    let T = T0.filter((x) => !/^[YM%]$/.test(x.c));
+    // "add 10% GST and pay yearly": an "and" that joined a tax or a period joins nothing left.
+    while (T.length && T[0].c === "&") T = T.slice(1);
+    while (T.length && T[T.length - 1].c === "&") T = T.slice(0, -1);
+    T = T.filter((x, k) => !(x.c === "&" && T[k - 1] && T[k - 1].c === "&"));
+    // "4 locations, all with 10": all with N after the places is N at each.
+    { const j = T.map((x) => x.c).join("").search(/pAw[un]$/); if (j >= 0) T = T.slice(0, j + 1).concat([T[j + 2], T[j + 3], { c: "e" }]); }
+    // "cafe x20, 4 coolers each": a place said once and times a count is that many places.
+    { const j = T.map((x) => x.c).join("").search(/pXn/); if (j >= 0 && (T[j].bare || (T[j].k === 1 && T[j].art)) && !T[j].named && T[j + 2].v >= 1 && T[j + 2].v <= 999) T = T.slice(0, j).concat([{ ...T[j], k: T[j + 2].v, bare: false, plural: T[j + 2].v > 1, label: T[j + 2].v > 1 ? plural42(T[j].label) : T[j].label }]).concat(T.slice(j + 3)); }
+    // "four sandwich shops, each one has 3 fridges": each with N after the places is N at each.
+    { const j = T.map((x) => x.c).join("").search(/pew[un]$/); if (j >= 0) T = T.slice(0, j + 1).concat([T[j + 2], T[j + 3], { c: "e" }]); }
+    // "add a chest freezer and a bottle cooler": the units added, kind by kind, are one count added.
+    { const cs = T.map((x) => x.c).join(""); if (/^a?u(?:&?u)*&u$/.test(cs) && T.every((x) => x.c !== "u" || (x.n !== null && x.n !== undefined))) { const us = T.filter((x) => x.c === "u"); T = [...(T[0].c === "a" ? [T[0]] : []), { ...us[0], n: us.reduce((a0, x) => a0 + x.n, 0), unit: "unit", mods: [] }]; } }
+    // "2 cafes at 4 fridges": a place "at" a count of units is a place with them, never a second location.
+    for (let guard = 0; guard < 4; guard += 1) { const j = T.map((x) => x.c).join("").search(/p@u/); if (j < 0) break; T = T.slice(0, j + 1).concat([{ c: "w" }], T.slice(j + 2)); }
+    // "vets, 3 practices with 2 fridges each", "pharmacy chain, 5 branches": the trade said first names the places counted.
+    if (T.length > 1 && T[0].c === "p" && T[0].k === null && T[0].bare && !T[0].named && T[1].c === "p" && T[1].k !== null && T[1].k > 0 && !T[1].named && T.slice(2).every((x) => x.c !== "p")) {
+      const p1 = T[1];
+      const kind1 = kindOf42(p1);
+      const kind0 = kindOf42(place42(single42(T[0].head), [], { k: 1 }));
+      if (kind0 && kind0 !== "gen" && (p1.gen || kind1 === "gen" || kind1 === kind0 || /^(?:practices?|branch(?:es)?|outlets?|stores?|shops?|sites?|locations?)$/.test(p1.head))) T = [{ ...place42(p1.head, [single42(T[0].head)], { k: p1.k, art: false }), gen: false }].concat(T.slice(2));
+    }
+    // "und mit zwei Filialen dazu", "with 2 more sites on top": places said with "dazu" after them are added.
+    if (base && T.length >= 2 && T[T.length - 1].c === "a" && /^w?p$/.test(T.slice(0, -1).map((x) => x.c).join("")) && T[T.length - 2].k !== null) T = [{ c: "a" }, T[T.length - 2]];
+    if (base && T.length >= 2 && T[T.length - 1].c === "a" && /^w?u$/.test(T.slice(0, -1).map((x) => x.c).join("")) && T[T.length - 2].n !== null) T = [{ c: "a" }, T[T.length - 2]];
+    const sk = T.map((x) => x.c).join("");
+    // "the cafe in our pharmacy has 8 fridges": a place inside another may be one location or two.
+    { const j = sk.indexOf("p@p"); if (j >= 0 && !T[j].gen && !T[j + 2].gen && !T[j].named && !T[j + 2].named && (T[j].k === 1 || T[j].k === null) && (T[j + 2].k === 1 || T[j + 2].k === null)) return { why: "each", ask: `Is the ${single42(T[j].label)} part of the ${single42(T[j + 2].label)}, so one location, or a location of its own? Say which and the fridges or freezers at each.` }; }
+    // "one chemist and one bakery, the chemist has 11 fridges and the bakery 2": the places said, then each one's count
+    // by its name. Each named once, every one counted, or no figure.
+    {
+      const hdr = [];
+      let i = 0;
+      while (i < T.length && T[i].c === "p" && !T[i].def && T[i].k === 1 && !T[i].gen) { hdr.push(T[i]); i += 1; if (T[i] && T[i].c === "&") i += 1; }
+      if (hdr.length >= 2 && T[i] && T[i].c === "p" && T[i].def) {
+        const left = hdr.map((x) => single42(x.head));
+        const sites = hdr.map(() => null);
+        let ok = true;
+        while (i < T.length && ok) {
+          if (T[i].c === "&") { i += 1; continue; }
+          const p = T[i];
+          if (p.c !== "p" || !p.def) { ok = false; break; }
+          i += 1;
+          if (T[i] && T[i].c === "w") i += 1;
+          const u = T[i];
+          const n = u && u.c === "u" ? u.n : u && u.c === "n" ? u.v : null;
+          if (n === null || n === undefined) { ok = false; break; }
+          i += 1;
+          const at = left.findIndex((h, j) => h === single42(p.head) && sites[j] === null);
+          if (at < 0 || left.filter((h) => h === single42(p.head)).length > 1) { ok = false; break; }
+          sites[at] = site42(n, kindOf42(hdr[at]), hdr[at].label);
+        }
+        if (!ok || sites.some((x) => x === null)) return { why: "list" };
+        const res1 = kinds42(sites, null);
+        if (!Array.isArray(res1)) return res1;
+        return { state: { sites: res1, yearly: Y, tax: taxes.length ? taxes[0].v : null }, fresh: true, corr: lx.corr, lx };
+      }
+    }
+    // "if I opened a second tearoom": a second one with no first in the estimate is an addition to places not said.
+    if (T.some((x) => (x.c === "o" && x.art === "a") || (x.c === "p" && x.art && (x.mods || []).some((m) => ORDV42[m] > 1))) && !(base && base.sites && base.sites.length) && !/^[a+]?ou$/.test(sk)) return { why: "shape" };
+    // "only 1 site", "just 2 locations": the estimate's locations said again, a change to it.
+    if (base && sk === "p" && T[0].gen && /\b(?:only|just)\b/i.test(String(raw || ""))) lx.follow = true;
+    // "in Canadian dollars?" after an estimate: the same estimate, asked in another currency (the answer says US dollars).
+    if (base && !sk && /\b(?:dollars?|euros?|pounds?|francs?|yen|currency|cad|aud|usd|eur|gbp|chf|nzd)\b/i.test(String(raw || ""))) lx.follow = true;
+    const capability = /^\s*(?:can|could|do|does|is|are|will|may)\b/i.test(String(raw || "")) && !/\d/.test(String(raw || "")) && !lx.follow;
+    const bare = (!sk || sk === "w" || (/^[at]$/.test(sk) && taxes.length)) && !capability;
+    // "i have 1 site with 5 fridges now, adding 1 more with 4": a message that says its own estate before the change
+    // is read whole, the change on that estate, never on the one before it.
+    // "the science museum café has 4 fridges" after an estimate of a dhaba: "the" names a place that estimate hasn't
+    // got, so it is a new estimate of its own.
+    if (base && !opts.noBase && /^p[w@]?[un]e?$/.test(sk) && T[0].def && !T[0].named && !T[0].plural && !T[0].gen && base.sites.length && base.sites.every((x) => x.label && single42(x.label).split(" ").pop() !== single42(T[0].head))) {
+      const P0 = parse42(raw, null, { ...opts, noBase: true });
+      if (P0.state) return P0;
+    }
+    if (base && !opts.noBase && /^p[w@]?[un]e?a/.test(sk) && T[0].k !== null && !T[0].def && !T[0].pron && !T[0].named) {
+      const P0 = parse42(raw, null, { ...opts, noBase: true });
+      if (P0.state) return P0;
+    }
+    // "price incl. 20% VAT for starter": a plan named and nothing else is about the plan, not the estimate before.
+    const editSign = !(bare && lx.plan) && (/[+\-admoOshANfgt]/.test(sk) || (Boolean(base) && T.some((x) => x.c === "p" && (x.mods || []).includes("new") && (x.k === 1 || x.k === null) && !x.plural)) || (Boolean(base) && /^w[un]e$/.test(sk)) || (bare && (lx.follow || lx.ref || lx.taxAsk || ((Y || M || taxes.length) && !lx.plan))) || (!bare && lx.ref) || (lx.follow && base) || T.some((x) => x.c === "p" && x.def && base && base.sites.some((y) => y.label && single42(y.label).split(" ").pop() === single42(x.label).split(" ").pop())));
+    const period = (st) => {
+      const yearly = Y ? true : M ? false : st.yearly;
+      const tax = taxes.length ? taxes[0].v : st.tax;
+      return { ...st, yearly, tax };
+    };
+    // "make that yearly", "make it with 20% VAT": the estimate before, paid that way.
+    if (base && base.sites && sk === "m" && (Y || M || taxes.length) && base.sites.every((x) => x.n !== null)) return { state: period({ sites: base.sites.map((x) => ({ ...x })), yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax }), fresh: false, corr: null, lx };
+    // "what if I end up with 5 fridges" on one location: that location with 5, said as having them, never more.
+    if (base && base.sites && base.sites.length === 1 && sk === "u" && T[0].n !== null && T[0].n >= 1 && (/\b(?:have|has|had|having|got|with)\b/i.test(String(raw || "")) || /^\s*(?:(?:and|or|so)\s+)?(?:what about\s+|how about\s+|with\s+)?(?:\d{1,4}|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\s+[a-z-]+\s*\??\s*$/i.test(String(raw || ""))) && !/\b(?:more|another|extra|additional|add|adding|plus|also|too|dazu|noch|weitere?)\b/i.test(String(raw || ""))) {
+      return { state: period({ sites: [{ ...base.sites[0], n: T[0].n }], yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax }), fresh: false, corr: null, lx };
+    }
+    // "two kebab shops with three fridges in total": a total over the places prices one way when every split of it
+    // keeps each place within its allowance; otherwise the split decides the price.
+    if (lx.total && /^p[wg]?u$/.test(sk) && T[0].k >= 2 && T[0].k <= 99 && !T[0].def && !T[0].pron && !T[0].named && T[sk.length - 1].n !== null) {
+      const k = T[0].k;
+      const n = T[sk.length - 1].n;
+      const kd = kindOf42(T[0]);
+      if (!kd || kd === "gen" ? false : isQuote38(kd)) return { why: "trade" };
+      if (n < k || n - (k - 1) > priceRules().allowance) return { why: "total" };
+      const kind = !kd || kd === "gen" ? FOOD33 : kd;
+      const even = Array.from({ length: k }, (_, j) => site42(Math.floor(n / k) + (j < n % k ? 1 : 0), kind, T[0].label));
+      const lop = Array.from({ length: k }, (_, j) => site42(j === 0 ? n - (k - 1) : 1, kind, T[0].label));
+      const st = period({ sites: even, yearly: false, tax: null });
+      st.choices = [even, lop];
+      st.say = `${n} ${n === 1 ? "fridge" : "fridges"} in all across ${k} ${plural42(single42(T[0].label || "location"))}`;
+      return { state: st, fresh: true, corr: lx.corr, lx };
+    }
+    let res = null;
+    let fresh = false;
+    let focus = null;
+    // A whole estate said with its locations counted is a new estimate, whatever came before ("the price for 1 cafe
+    // with 12 fridges").
+    // On the account's own page, "our bill with 4 locations" (places that name no trade, said with our or we) is the
+    // account changed to that many, not a new estate.
+    // "a hotel with 3 kitchens": rooms in one business are one location (the kitchens are in it), its fridges not said.
+    // "a hotel with 3 kitchens, 15 fridges in total" is one location with 15; "4 fridges in each" is one with 12.
+    if (/^p[wg]p(?:ue?)?$/.test(sk) && T[0].k === 1 && !T[0].gen && T[2].k > 1 && T[2].plural && /^(?:kitchens|bars|floors|rooms|wards|departments|counters|stations|areas|sections|wings|buildings)$/.test(T[2].head)) {
+      let n = null;
+      if (sk.length > 3) {
+        if (T[3].n === null) return { why: "shape", sk };
+        if (sk.endsWith("e")) n = T[3].n * T[2].k;
+        else if (lx.total) n = T[3].n;
+        else return { why: "each", ask: `Is that ${T[3].n} fridges in all at the ${single42(T[0].label)}, or ${T[3].n} in each of the ${T[2].k} ${T[2].head}?` };
+      }
+      return { state: period({ sites: [site42(n, kindOf42(T[0]), T[0].label)], yearly: false, tax: null }), fresh: true, corr: lx.corr, lx, nested: T[2].k };
+    }
+    const ownGen = Boolean(opts.own && base) && /\b(?:our|we|us|my)\b/i.test(String(raw || "")) && T.filter((x) => x.c === "p").every((x) => x.gen) && /^w?p$/.test(sk);
+    const newOne = Boolean(base) && T.some((x) => x.c === "p" && (x.mods || []).includes("new") && (x.k === 1 || x.k === null) && !x.plural);
+    // "4th location, what does the bill become": the next location by its place in the count is one more, its count
+    // not said; one there already names the estimate as it is.
+    if (base && base.sites && /^og?$/.test(sk) && T[0].v >= 1 && !/\b(?:has|have|had|with|hat)\b/i.test(String(raw || ""))) {
+      const L = base.sites.length;
+      // "what about a fifth one" after four with 13 each: one more like the others, as "one more location" is.
+      const same = base.sites.every((x) => x.n !== null && x.n === base.sites[0].n && x.kind === base.sites[0].kind);
+      if (T[0].v === L + 1 && T[0].art !== "the" && same) return { state: period({ sites: base.sites.map((x) => ({ ...x })).concat([{ ...base.sites[0] }]), yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax, focus: L }), fresh: false, corr: null, lx };
+      if (T[0].v === L + 1 && T[0].art !== "the") return { state: period({ sites: base.sites.map((x) => ({ ...x })).concat([site42(null, base.sites.every((x) => x.kind === base.sites[0].kind) ? base.sites[0].kind : FOOD33, "new location")]), yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax }), fresh: false, corr: null, lx };
+      if (T[0].v <= L && T[0].art !== "a") return { state: period({ sites: base.sites.map((x) => ({ ...x })), yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax }), fresh: false, corr: null, lx };
+      return { why: "index" };
+    }
+    // "if we opened a 4th site with 6 fridges", "and a fifth with 9": the next location by its place in the count, with
+    // its count said. Any other place in the count is no new location.
+    if (base && base.sites && /^a?ow[un]g?$/.test(sk) && T[sk.indexOf("o")].art !== "the") {
+      const o = T[sk.indexOf("o")];
+      const c = T[sk.indexOf("w") + 1];
+      const n = c.c === "u" ? c.n : c.v;
+      const L = base.sites.length;
+      if (o.v === L + 1 && Number.isInteger(n) && n >= 1) {
+        let kd = o.place && o.label ? kindOf42({ c: "p", label: o.label, head: o.label.split(" ").pop(), mods: [], gen: GENERIC42.test(o.label.split(" ").pop()) }) : "gen";
+        // "a 4th site" names no trade: the trade of the others, or the calculator's default.
+        if (kd === "gen") kd = base.sites.every((x) => x.kind === base.sites[0].kind) ? base.sites[0].kind : FOOD33;
+        if (kd && !isQuote38(kd)) return { state: period({ sites: base.sites.map((x) => ({ ...x })).concat([site42(n, kd, o.place && o.label && !GENERIC42.test(o.label.split(" ").pop()) ? o.label : "")]), yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax, focus: L }), fresh: false, corr: null, lx };
+      }
+      if (o.v !== L + 1) return { why: "index" };
+    }
+    const freshFirst = !ownGen && !newOne && ((sk === "ou" && !lx.follow) || !lx.follow && !/[+\-admoOshANfgt]/.test(sk) && T.some((x) => x.c === "p" && x.k !== null && !x.bare && !x.def && !x.pron && !x.named));
+    if (freshFirst) {
+      let e = estate42(T);
+      if (Array.isArray(e)) e = kinds42(e, null);
+      if (Array.isArray(e) || (e && e.marg)) { res = e; fresh = true; }
+    }
+    // "if we downsized to one site with 3 fridges", "change it to 2 cafes with 4 each": a whole new estate.
+    const lead2 = /^(?:m|g|d)t/.test(sk) ? 2 : /^tp/.test(sk) && !lx.follow ? 1 : 0;
+    if (!res && lead2 && T.slice(lead2).some((x) => x.c === "p" && x.k !== null && !x.bare)) {
+      let e = estate42(T.slice(lead2));
+      if (Array.isArray(e)) e = kinds42(e, null);
+      if (Array.isArray(e)) { res = e; fresh = true; }
+    }
+    // "opening a second shop with 6 fridges, first has 3": each location by its ordinal, in any order, 1 to k.
+    if (!res && /^[a+]?(?:o[wg]?(?:u|n))+$/.test(sk.replace(/[&@]/g, "")) && !lx.follow) {
+      const os = T.filter((x) => x.c === "o");
+      const cs = T.filter((x) => x.c === "u" || x.c === "n").map(cnt42);
+      const vs = os.map((x) => x.v).slice().sort((a, b) => a - b);
+      if (os.length >= 2 && os.length === cs.length && vs.every((v, k) => v === k + 1) && (!base || base.sites.length !== os.length) && cs.every((c) => c !== null)) {
+        const lab = (os.find((x) => x.label && x.label !== "location" && x.label !== "site") || {}).label || "";
+        const kind = lab ? kindOf42(place42(lab, [], { k: 1 })) : "gen";
+        const out = [];
+        os.forEach((o, k) => { out[o.v - 1] = site42(cs[k], kind, lab); });
+        res = kinds42(out, null); fresh = true;
+      }
+    }
+    // "2 shops now plus 1 more next year": the places said, and that many more of them, fridges not said.
+    if (!res && /^p&?a?n\+$/.test(sk) && T[0].k !== null && T[0].k > 0 && !T[0].bare) {
+      const more = cnt42(T.find((x) => x.c === "n"));
+      if (more !== null && more > 0 && T[0].k + more < 1000) { const kind = kindOf42(T[0]); res = Array.from({ length: T[0].k + more }, () => site42(null, kind, T[0].label)); fresh = true; }
+    }
+    lx.taxed = taxes.length > 0;
+    lx.too = /\b(?:too|as well|also|additionally|on top)\b/i.test(String(raw || ""));
+    // "what if I add an 11th freezer", "how much is a 12th fridge": an ordinal on a unit is that one unit's price
+    // (the marginal fridge), whatever estimate came before.
+    if (!res && /^[a+]?ou$/.test(sk)) {
+      const e = estate42(T);
+      if (e && e.marg) { res = e; fresh = true; }
+    }
+    // "first shop 2 fridges, second shop 12 fridges" said to a chain of three: a list of its own, not a change.
+    if (!res && base && !lx.follow && (/^(?:o[pw]*[un]+)+$/.test(sk.replace(/[&@]/g, "")) || /^(?:[un]o)+$/.test(sk.replace(/[&@]/g, ""))) && T.filter((x) => x.c === "o").length !== base.sites.length
+      && T.filter((x) => x.c === "o").every((x, k) => x.v === k + 1) && (T.some((x) => x.c === "p" || (x.c === "o" && x.place)) || T.filter((x) => x.c === "o").length > base.sites.length)) {
+      let e = estate42(T);
+      if (Array.isArray(e)) e = kinds42(e, null);
+      if (Array.isArray(e)) { res = e; fresh = true; }
+    }
+    // "what about a dentist with one vaccine fridge", "how about a vet practice with 12": another business asked
+    // about instead, priced on its own (an addition says so: "and a pharmacy with 4", "add a cafe with 3").
+    if (!res && base && /^\s*(?:(?:ok(?:ay)?|so|right|and|hmm+|well)[,\s]+)*(?:what|how) about\b/i.test(String(raw || "")) && /^p(?:[wg]t?[un])?$/.test(sk) && T[0].art && T[0].k === 1 && !T[0].named && !T[0].def && !T[0].gen && !T[0].pron) {
+      let e = estate42(T);
+      if (Array.isArray(e)) e = kinds42(e, null);
+      if (Array.isArray(e)) { res = e; fresh = true; }
+    }
+    if (!res && base && editSign) {
+      res = edit42(T, base, lx);
+      focus = focus42;
+      if (res && Array.isArray(res)) res = kinds42(res, base.sites);
+      // Two changes said together ("add a 4th site and 2 more fridges at Old Mill", "close Old Mill and open 2 new
+      // sites"): each part read whole, one after the other.
+      if ((res === null || res === undefined) && T.some((x) => x.c === "&")) {
+        const parts = [];
+        let cur = [];
+        T.forEach((x) => { if (x.c === "&") { if (cur.length) parts.push(cur); cur = []; } else cur.push(x); });
+        if (cur.length) parts.push(cur);
+        if (parts.length >= 2 && parts.length <= 3) {
+          let G = base;
+          let ok = true;
+          for (const part of parts) {
+            const r = edit42(part, G, { ...lx, follow: false });
+            let r2 = r && Array.isArray(r) ? kinds42(r, G.sites) : r;
+            if (r2 && r2.choices && !r2.say) r2 = Array.isArray(r2.choices[0]) ? kinds42(r2.choices[0], G.sites) : null;
+            if (!Array.isArray(r2)) { ok = false; break; }
+            G = { ...G, sites: r2, named: G.named };
+          }
+          if (ok) { res = G.sites; focus = focus42; }
+        }
+      }
+    }
+    // "3 restaurants with 6 fridges each and am opening 2 more, each new one with 8": a whole estate said first, then
+    // changes to it, each part read whole in turn.
+    if ((res === null || res === undefined) && T.some((x) => x.c === "&")) {
+      const parts = [];
+      let cur = [];
+      T.forEach((x) => { if (x.c === "&") { if (cur.length) parts.push(cur); cur = []; } else cur.push(x); });
+      if (cur.length) parts.push(cur);
+      const split = [];
+      parts.forEach((part) => {
+        const k = part.map((x) => x.c).join("");
+        const m = /^(a?n\+)(e?p[wg]t?[un]e?)$/.exec(k);
+        if (m) { split.push(part.slice(0, m[1].length)); split.push(part.slice(m[1].length)); } else split.push(part);
+      });
+      const head = split[0];
+      if (split.length >= 2 && split.length <= 4 && head.some((x) => x.c === "p" && x.k !== null && !x.bare && !x.def && !x.pron && !x.named) && !/[+\-admoOshANfgt]/.test(head.map((x) => x.c).join(""))) {
+        let e = estate42(head);
+        if (Array.isArray(e)) e = kinds42(e, null);
+        if (Array.isArray(e) && e.every((x) => x.n !== null)) {
+          let G = { sites: e, yearly: false, tax: null, named: false, names: [] };
+          let ok = true;
+          for (const [pi, part] of split.slice(1).entries()) {
+            const nxt = split[pi + 2];
+            let r;
+            if (/^a?n\+$/.test(part.map((x) => x.c).join("")) && nxt && nxt.some((x) => x.c === "p" && (x.mods || []).includes("new"))) {
+              // "2 more, each new one with 8": the "more" are locations, of the kind the estate already is.
+              const k = cnt42(part.find((x) => x.c === "n"));
+              if (k === null || k <= 0 || k > 50) { ok = false; break; }
+              const kd = G.sites.every((x) => x.kind === G.sites[0].kind) ? G.sites[0].kind : "gen";
+              r = G.sites.map((x) => ({ ...x })).concat(Array.from({ length: k }, () => site42(null, kd, "")));
+              focus42 = G.sites.length;
+            } else r = edit42(part, G, { ...lx, follow: true, ref: false, there: false });
+            // Locations added with no count, counted by the part after ("2 more, each new one with 8").
+            if (r && r.choices && !r.say && pi < split.length - 2 && Array.isArray(r.choices[0])) r = r.choices[0];
+            const r2 = r && Array.isArray(r) ? kinds42(r, G.sites) : null;
+            if (!Array.isArray(r2)) { ok = false; break; }
+            G = { ...G, sites: r2, focus: focus42 };
+          }
+          if (ok) { res = G.sites; fresh = true; }
+        }
+      }
+    }
+    // A follow-up nothing above could apply to the estimate before is no new estimate of its own unless it names its
+    // locations ("and if one of them had 9", "with 12 fridges each", "one branch has 14" are about the estimate).
+    // "opening a new site with 8 fridges" with no estimate before it: that site, priced on its own.
+    if ((res === null || res === undefined) && !base && /^a[pu]/.test(sk) && T.slice(1).every((x) => x.c !== "a" && x.c !== "+")) {
+      let e = estate42(T.slice(1));
+      if (Array.isArray(e)) e = kinds42(e, null);
+      if (Array.isArray(e)) { res = e; fresh = true; }
+    }
+    const ownPlaces = T.some((x) => x.c === "p" && x.k !== null && !x.bare && !x.def && !x.pron && !x.named && !(x.k === 1 && x.gen && !x.art));
+    if ((res === null || res === undefined) && base && lx.follow && !ownPlaces) return { why: "shape", sk };
+    if ((res === null || res === undefined) && sk && (!/^[+\-admoOshANfgt]/.test(sk.replace(/^&/, "")) || sk === "ou" || (!base && /^[a+]?o/.test(sk)) || /^[a+]ou$/.test(sk))) {
+      let e = estate42(T);
+      if (Array.isArray(e)) e = kinds42(e, null);
+      res = e;
+      fresh = true;
+    }
+    if (res === null || res === undefined) return { why: base || sk ? "shape" : "nothing", sk };
+    let marg = null;
+    if (res && res.marg) { marg = res.marg; res = [site42(marg, FOOD33, "")]; }
+    let choices = null;
+    const res0 = res;
+    if (res && res.choices) {
+      choices = res.choices.filter((x) => Array.isArray(x));
+      if (!choices.length) return { why: "trade" };
+      res = choices[0];
+    }
+    if (!Array.isArray(res)) return res.ask === "each" ? { why: "each", ask: `Is that ${res.n} ${res.n === 1 ? res.unit : plural42(res.unit)} at each of the ${res.k} ${res.label ? plural42(single42(res.label)) : "locations"}, or ${res.n} in all?` } : res.ask === "which" ? { why: "which", ask: "Which location is that? Say it by its count (\"the one with 7\") or its place (\"the second one\")." } : res;
+    if (!res.length) return { why: "empty" };
+    if (res.some((x) => x.n !== null && (x.n < 0 || x.n > 9999))) return { why: "number" };
+    const st = fresh ? period({ sites: res, yearly: false, tax: null }) : period({ sites: res, yearly: Boolean(base.yearly), tax: base.tax === undefined ? null : base.tax });
+    if (choices && choices.length > 1) { st.choices = choices; st.say = res0.say || null; }
+    if (!fresh && focus !== null) st.focus = focus;
+    // "and yearly?" after a total over the places: the same total, read as it was said.
+    if (!fresh && base && base.say && !st.say) {
+      const key = (xs) => JSON.stringify(xs.map((x) => [x.n, x.kind]));
+      const L = base.sites.length;
+      if (key(res) === key(base.sites)) st.say = base.say;
+      else if (res.length > L && key(res.slice(0, L)) === key(base.sites)) st.say = `${base.say} + ${read42Line({ sites: res.slice(L), yearly: false, tax: null }).replace(/^I read this as: |\.$/g, "")}`;
+      // Any other change to one of them names a split never said.
+      else if (/\bin all across\b/.test(base.say) && !res.every((x) => x.n === res[0].n)) return { why: "index" };
+    }
+    if (marg) { st.marg = marg; st.say = `the ${marg}${({ 1: "st", 2: "nd", 3: "rd" })[marg % 10] && ![11, 12, 13].includes(marg % 100) ? ({ 1: "st", 2: "nd", 3: "rd" })[marg % 10] : "th"} fridge at one location, on top of the ${marg - 1} before it`; }
+    // A new estimate keeps no tax or year from before unless it says one.
+    return { state: st, fresh, corr: lx.corr, lx };
+  }
+  // The reading said first: "I read this as: 3 restaurants × 4 fridges, paid yearly, plus 20% tax."
+  function read42Line(st, corr, fresh) {
+    {
+      const t = String(raw42 || "").toLowerCase();
+      const fr = /\b(?:fridges?|units?|coolers?|chillers?)\b|k(?:ü|ue)hl(?:schr(?:ä|ae)nke?n?|ger(?:ä|ae)te?n?)/.test(t);
+      const fz = /\bfreezers?\b|gefrier|tiefk(?:ü|ue)hl|truhen?\b/.test(t);
+      if (fr || fz) {
+        const now = fz && fr ? "both" : fz ? "freezer" : "fridge";
+        // "and another two freezers" on an estimate of fridges: both kinds now.
+        unit42 = fresh === false && unit42 !== now ? "both" : now;
+      }
+    }
+    const unitWord = (n) => (unit42 === "both" ? "fridges and freezers" : unit42 === "freezer" ? (n === 1 ? "freezer" : "freezers") : n === 1 ? "fridge" : "fridges");
+    const tail = () => `${corr ? ` (${corr.from} corrected to ${corr.to})` : ""}${st.yearly ? ", paid yearly" : ""}${st.tax !== null && st.tax !== undefined ? `, plus ${st.tax}% tax` : ""}`;
+    if (st.say) return `I read this as: ${st.say}${tail()}${st.marg ? "" : "; it comes to the same either way"}.`;
+    // The owner's own locations, by name: "Commissary 7, Harbourside 12 and Old Mill 6 fridges".
+    if (st.sites.length > 1 && st.sites.some((x) => x.name)) {
+      const named = st.sites.filter((x) => x.name);
+      const others = st.sites.filter((x) => !x.name);
+      const parts = named.map((x) => `${x.name[1] || x.name[0]} ${x.n === null ? `(up to ${priceRules().allowance})` : x.n}`);
+      const more = others.map((x) => (x.n === null ? `a new location (fridges not said, up to ${priceRules().allowance})` : `a new location with ${x.n} ${x.n === 1 ? "fridge" : "fridges"}`));
+      return `I read this as: ${listed(parts)} fridges${more.length ? `, plus ${listed(more)}` : ""}${tail()}.`;
+    }
+    const groups = [];
+    st.sites.forEach((x) => {
+      const word = x.label && !/\bones?$/.test(x.label) ? single42(x.label).replace(/\bfish-and-chips\b/g, "fish and chip") : x.kind === PHARM33 ? "pharmacy" : x.label && /^new\b/.test(x.label) ? "new location" : "location";
+      const g = groups[groups.length - 1];
+      if (g && g.word === word && g.n === x.n) g.k += 1; else groups.push({ word, n: x.n, k: 1 });
+    });
+    const part = (g) => {
+      const w = g.k === 1 ? g.word : plural42(g.word);
+      if (g.n === null) return `${g.k} ${w}, fridges not said (up to ${priceRules().allowance}${g.k === 1 ? "" : " each"})`;
+      return `${g.k} ${w} × ${g.n} ${unitWord(g.n)}`;
+    };
+    let line = groups.map(part).join(" + ");
+    if (corr) line += ` (${corr.from} corrected to ${corr.to})`;
+    if (st.yearly) line += ", paid yearly";
+    if (st.tax !== null && st.tax !== undefined) line += `, plus ${st.tax}% tax`;
+    return `I read this as: ${line}.`;
+  }
+  // Two estates the same, location for location: the same counts at the same trades (in any order).
+  // The same estate, but where the answer says a location holds "up to 10" and the message says how many (10 or
+  // fewer), both price alike: the figure is checked as well.
+  function close42(a, b, text) {
+    if (a.length !== b.length) return false;
+    const r = priceRules();
+    if (!new RegExp(`up to ${r.allowance}`).test(text || "")) return false;
+    const left = b.map((x) => ({ ...x }));
+    return a.every((x) => {
+      let k = left.findIndex((y) => y.kind === x.kind && y.n === x.n);
+      const upTo = (v) => v === null || v === r.allowance;
+      const within = (v) => v === null || v <= r.allowance;
+      if (k < 0) k = left.findIndex((y) => y.kind === x.kind && ((upTo(y.n) && within(x.n)) || (upTo(x.n) && within(y.n))));
+      if (k < 0) return false;
+      left.splice(k, 1);
+      return true;
+    });
+  }
+  function same42(a, b, head) {
+    if (a.length !== b.length) return false;
+    const r = priceRules();
+    const key = (x, nullAs) => `${x.kind === PHARM33 ? "P" : "R"}:${x.n === null ? nullAs : x.n}`;
+    const A = a.map((x) => key(x, `u${r.allowance}`)).sort();
+    const B = b.map((x) => key(x, `u${r.allowance}`)).sort();
+    // A count not said is priced as up to the allowance, and the answer must say so.
+    const aNull = a.some((x) => x.n === null);
+    const bAt = b.map((x) => key(x, "")).map((k) => k.replace(new RegExp(`:${r.allowance}$`), `:u${r.allowance}`));
+    if (aNull) {
+      if (!new RegExp(`up to ${r.allowance}`).test(head || "")) return false;
+      return A.join("|") === bAt.sort().join("|") || A.join("|") === B.join("|");
+    }
+    return A.join("|") === B.join("|");
+  }
+  // The estate an answer's first paragraph names, when it has no calculator link ("6 fridges or freezers across 2
+  // pharmacies (4 and 2)", "2 fridges: Starter, $59"): {sites, yearly} or null.
+  function headEstate42(head) {
+    if (!/\$\d/.test(head)) return null;
+    const h = head.replace(/\*\*/g, "").replace(/\$\d[\d,]*(?:\.\d+)?/g, " ").replace(/\bup to \d+/g, " ");
+    const mL = /\b(\d{1,3})\s+(?:locations|pharmacies|sites)\b/.exec(h);
+    const mU = /^\s*(?:[^.:]*?\s)?(\d{1,4})\s+(?:fridges?|freezers?|fridges or freezers|fridge or freezer|units?)\b/.exec(h);
+    const list = /\(((?:\d{1,3}, )*\d{1,3} and \d{1,3})\)/.exec(h);
+    const kind = /pharmac/i.test(h) && !/caf(?:e|é)s? or restaurants?/i.test(h) ? PHARM33 : FOOD33;
+    if (list) return { sites: list[1].split(/, | and /).map((n) => ({ n: Number(n), kind })), yearly: /\ba year\b/.test(head) };
+    if (mU && !mL) return { sites: [{ n: Number(mU[1]), kind }], yearly: /\ba year\b/.test(head) };
+    return null;
+  }
+  // The figure a state comes to, as an answer leads with it.
+  function figure42(st) {
+    const p = price33(state33(st.sites.map((x) => x.n), { kinds: st.sites.map((x) => x.kind) }));
+    const base = st.yearly ? p.year : p.monthly;
+    return st.tax === null || st.tax === undefined ? base : round2(base + taxOn33(base, st.tax));
+  }
+  let g42 = null;
+  let read42 = null;
+  let raw42 = "";
+  // The message was read whole as a new estimate and the answer priced it (a later guard leaves it be).
+  let fresh42 = false;
+  // What Pilot could read of a message it won't price: said plainly.
+  function why42(P) {
+    if (P.ask) return P.ask;
+    const said = P.said ? `“${P.said}”` : "";
+    switch (P.why) {
+      case "scale": return `${said ? `${said} isn't` : "That isn't"} a count I can price exactly. Say the number ("100 fridges").`;
+      case "few": return `${said ? `${said} isn't` : "That isn't"} a count I can price. Say how many.`;
+      case "half": return "a fridge can't be counted in halves.";
+      case "hedge": return `${said ? `${said} makes` : "That makes"} the count a range, and I price one exact count.`;
+      case "range": return "that's a range, and I price one exact count. Say the one number.";
+      case "correction": return `I read a correction (${said}) and won't guess which count stands. Say the count once.`;
+      case "total": return "a total shared between locations can be split many ways. Say the fridges at each location.";
+      case "word": return P.biz && said ? `I couldn't place ${said} on a published rate: the pricing page prices food places and pharmacies per location, and every other trade by quote (${TALK} for one).` : said ? `I couldn't place ${said} in a price.` : "I couldn't read every word as part of a price.";
+      case "trade": return "I couldn't place every business on a published rate.";
+      case "each": return P.ask;
+      case "which": return P.ask;
+      case "list": return "the counts don't match the number of locations.";
+      case "index": return "that location number doesn't follow on from the locations in this estimate. Say how many locations in all, and the fridges or freezers at each.";
+      case "groups": return "the locations in the groups don't add up to the number said.";
+      case "percent": return `I couldn't tell what ${said || "the percentage"} is (a tax rate says "plus 20% VAT").`;
+      case "date": return "a date or a year isn't part of the price, and I won't guess around it.";
+      case "unit": return `${said || "That"} could be one unit or two.`;
+      default: return "I couldn't read the whole message as one estimate.";
+    }
+  }
+  function handoff42(P, understood) {
+    const st = P && P.state ? P.state : understood || null;
+    const link = st && st.sites && st.sites.length && st.sites.every((x) => !isQuote38(x.kind) && x.kind) ? calcLink33(state33(st.sites.map((x) => x.n), { kinds: st.sites.map((x) => x.kind), yearly: st.yearly })) : "/pricing#calc-title";
+    const what = st && st.sites && st.sites.length ? ` Here's what I understood: ${read42Line(st, P && P.corr).replace(/^I read this as: /, "")}` : "";
+    if (P && P.ask && !(P.state)) return [`**${P.ask}**`, `Or put the figures into the [price calculator](${link}).`].join("\n\n");
+    // A total shared between locations: the plan follows from the total alone, the price from the split.
+    const tot = P && P.why === "total" ? /\b(\d{1,4})\s+(?:[a-z-]+\s+)?(?:fridges?|freezers?|units?|sensors?|coolers?)\b/i.exec(raw42) : null;
+    if (tot) {
+      const cap = capFor(Number(tot[1]));
+      const plan = cap.plan === "beyond" ? "past Enterprise's cap, so a quote" : cap.plan === "enterprise" ? `past Growth's ${cap.growthMax} sensors, so Enterprise` : "within Growth";
+      return [`**${tot[1]} fridges or freezers in all is ${plan}; the price depends on how they are split, so I won't guess a figure.** Each location covers up to ${priceRules().allowance} fridges and freezers there. Say the fridges at each location.`,
+        `Say the locations and the fridges or freezers at each ("3 cafés with 4 fridges each", "two with 4 and one with 9"), or check it in the [price calculator](${link}).`].join("\n\n");
+    }
+    return [`**I want to get this exactly right, so I won't guess a figure.** ${capital(why42(P || {}))}${what}`,
+      `Say the locations and the fridges or freezers at each ("3 cafés with 4 fridges each", "two with 4 and one with 9"), or check it in the [price calculator](${link}).`].join("\n\n");
+  }
+  // Paying ahead and terms: "3 year term", "years 2 and 3", "year 3", "signed for 3 years" (read apart from the estate).
+  const TERM42 = /\b(?:(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]years?[- ](?:signed\s+)?(?:agreement|term|contract|deal|commitment|plan)|(?:agreement|term|contract|deal) (?:of|for) (\d{1,2}|two|three|four|five|six|seven|eight|nine|ten) years|sign(?:ed|ing)?\s+(?:up\s+)?(?:for|to)\s+(?:a\s+)?(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+years?|(\d{1,2}|zwei|drei|vier|f(?:ü|ue)nf)\s+jahre?n?\s+laufzeit|(\d{1,2}|zwei|drei|vier|f(?:ü|ue)nf)[- ]?jahres[- ]?(?:vertrag|vertrags|laufzeit|bindung)s?)\b/i;
+  const YEARS42 = /\b(?:years?\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)(?:\s*(?:,|and|&|und)\s*(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten))?|(second|third|fourth|fifth|zweiten|dritten|vierten|zweite|dritte|vierte)\s+(?:year|jahr)|(\d{1,2})th\s+year)\b/i;
+  function term42(raw) {
+    const t = String(raw || "").toLowerCase().replace(/[’`]/g, "'").replace(/(\d)(?:st|nd|rd)\b/g, "$1th");
+    const tm = TERM42.exec(t);
+    const ym = YEARS42.exec(t);
+    if (!tm && !ym) return null;
+    const n = (w) => (w === undefined ? null : val42(w) !== null ? val42(w) : ({ second: 2, third: 3, fourth: 4, fifth: 5, zweiten: 2, dritten: 3, vierten: 4, zweite: 2, dritte: 3, vierte: 4, zwei: 2, drei: 3, vier: 4, "fünf": 5, fuenf: 5 }[w] || null));
+    const term = tm ? n(tm[1] || tm[2] || tm[3] || tm[4] || tm[5]) : null;
+    const years = ym ? [n(ym[1]), n(ym[2]), n(ym[3]), n(ym[4])].filter((x) => x !== null) : [];
+    // "if I sign a 2-year contract": the signing is the term, said already.
+    const rest = t.replace(TERM42, " ⟨t⟩ ").replace(YEARS42, " ").replace(/\b(?:if\s+)?(?:we|i)\s+(?:sign|signed|take|go for|commit to|agree to)(?:\s+up)?(?:\s+(?:for|to))?(?:\s+(?:a|an|the))?\s*⟨t⟩/g, " ").replace(/⟨t⟩/g, " ");
+    return { term, years, rest };
+  }
+  // A German question the phrase list puts in English ("Wird es billiger, wenn wir fünf Läden haben?" is "do 5
+  // locations get a chain discount") is read in that English when the German words alone can't be.
+  function parseDE42(raw, base, opts = {}) {
+    const P = parse42(raw, base, opts);
+    if (P.state || P.why !== "word") return P;
+    let en = raw;
+    try { en = german34(String(raw || "")); } catch (_) { en = raw; }
+    if (en === raw) return P;
+    const P2 = parse42(en, base, opts);
+    return P2.state ? P2 : P;
+  }
+  function gate42(raw, got, ctx = {}) {
+    read42 = null;
+    fresh42 = false;
+    raw42 = String(raw || "");
+    if (typeof got !== "string" || !got) return got;
     const head = got.split("\n\n")[0];
-    if (!/\$\d/.test(head) || HANDOFF39.test(head) || FLAT_HEAD40.test(head)) return got;
-    let E = priced38(got);
-    // No calculator link: the locations and units the answer's first line names ("11 locations", "6 fridges or
-    // freezers across 2 pharmacies (4 and 2)"), so a count it left out is still caught.
-    if (!E || !E.sites.length) {
-      // Only an answer that leads with the estate it priced ("**6 fridges or freezers across 2 pharmacies...**"), never
-      // a rate said in passing ("a restaurant pays $149 a month a location, for up to 10 fridges").
-      if (!/^\*\*[^*]*\b\d{1,4}\s+(?:fridges?|freezers?|units?|locations|pharmacies|sites)\b[^*]*\$\d/.test(head)) return got;
-      const h = head.replace(/\$\d[\d,]*(?:\.\d+)?/g, " ").replace(/\bup to \d+/g, " ");
-      const mL = /\b(\d{1,3})\s+(?:locations|pharmacies|sites)\b/.exec(h);
-      const mU = /\b(\d{1,4})\s+(?:fridges?|freezers?|fridges or freezers|fridge or freezer|units?)\b/.exec(h);
-      const list = /\(((?:\d{1,3}, )*\d{1,3} and \d{1,3})\)/.exec(h);
-      const Lh = mL ? Number(mL[1]) : 1;
-      const kind = /pharmac/i.test(h) ? PHARM33 : FOOD33;
-      if (list) E = { sites: list[1].split(/, | and /).map((n) => ({ n: Number(n), kind })), yearly: false };
-      else if (mU && Lh === 1) E = { sites: [{ n: Number(mU[1]), kind }], yearly: false };
-      else if (mL && !mU) E = { sites: Array.from({ length: Lh }, () => ({ n: null, kind })), yearly: false };
-      else return got;
-      // The head names the locations, not what is at each ("4 locations ($5,960 a year) plus 10% tax"): the estimate
-      // the answer priced, kept as est33, has the counts.
-      if (E.sites.some((x) => x.n === null) && est33 && est33.sites && est33.sites.length === E.sites.length && est33.sites.every((x) => x.n !== null)) {
-        E = { sites: est33.sites.map((x) => ({ n: x.n, kind: x.kind })), yearly: Boolean(est33.yearly) };
+    const hasFig = /\$\d/.test(head) && !FLAT_HEAD40.test(head) && !HANDOFF39.test(head);
+    // No figure, no miss to rescue and no hand-off: nothing below changes the answer or the estimate kept.
+    const MISS42 = /built-in answer|isn't built in|won't guess|exactly right|not sure how that changes|can't tell which figure|One more than what/;
+    if (!hasFig && !MISS42.test(head) && !HANDOFF39.test(head)) return got;
+    const ownNow = ownPage && signedIn();
+    let ownBase = null;
+    try {
+      const be = ownNow ? baseEstate() : null;
+      const ow = ownNow ? own33() : null;
+      if (be && ow && ow.sites.length === be.length) {
+        ownBase = { sites: ow.sites.map((x, k) => ({ n: x.n, kind: x.kind, label: "", name: be.length > 1 ? [be[k].name, be[k].short] : null })), yearly: false, tax: null };
+      }
+    } catch (_) { ownBase = null; }
+    const withNames = (b) => (b ? { ...b, named: b.sites.some((x) => x.name), names: b.sites.map((x) => x.name || []) } : null);
+    // The owner's what-if is about the bill they have, unless it says it goes on from the last one ("and 8 more there",
+    // "what would that be yearly").
+    let ownChange = false;
+    let ownRef = false;
+    let lx0 = null;
+    try { lx0 = lex42(raw, { names: ownBase ? ownBase.sites.map((x) => x.name || []) : [] }); ownChange = Boolean(lx0.toks && lx0.toks.some((x) => /^[admN+\-ophuAn]$/.test(x.c))); ownRef = Boolean(lx0.ref) && /\b(?:it|that|this|those|these|them|they)\b/i.test(String(raw || "")) && !(lx0.toks || []).some((x) => x.c === "N"); } catch (_) { ownChange = false; }
+    // A message with no change of its own ("with 20% VAT", "what about yearly") goes on from the last estimate.
+    const ownAsk = /\b(?:we|i)\s+(?:pay|paying|are paying|am paying|save|saving)\b|\bdo (?:we|i) pay\b|\b(?:our|my)\s+(?:(?:monthly|yearly|annual|current|actual|real|own|usual)\s+)?(?:bill|plan|subscription|invoice|account|cost|costs|charge|charges|spend|price|total)\b|\bare we (?:on|paying)\b/i.test(String(raw || ""));
+    // A what-if that names the account ("our", "we", a site's name) is about it; one that doesn't, said after an
+    // estimate this chat just made, goes on from that estimate ("2 cafes with 4 and 6" then "what if the second had 13").
+    let namesOwn = /\b(?:our|we|us|my|mine|ours|i)\b|\bafter (?:the|my|our) (?:free )?trial\b/i.test(String(raw || ""));
+    try { if (!namesOwn && ownBase && ownBase.sites.some((x) => x.name) && lx0) namesOwn = (lx0.toks || []).some((x) => x.c === "N" || (x.c === "p" && x.named)); } catch (_) { /* as it was */ }
+    // After the owner's own what-if, a fragment ("add 2 sites with 4 each", "two more cafes with 4 each") goes on
+    // from it; a whole question ("how much would 2 more sites add", "add 1 new site, new total?") is about the bill
+    // as it is, and so is the location after the account's last ("add a 4th site" to 3).
+    const ownFrag = !/\b(?:how|what|whats|which|cheapest|cheaper|new total|new bill|would|could|should|if|when|why)\b/i.test(String(raw || ""));
+    let ownOrd = false;
+    try { ownOrd = Boolean(ownBase) && Boolean(lx0) && (lx0.toks || []).some((x) => x.c === "o" && x.v === ownBase.sites.length + 1 && !(g42 && x.v === g42.sites.length + 1)); } catch (_) { ownOrd = false; }
+    const goesOn = !ownAsk && (/^\s*(?:(?:ok(?:ay)?|so|right)[,\s]+)?(?:and|then|also|plus)\b/i.test(String(raw || "")) || !ownChange || (Boolean(g42) && g42.chat && !namesOwn) || (Boolean(g42) && !namesOwn && ownFrag && !ownOrd) || (Boolean(g42) && ownRef));
+    // An estimate this chat made was lost at a hand-off: a bare "and paid yearly?" after it is about that estimate, not
+    // the account's own bill, unless it says so ("our", "we").
+    const lostChat = lost42 && !g42 && !namesOwn && !ownAsk && goesOn;
+    const base = withNames(ctx.ownBill && !lostChat ? ownBase : ownBase && !goesOn ? ownBase : lostChat ? null : g42 || ownBase);
+    // The base is the estimate this chat made (not the owner's own bill): a follow-up to it may be priced here.
+    const fromG42 = Boolean(g42) && !ctx.ownBill && !(ownBase && !goesOn);
+    // The base is the account itself: "what would our bill be with 4 locations" changes it, not a new estate.
+    const baseIsOwn = Boolean(ownBase) && (ctx.ownBill || !fromG42);
+    const tm = term42(raw);
+    // A question back ("5 at each, or 5 in all?", "which location?") keeps the estimate the answer goes on from.
+    const lose = (P) => { est33 = null; fig33 = null; last38 = null; lost38 = true; if ((g42 && g42.chat) || (baseIsOwn && P && P.lx && P.lx.follow)) lost42 = true; if (!(P && /^(?:each|which)$/.test(String(P.why || "")) && g42)) g42 = null; };
+    // A fresh estate that says its own fridge counts ("can I pay in euros? 2 cafes, one with 3 and one with 9") is this
+    // chat's, even with an "I" in it; "what would our bill be with 4 locations" says none and stays about the account.
+    const counted42 = (P) => Boolean(P && P.lx && (P.lx.toks || []).some((x) => x.c === "u" && x.n !== null && x.n !== undefined));
+    const keep = (st, P) => {
+      lost42 = false;
+      g42 = { sites: st.sites.map((x) => ({ ...x })), yearly: Boolean(st.yearly), tax: st.tax === undefined ? null : st.tax, focus: Number.isInteger(st.focus) ? st.focus : null, say: st.say && !st.marg ? st.say : null, chat: Boolean(P && ((P.fresh && (!(baseIsOwn && namesOwn) || counted42(P))) || (fromG42 && g42 && g42.chat))) };
+      read42 = read42Line(st, P && P.corr, Boolean(P && P.fresh));
+      fresh42 = Boolean(P && P.fresh);
+      // "how much is a 12th fridge" prices one fridge, not an estate a later "an extra fridge" adds to.
+      if (st.marg) g42 = null;
+    };
+    // A count said as a range, a hedge, a correction, an unmodelled scale word or "a few": no figure of any kind, not
+    // even the rate card, which would read as the price of what was asked.
+    if (hasFig) {
+      let L0 = null;
+      try { L0 = lex42(raw, { names: base && base.named ? base.names : [] }); } catch (_) { L0 = null; }
+      // A range, a hedge, a correction or a form is of a count: with no number in the message ("the difference between
+      // starter and growth", "wo finde ich meine Rechnungen") there is none to doubt.
+      if (L0 && (/^(?:scale|few|half)$/.test(String(L0.fail || "")) || (/^(?:range|hedge|correction|form)$/.test(String(L0.fail || "")) && COUNTW42.test(String(raw || "").replace(PASTN42, "each extra unit"))))) { lose(); return handoff42({ why: L0.fail, said: L0.said || null, ask: L0.ask || null }); }
+    }
+    // "actually the deli has 12 fridges" after the estimate was lost: "the deli" names a place of that estimate, which
+    // is gone, so no figure for it as a new one.
+    if (hasFig && lostChat) {
+      let L1 = null;
+      try { L1 = lex42(raw, {}); } catch (_) { L1 = null; }
+      if (L1 && L1.toks && L1.toks.some((x) => x.c === "p" && (x.def || x.pron) && !x.gen)) { lose(); return handoff38(null, "I lost the estimate at the change before, so I have nothing exact to apply that to."); }
+    }
+    // A term or a year of one: every figure is the first year's price up 5% a year after it.
+    if (tm && (tm.term || tm.years.length) && hasFig) {
+      const P = /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a|an|ein|eine|einem|einen|einer|zwei|drei|vier|f(?:ü|ue)nf)\s+(?:\w+\s+)?(?:fridges?|freezers?|units?|restaurants?|caf(?:e|é)s?|pharmac\w*|locations?|sites?|shops?|filialen?|apotheken?|l(?:ä|ae)den|laden|standorte?n?|k(?:ü|ue)hlschr(?:ä|ae)nke?n?)\b/i.test(tm.rest) ? parseDE42(tm.rest, null) : null;
+      const r = priceRules();
+      const rise = (v, y) => round2(v * Math.pow(1.05, y - 1));
+      let bases;
+      if (P && P.state) bases = [figure42({ ...P.state, yearly: false, tax: null })];
+      else if (P) { lose(); return handoff42(P); }
+      else if (ctx.ownBill || /\byears? signed today\b|\bat the units you have\b/.test(head)) { const dd = own(); bases = [Number(((dd || {}).subscription || {}).monthly_total_usd) || 0]; }
+      else bases = [r.growth, r.pharmacy, r.starter].concat(base && base.sites.every((x) => x.n !== null) ? [figure42({ ...base, yearly: false, tax: null })] : []);
+      const years = tm.years.length ? tm.years : [];
+      const want = new Set();
+      bases.forEach((b) => { want.add(round2(b)); want.add(round2(b * r.yearlyMonths)); for (let y = 1; y <= 10; y += 1) if (!years.length || years.includes(y) || y === 1) want.add(rise(b, y)); });
+      const figs = (head.match(/\$\d[\d,]*(?:\.\d{1,2})?/g) || []).map((x) => Number(x.slice(1).replace(/,/g, "")));
+      if (figs.length && figs.every((v) => want.has(round2(v)))) {
+        if (P && P.state) {
+          // The estate the term was priced on is the one a later "and year 3?" builds on.
+          keep({ ...P.state, yearly: false, tax: null }, P);
+          if (P.state.sites.every((x) => x.n !== null && (x.kind === FOOD33 || x.kind === PHARM33))) { est33 = state33(P.state.sites.map((x) => x.n), { kinds: P.state.sites.map((x) => x.kind) }); fig33 = null; last38 = null; }
+          read42 = `${read42Line({ ...P.state, yearly: false, tax: null }).replace(/\.$/, "")}${tm.term ? `, on a ${tm.term}-year term` : ""}${years.length ? `, ${years.length > 1 ? "years" : "year"} ${years.join(" and ")}` : ""}.`;
+        }
+        return got;
+      }
+      lose();
+      return handoff42(P && P.state ? P : { why: "term" });
+    }
+    if (!hasFig) {
+      // No figure: a hand-off keeps nothing to build on. A message read whole that the answer missed is priced here.
+      const miss = MISS42.test(head);
+      // A business no rate places is never priced here ("I couldn't place “zorblat” on a published rate").
+      if (miss && ctx.rescue !== false && !/on a published rate|priced by quote|Which kind of business/.test(head)) {
+        const P = parseDE42(raw, base, { own: baseIsOwn });
+        const priceQ = MONEYQ38.test(String(raw || "").toLowerCase()) || /\b(?:how much|price|cost|monthly|yearly|quote|damage|tab|outlay|bottom line|ballpark|all in|set (?:me|us) back|plan|tier)\b/i.test(String(raw || "")) || (!ownNow && !P.fresh) || (!ownNow && path === "/pricing") || (fromG42 && !P.fresh && /^\s*(?:(?:ok(?:ay)?|so|right)[,\s]+)?(?:and|then|also|plus|what if|what about|how about|make|add|drop|remove|close|take|put)\b/i.test(String(raw || "")));
+        if (P.state && priceQ && (!P.state.choices || P.state.say) && !P.lx.plan && !P.state.marg && P.state.sites.every((x) => x.n !== null) && P.state.sites.every((x) => x.kind === FOOD33 || x.kind === PHARM33) && (P.fresh || base)) {
+          const st = state33(P.state.sites.map((x) => x.n), { kinds: P.state.sites.map((x) => x.kind), yearly: P.state.yearly, tax: P.state.tax });
+          est33 = st; fig33 = null; lost38 = false; lastTopic = "quote";
+          last38 = { sites: st.sites.map((x) => ({ ...x })), yearly: st.yearly, tax: st.tax, fromOwn: false, names: [] };
+          keep(P.state, P);
+          return render33(st);
+        }
+      }
+      // A hand-off ends the estimate. A turn about something else ("any sensor under 15% battery") leaves it as it was:
+      // a later "and yearly?" goes on from it, as the estimate the answers keep does.
+      if (HANDOFF39.test(head)) { if ((g42 && g42.chat) || (baseIsOwn && /^\s*(?:(?:ok(?:ay)?|so)[,\s]+)?(?:and|what if|plus|also|then|add)\b/i.test(String(raw || "")))) lost42 = true; g42 = null; }
+      return got;
+    }
+    // The estate the answer priced: its calculator link, or the estate its first paragraph names.
+    let E = null;
+    try { E = priced38(got); } catch (_) { E = null; }
+    let fromHead = false;
+    if (!E) { E = headEstate42(head); fromHead = Boolean(E); }
+    const tax = taxOf38(got);
+    // "restaurant or pharmacy rate, which is cheaper for one site with 8 fridges": the one estate at each of the two
+    // rates, and nothing else.
+    {
+      const m = /^\s*(?:the\s+)?(restaurant|cafe|café|food|pharmacy|chemist|clinic)\s+or\s+(?:the\s+)?(restaurant|cafe|café|food|pharmacy|chemist|clinic)\s+(?:rate|price|plan|tier)s?\b[,:]?\s*(.*)$/i.exec(String(raw || ""));
+      if (m) {
+        const fam = (w) => (/pharm|chem|clinic/i.test(w) ? PHARM33 : FOOD33);
+        const P2 = parse42(m[3], null);
+        if (fam(m[1]) !== fam(m[2]) && P2.state && P2.fresh && !P2.state.choices && P2.state.sites.every((x) => x.n !== null)) {
+          const at = (kd) => figure42({ ...P2.state, sites: P2.state.sites.map((x) => ({ ...x, kind: kd })) });
+          const want = [at(FOOD33), at(PHARM33)].map(round2);
+          const figs = heads38(got).map(round2);
+          if (figs.length && figs.every((v) => want.includes(v)) && want.every((v) => figs.includes(v))) {
+            read42 = `${read42Line(P2.state).replace(/\.$/, "")}, at the restaurant rate and at the pharmacy rate.`;
+            g42 = null;
+            return got;
+          }
+        }
+        lose();
+        return handoff42(P2.state ? { why: "shape" } : P2);
       }
     }
-    let text = String(raw || "");
-    try { text = slang40(text); } catch (_) { /* as typed */ }
-    // "1 restaurant with 14 fridges or 2 with 7 each": both priced side by side (either35), not one estimate.
-    try { if (either35(fixTypos(normalise(text)))) return got; } catch (_) { /* read on */ }
-    // The estimate before counts only for a message that builds on it ("and 2 more", "make the second 14", "if we
-    // closed Old Mill"); one that says an estate of its own is held to its own numbers.
-    const lowQ = text.toLowerCase().replace(/[’`]/g, "'");
-    const follow = /^\s*(?:(?:ok(?:ay)?|so|right|hmm+|oh|wait|then|now|actually|cool|great|thanks|nice|perfect|alright)[,\s]+)*(?:and|or|plus|but|with|what about|how about|what if|if|make|change|say|then|also|now|und|mit|bei|oder|aber)\b/.test(lowQ)
-      || /\b(?:more|another|extra|additional|add|adding|added|instead|drop|dropping|close|closed|closing|shut|sell|sold|lose|losing|remove|removing|without|minus|fewer|less|grows?|grew|becomes?|became|goes|went|rises?|jumps?|first|second|third|fourth|fifth|sixth|last|other|others|rest|same|all of them|that|it|those|these|them|too|also|as well|on top|new one|new site|new location|now|currently|my|our|we|us|i've|we've|mine|ours|actually|sorry|correction|meant|rather|turns out)\b|#\d/.test(lowQ)
-      // "the deli has 12 fridges": one location of the estimate before, named.
-      || /\bthe\s+[\p{L}'-]+\s+(?:has|had|have|gets|got|needs|is at|now has)\s+\d/u.test(lowQ);
-    const cands = follow ? (prevs || []).filter((p) => p && p.sites && p.sites.length) : [];
-    const Lmax = Math.max(0, ...cands.map((p) => p.sites.length));
-    cands.forEach((p) => { text = refAll41(text, p.sites.length); });
-    text = refAll41(text, E.sites.length);
-    // "3 fridges + freezer", "two fridges and freezer": a unit said with no number is one.
-    text = text.replace(/(\+|\bplus|\band|\bwith|,)\s+(fridge|freezer|cooler|chiller|unit|walk-?in|reach-?in)\b(?!s)/gi, "$1 1 $2");
-    const T = toks38(text);
-    // "two and a half fridges", "a few more freezers": a count that can't be priced.
-    let odd = T.find((x) => x.t === "odd" && (x.w === "half" || x.w === "few" || /^\d/.test(String(x.w || "")) || x.w === "odd"));
-    // A count word the reader left as a word ("a score of ...", "dozens of fridges", "a brace of"): a count said that
-    // no reader turned into a number, so the figure can't have used it.
-    if (!odd) {
-      let readT = text;
-      try { readT = counts41(text, { words: true }); } catch (_) { /* as typed */ }
-      const left41 = /\b(score|dozens?|brace|trio|quartet)\s+(?:of\b|[\p{L}'-]+(?:s|es)\b)/iu.exec(readT);
-      if (left41) odd = { t: "odd", w: left41[1].toLowerCase() };
-    }
-    const nums = [];
-    T.forEach((x, i) => {
-      if (x.t !== "num") return;
-      const next = T[i + 1], prior = T[i - 1];
-      if (next && next.t === "word" && NONCOUNT41.test(next.w)) return;
-      // "a hotel with 3 kitchens": one location, the kitchens in it (kitchens36).
-      if (next && next.t === "word" && /^kitchens?$/.test(next.w) && KITCHENS36.test(String(raw || ""))) return;
-      if (next && next.t === "word" && /^(?:x|×)$/.test(next.w) && T[i + 2] && T[i + 2].t === "num") return;
-      if (prior && prior.t === "word" && QTY_PREV41.test(prior.w)) return;
-      nums.push({ v: x.v, strong: x.strong, i });
-    });
-    const strong = nums.filter((x) => x.strong);
-    if (!odd && !strong.length) return got;
-    const counts = E.sites.map((x) => x.n).filter((n) => n !== null);
-    const L = E.sites.length;
-    const total = counts.reduce((a, n) => a + n, 0);
-    const ok = new Set([L, total, ...counts]);
-    const kindKey = (x) => (isQuote38(x.kind) ? "quote" : x.kind);
-    E.sites.forEach((x) => { ok.add(E.sites.filter((y) => kindKey(y) === kindKey(x)).length); ok.add(E.sites.filter((y) => y.n === x.n).length); });
-    cands.forEach((p) => {
-      const pc = p.sites.map((x) => x.n || 0);
-      const ptotal = pc.reduce((a, n) => a + n, 0);
-      ok.add(p.sites.length); ok.add(Math.abs(L - p.sites.length)); ok.add(Math.abs(total - ptotal));
-      // A count of the estimate before, named to say which location ("the one with 7", "from 6 to 9", "12 instead of 11").
-      pc.forEach((n, i) => { if (i < counts.length) ok.add(Math.abs(counts[i] - n)); if (new RegExp(`\\b(?:with|has|had|from|of|instead of|rather than|not|the)\\s+${n}\\b|\\b${n}\\s*(?:to|->|→|into)\\s*\\d|\\b${n}[- ](?:fridge|freezer|unit)`).test(lowQ)) ok.add(n); });
-      // A location's count changed: what it went up or down by, wherever it sits now.
-      counts.forEach((c) => pc.forEach((n) => ok.add(Math.abs(c - n))));
-    });
-    ok.delete(0);
-    const left = strong.filter((x) => !ok.has(x.v));
-    // "3 fridges and 2 freezers" at one location is 5 there: numbers said one after another, added up.
-    const sums = new Set(counts.concat([total, L], cands.map((p) => p.sites.length), cands.flatMap((p) => { const pc = p.sites.map((x) => x.n || 0); return counts.map((c, i) => Math.abs(c - (pc[i] || 0))).concat([Math.abs(total - pc.reduce((a, n) => a + n, 0))]); })));
-    const seq = nums.map((x) => x.v);
-    const inRun = new Set();
-    for (let a = 0; a < seq.length; a += 1) {
-      let acc = 0;
-      for (let b = a; b < Math.min(seq.length, a + 4); b += 1) {
-        acc += seq[b];
-        if (b > a && sums.has(acc)) for (let k = a; k <= b; k += 1) inRun.add(nums[k].i);
+    // Two estates side by side ("1 restaurant with 14 fridges or 2 with 7 each"): each half read whole.
+    const links = String(got).match(/\/pricing\?calc=[\d,]+(?:&[a-z]+=[a-z_,]+)*/g) || [];
+    if (links.length >= 2 && /cheaper|costs less|less\b/i.test(head)) {
+      const halves = String(raw || "").replace(/,?\s*\b(?:which|what)(?:'s| is)?\s+(?:one\s+)?(?:is\s+)?(?:cheaper|costs? less|less)\b.*$/i, "").replace(/^\s*(?:which is cheaper|which one is cheaper|what's cheaper|whats cheaper|what is cheaper)[:,]?\s*/i, "").split(/\s+or\s+/i);
+      if (halves.length === 2) {
+        const A = parse42(halves[0], null);
+        let B = parse42(halves[1], null);
+        // "1 restaurant with 14 fridges or 2 with 7 each": the second half's places are the first half's kind.
+        if (A.state && !B.state && A.state.sites.length && A.state.sites.every((x) => x.label && x.label === A.state.sites[0].label)) {
+          const lab = A.state.sites[0].label.replace(/s$/, "");
+          const B2 = parse42(halves[1].replace(/^\s*(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=with\b|having\b|that have\b|each with\b)/i, (m, n) => `${n} ${val42(n.toLowerCase()) === 1 ? lab : plural42(lab)} `), null);
+          if (B2.state) B = B2;
+        }
+        if (A.state && B.state && B.state.sites.every((x) => x.kind === FOOD33) && A.state.sites.every((x) => x.kind === PHARM33) && !/pharmac|chemist|caf|restaur|deli|bak|bar|pub|shop|store|pizz/i.test(halves[1])) B = { ...B, state: { ...B.state, sites: B.state.sites.map((x) => ({ ...x, kind: PHARM33 })) } };
+        const E1 = priced38(links[0]); const E2 = priced38(links[1]);
+        if (A.state && B.state && E1 && E2 && same42(A.state.sites, E1.sites, head) && same42(B.state.sites, E2.sites, head)) {
+          read42 = `I read this as: ${read42Line(A.state).replace(/^I read this as: |\.$/g, "")}, or ${read42Line(B.state).replace(/^I read this as: |\.$/g, "")}.`;
+          return got;
+        }
       }
+      lose();
+      return handoff42({ why: "shape" });
     }
-    const rest = left.filter((x) => !inRun.has(x.i));
-    // And every location's count comes from something said: a number, numbers added up, the estimate before, or a
-    // total shared out ("40 fridges across 20 locations").
-    const said = new Set();
-    for (let a = 0; a < seq.length; a += 1) { let acc = 0; for (let b = a; b < Math.min(seq.length, a + 4); b += 1) { acc += seq[b]; said.add(acc); } }
-    if (/\b(?:another|extra|additional|one more|more|noch eine?n?|weitere[nmrs]?)\b/i.test(text)) said.add(1);
-    const allow = priceRules().allowance;
-    const fromPrev = (c) => cands.some((p) => p.sites.some((x) => x.n === c || (x.n !== null && said.has(Math.abs(c - x.n)))));
-    const sharedOut = said.has(total) || cands.some((p) => said.has(Math.abs(total - p.sites.reduce((a, x) => a + (x.n || 0), 0))));
-    const unfounded = counts.filter((c) => !(c === allow && !seq.includes(allow)) && !said.has(c) && !fromPrev(c) && !sharedOut);
-    if (!odd && !rest.length && !unfounded.length) return got;
-    const why = odd ? (odd.w === "half" ? "a fridge can't be counted in halves." : odd.w === "few" ? "I need the exact count, not \"a few\"." : `I couldn't place "${odd.w}" as a count.`)
-      : rest.length ? `I couldn't place ${rest.length === 1 ? `"${rest[0].v}"` : `"${rest.map((x) => x.v).join("\", \"")}"`} on the estimate.` : "the counts don't add up to what you said.";
-    est33 = null; fig33 = null; last38 = null; lost38 = true;
-    const st = fromSites38(E.sites, E.yearly, taxOf38(got));
-    return handoff38(st, why);
+    // "what if I pay for 2 years upfront", "is a 2 year deal cheaper": paying ahead is a year at a time. Its figures are
+    // the yearly rate card, or the estimate before it by the year (and two of those), and nothing else.
+    if (/^\*\*Paying ahead is a year at a time\b/.test(head)) {
+      const r3 = priceRules();
+      const ok = new Set([round2(r3.growth * r3.yearlyMonths), round2(r3.starter * r3.yearlyMonths), round2(r3.pharmacy * r3.yearlyMonths)]);
+      [g42, ownBase].forEach((b0) => { if (b0 && b0.sites.length && b0.sites.every((x) => x.n !== null)) { try { const y = figure42({ ...b0, yearly: true, tax: null }); ok.add(round2(y)); ok.add(round2(y * 2)); } catch (_) { /* not priced */ } } });
+      const figs = (head.match(/\$\d[\d,]*(?:\.\d{1,2})?/g) || []).map((x) => round2(Number(x.slice(1).replace(/,/g, ""))));
+      if (figs.every((v) => ok.has(v))) return got;
+      lose();
+      return handoff42({ why: "shape" });
+    }
+    const P = parseDE42(raw, base, { own: baseIsOwn });
+    // A message with no count in it ("how many sensors are we paying for", "make that yearly", "wo finde ich meine
+    // Rechnungen") can't be read as an estimate of its own: its figures may only be the rate card, the estimate before
+    // it or the account's own bill, by the month or the year, and nothing else.
+    if (!P.state && !COUNTW42.test(String(raw || "").replace(PASTN42, "each extra unit"))) {
+      const r2 = priceRules();
+      const card = new Set();
+      const mine = new Set();
+      const put = (set, v) => { if (Number.isFinite(v) && v > 0) { set.add(round2(v)); set.add(round2(v * r2.yearlyMonths)); set.add(round2(v * 12)); } };
+      [r2.extra, r2.starter, r2.growth, r2.pharmacy].forEach((v) => put(card, v));
+      [g42, ownBase].forEach((b0) => { if (b0 && b0.sites.length && b0.sites.every((x) => x.n !== null)) { try { put(mine, figure42({ ...b0, yearly: false, tax: null })); } catch (_) { /* not priced */ } } });
+      try { const dd = own(); put(mine, Number(((dd || {}).subscription || {}).monthly_total_usd) || 0); } catch (_) { /* no account */ }
+      const figs = heads38(got).map(round2);
+      // An answer that names a count ("10 fridges or freezers: Growth, $1,490 a year") is an estimate: only the one
+      // before it, or the account's own, may be priced so. The rate card alone may stand beside no count.
+      const counted = /\b\d+\s+(?:fridges?|freezers?|units?|locations?|pharmacies|sites|sensors)\b/.test(head.replace(/\bup to \d+/g, ""));
+      // And an estimate named must be the one before it or the account's own, not one that merely costs the same
+      // ("3 fridges or freezers at one location: Starter, $59" is not the 1-fridge estimate's $59).
+      let sameEstate = !counted;
+      if (counted) {
+        let E0 = null;
+        try { E0 = priced38(got) || headEstate42(head); } catch (_) { E0 = null; }
+        sameEstate = Boolean(E0) && [g42, ownBase].some((b0) => b0 && b0.sites.every((x) => x.n !== null) && same42(b0.sites, E0.sites, head));
+        // The account's bill said as it is ("Your bill: Growth, 3 locations (20 sensors), $447") names no other estate.
+        if (!E0 && ownBase && figs.every((v) => mine.has(v))) sameEstate = true;
+      }
+      if (figs.length && sameEstate && figs.every((v) => mine.has(v) || (!counted && card.has(v)))) return got;
+    }
+    // A first paragraph that names one location of several ("Commissary with 12 units: $477") names no whole estate.
+    if (E && fromHead && P.state && E.sites.length !== P.state.sites.length) E = null;
+    if (!E) {
+      // A figure with no estate named (a plan's price, the account's own figures): checked only against an estate the
+      // message says whole.
+      const asksPrice = MONEYQ38.test(String(raw || "").toLowerCase()) || /\b(?:how much|price|priced|cost|costs|monthly|yearly|quote|bill|charge|pay|fee|rate|plan)\b/i.test(String(raw || ""));
+      if (P.state && !asksPrice && P.state.sites.every((x) => x.n === null)) return got;
+      if (P.state) {
+        const st = P.state;
+        const figs = heads38(got);
+        // Each way the message can be read (one, or several that price the same): its figure, by the month or the
+        // year, and for a what-if the change from the estimate before it.
+        const nulls = st.sites.filter((x) => x.n === null).length;
+        const variants = (sites) => (nulls && (nulls === 1 || nulls === sites.length) ? Array.from({ length: priceRules().allowance }, (_, k) => sites.map((x) => ({ ...x, n: x.n === null ? k + 1 : x.n }))) : [sites]);
+        const fit = (st.choices || [st.sites]).slice().sort((p1, p2) => p1.filter((x) => x.n === null).length - p2.filter((x) => x.n === null).length).find((sites0) => {
+          const whole = [];
+          const want = new Set();
+          const deltas = new Set();
+          const r0 = priceRules();
+          // The published rates themselves may be named beside the estimate ("more units means Growth, $149 a month").
+          [r0.extra, r0.starter, r0.growth, r0.pharmacy].forEach((v) => { want.add(round2(v)); want.add(round2(v * r0.yearlyMonths)); });
+          // No count said anywhere: each trade's own rate is a fair answer too.
+          if (nulls === sites0.length) {
+            [...new Set(sites0.map((x) => x.kind))].forEach((kd) => { for (let n = 1; n <= r0.allowance; n += 1) [false, true].forEach((y) => { const v = round2(figure42({ sites: [site42(n, kd, "")], yearly: y, tax: st.tax })); whole.push(v); want.add(v); }); });
+          }
+          variants(sites0).forEach((sites) => {
+            const s1 = { ...st, sites };
+            [figure42({ ...s1, yearly: false }), figure42({ ...s1, yearly: true }), figure42({ ...s1, yearly: false, tax: null }), figure42({ ...s1, yearly: true, tax: null })].map(round2).forEach((v) => { whole.push(v); want.add(v); });
+            if (st.marg) { const before = { ...s1, sites: [site42(st.marg - 1, FOOD33, "")] }; [false, true].forEach((y) => want.add(round2(figure42({ ...s1, yearly: y, tax: null }) - figure42({ ...before, yearly: y, tax: null })))); }
+            if (!P.fresh && base) [false, true].forEach((y) => { const dv = round2(Math.abs(figure42({ ...s1, yearly: y, tax: null }) - figure42({ ...base, yearly: y, tax: null }))); want.add(dv); deltas.add(dv); });
+            // Paying yearly: what it saves over twelve months.
+            { const mo = figure42({ ...s1, yearly: false, tax: null }); const yr = figure42({ ...s1, yearly: true, tax: null }); want.add(round2(mo * 12 - yr)); whole.push(round2(mo * 12 - yr)); }
+          });
+          const rate = (v) => [r0.extra, r0.starter, r0.growth, r0.pharmacy].some((x) => round2(v) === round2(x) || round2(v) === round2(x * r0.yearlyMonths));
+          return figs.length && figs.every((v) => want.has(round2(v))) && figs.some((v) => whole.includes(round2(v)) || deltas.has(round2(v)) || (!P.fresh && base && want.has(round2(v)) && !rate(v)));
+        });
+        const r1 = priceRules();
+        const rateOnly = figs.length && figs.every((v) => [r1.extra, r1.starter, r1.growth, r1.pharmacy].some((x) => round2(v) === round2(x) || round2(v) === round2(x * r1.yearlyMonths)));
+        // A published rate named beside an answer about something else ("pay yearly: Growth is $1,490 a year a
+        // location"), to a follow-up that says no count of its own: the rate card, not an estimate.
+        const noCount = !P.fresh && !(P.lx && P.lx.toks || []).some((x) => x.c === "n" || x.c === "p" || (x.c === "u" && x.n !== null && x.n !== undefined));
+        if (!fit && rateOnly && noCount) return got;
+        if (fit) { keep({ ...st, sites: fit, choices: null }, P); if (rateOnly) read42 = null; return got; }
+        lose(P);
+        return handoff42(P);
+      }
+      if (!P.state && /\b\d+\s+(?:fridges?|freezers?|units?|locations?|pharmacies|sites)\b/.test(head.replace(/\bup to \d+/g, "")) && /\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|dozen|couple|pair|hundred)\b|\bone\s+(?:\w+\s+)?(?:fridge|freezer|unit|sensor|location|site|restaurant|cafe|café|shop|pharmacy|store|bar|pub)/i.test(String(raw || ""))) { lose(P); return handoff42(P); }
+      return got;
+    }
+    if (P.state) {
+      let st = P.state;
+      // A reading with every count said is tried before one with a count left open.
+      const fit = (st.choices || [st.sites]).slice().sort((p1, p2) => p1.filter((x) => x.n === null).length - p2.filter((x) => x.n === null).length).find((sites) => (same42(sites, E.sites, String(got).split("\n\n").slice(0, 2).join(" ")) || close42(sites, E.sites, String(got).split("\n\n").slice(0, 2).join(" "))) && Boolean(st.yearly) === Boolean(E.yearly) && (st.tax === null || st.tax === undefined ? null : st.tax) === tax
+        && String(head).includes(usd(figure42({ ...st, sites }))));
+      if (fit) {
+        st = { ...st, sites: fit, choices: null };
+        // The figure is right but the answer says a count the message never left open ("ein Restaurant und eine
+        // Apotheke mit je 4" read as "up to 10 and 4"): the estate the message says, priced and said as it is.
+        const key = (xs) => xs.map((x) => `${x.kind}:${x.n}`).sort().join(",");
+        if (key(E.sites) !== key(fit) && fit.every((x) => x.n !== null && (x.kind === FOOD33 || x.kind === PHARM33)) && !st.marg && (P.fresh || (g42 && base && !ctx.ownBill))) {
+          const s3 = state33(fit.map((x) => x.n), { kinds: fit.map((x) => x.kind), yearly: st.yearly, tax: st.tax });
+          est33 = s3; fig33 = null; lost38 = false; lastTopic = "quote";
+          last38 = { sites: s3.sites.map((x) => ({ ...x })), yearly: s3.yearly, tax: s3.tax, fromOwn: false, names: [] };
+          keep(st, P);
+          return render33(s3);
+        }
+        keep(st, P);
+        return got;
+      }
+      // Read whole, and the answer priced something else: the estate the message says, priced.
+      if ((P.fresh || (g42 && base && !ctx.ownBill)) && !st.choices && !P.lx.plan) {
+        if (st.sites.every((x) => x.kind === FOOD33 || x.kind === PHARM33)) {
+          const s3 = state33(st.sites.map((x) => x.n), { kinds: st.sites.map((x) => x.kind), yearly: st.yearly, tax: st.tax });
+          est33 = s3; fig33 = null; lost38 = false; lastTopic = "quote";
+          last38 = { sites: s3.sites.map((x) => ({ ...x })), yearly: s3.yearly, tax: s3.tax, fromOwn: false, names: [] };
+          keep(st, P);
+          return render33(s3);
+        }
+      }
+      lose(P);
+      return handoff42(P);
+    }
+    // The owner asking about their own plan with no count said ("change my plan to the cheaper one"): the answer may
+    // price the account as it is, and nothing else.
+    if (ownBase && !/\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|couple|pair|hundred|half|zwei|drei|vier|f(?:ü|ue)nf)\b/i.test(String(raw || ""))
+      && same42(ownBase.sites, E.sites, head) && !E.yearly === !ownBase.yearly && tax === null && String(head).includes(usd(figure42(ownBase)))) return got;
+    lose(P);
+    return handoff42(P);
   }
   // ---- 3.63.0: a flat plan price only for a business the sector data prices flat (flat40)
   //
@@ -13131,7 +15208,7 @@
   // Signs of a freezer or a business no published flat rate is for.
   const NONFOOD40 = /\b(?:labs?|laborator(?:y|ies)|biotech\w*|bio-tech\w*|bioscience\w*|biobank\w*|life sciences?|research\w*|r ?& ?d|scientific|science (?:labs?|departments?|facilit(?:y|ies))|universit(?:y|ies) (?:labs?|departments?)|museums?|specimens?|samples? (?:storage|freezers?|fridges?)|reagents?|cell cultures?|tissue banks?|pathology|histology|cryo\w*|liquid nitrogen|ln2|ultra[- ]?(?:low|cold)|ult (?:freezers?|units?)|minus (?:[5-9]\d|1\d\d)|chemistry|biochem\w*|microbio\w*|genomic\w*|genetic\w*|diagnostics? (?:compan(?:y|ies)|labs?|startups?|firms?)|pharmaceutical\w*|pharma (?:compan(?:y|ies)|firms?|labs?|startups?)|clinical trials?|data cent(?:er|re)s?|server rooms?|forschung\w*|proben\w*|museen|pr(?:ä|ae)parat\w*|naturkundemuseum\w*|embryolog\w*|embryos?|stem[- ]cells?|(?:blood|tissue|dna|rna|cell|patient|biological|bio|clinical|urine|plasma|serum|stool|swab|biopsy) samples?|ivf|fertility|vaccine (?:research|trials?|development)|cord blood|sperm|egg freezing|oocytes?|gametes?)\b|\bclinics?\b[^.?!]{0,40}\bsamples?\b|(?:^|[\s(,])[-−–]\s?(?:[5-9]\d|1\d\d)\s?(?:°\s?[cf]?|degrees?|c\b|f\b)?(?![\d.])/i;
   // The last word of a business named: a place or a kind of organisation.
-  const HEAD40 = /^(?:shops?|stores?|stands?|carts?|counters?|kiosks?|trucks?|vans?|stalls?|bars?|pubs?|caf(?:e|é)s?|restaurants?|bistros?|diners?|joints?|places?|houses?|halls?|venues?|cent(?:er|re)s?|museums?|galler(?:y|ies)|labs?|laborator(?:y|ies)|studios?|salons?|gyms?|clinics?|practices?|surger(?:y|ies)|hospitals?|hospices?|schools?|colleges?|universit(?:y|ies)|nurser(?:y|ies)|farms?|hotels?|motels?|inns?|offices?|warehouses?|depots?|facilit(?:y|ies)|plants?|factor(?:y|ies)|garages?|workshops?|parlou?rs?|kitchens?|bakery|bakeries|compan(?:y|ies)|startups?|start-ups?|firms?|groups?|banks?|zoos?|aquariums?|aquaria|churches?|cinemas?|theat(?:re|er)s?|marinas?|hangars?|sites?|locations?|branch(?:es)?|outlets?|franchises?|business(?:es)?|agenc(?:y|ies)|suppliers?|distributors?|wholesalers?|caterers?|charit(?:y|ies)|chains?|brands?|corporations?|corp|co|ltd|inc|llc|gmbh|mortuar(?:y|ies)|morgues?|stations?|units?|canteens?|cafeterias?|pharmac(?:y|ies)|chemists?|drug ?stores?|delis?|delicatessens?|pizzerias?|eater(?:y|ies)|brasseries?|trattorias?|taquerias?|steakhouses?|gastropubs?|takeaways?|commissar(?:y|ies))$/;
+  const HEAD40 = /^(?:shops?|stores?|stands?|carts?|counters?|kiosks?|trucks?|vans?|stalls?|bars?|pubs?|caf(?:e|é)s?|restaurants?|bistros?|diners?|joints?|places?|houses?|halls?|venues?|cent(?:er|re)s?|museums?|galler(?:y|ies)|labs?|laborator(?:y|ies)|studios?|salons?|gyms?|clinics?|practices?|surger(?:y|ies)|hospitals?|hospices?|schools?|colleges?|universit(?:y|ies)|nurser(?:y|ies)|farms?|hotels?|motels?|inns?|offices?|warehouses?|depots?|facilit(?:y|ies)|plants?|factor(?:y|ies)|garages?|workshops?|parlou?rs?|kitchens?|bakery|bakeries|compan(?:y|ies)|startups?|start-ups?|firms?|groups?|banks?|zoos?|aquariums?|aquaria|church(?:es)?|cinemas?|theat(?:re|er)s?|marinas?|hangars?|sites?|locations?|branch(?:es)?|outlets?|franchises?|business(?:es)?|agenc(?:y|ies)|suppliers?|distributors?|wholesalers?|caterers?|charit(?:y|ies)|chains?|brands?|corporations?|corp|co|ltd|inc|llc|gmbh|mortuar(?:y|ies)|morgues?|stations?|units?|canteens?|cafeterias?|pharmac(?:y|ies)|chemists?|drug ?stores?|delis?|delicatessens?|pizzerias?|eater(?:y|ies)|brasseries?|trattorias?|taquerias?|steakhouses?|gastropubs?|takeaways?|commissar(?:y|ies))$/;
   // 3.64.0: a business is what its last word says, whatever comes before it: "a museum café", "a biotech canteen", "a
   // hospital canteen", "a cooking school kitchen" are food places; "a hospital pharmacy" is a pharmacy. And a food word
   // before another head ("a chocolate factory", "a pizza museum") makes no food place of it.
@@ -13139,7 +15216,7 @@
   const CAREHEAD41 = /^(?:pharmac(?:y|ies)|chemists?|drug ?stores?|apotheke[n]?)$/;
   const NOTFOODBAR41 = /^(?:nail|brow|lash|oxygen|tanning|blow-?dry|beauty|genius|crow|tow|roll|grab|sand|steel|metal|towel)$/;
   // Words naming a business that is no food place, whatever food word comes before ("a chocolate factory").
-  const NONFOODHEAD41 = /^(?:museums?|galler(?:y|ies)|labs?|laborator(?:y|ies)|studios?|salons?|gyms?|hospitals?|schools?|colleges?|universit(?:y|ies)|offices?|warehouses?|depots?|facilit(?:y|ies)|plants?|factor(?:y|ies)|garages?|workshops?|banks?|zoos?|aquariums?|aquaria|churches?|cinemas?|theat(?:re|er)s?|marinas?|hangars?|mortuar(?:y|ies)|morgues?|institutes?|farms?|suppliers?|distributors?|wholesalers?|showrooms?|academ(?:y|ies)|archives?|libraries|library|clinics?|practices?|surger(?:y|ies))$/;
+  const NONFOODHEAD41 = /^(?:museums?|galler(?:y|ies)|labs?|laborator(?:y|ies)|studios?|salons?|gyms?|hospitals?|schools?|colleges?|universit(?:y|ies)|offices?|warehouses?|depots?|facilit(?:y|ies)|plants?|factor(?:y|ies)|garages?|workshops?|banks?|zoos?|aquariums?|aquaria|church(?:es)?|cinemas?|theat(?:re|er)s?|marinas?|hangars?|mortuar(?:y|ies)|morgues?|institutes?|farms?|suppliers?|distributors?|wholesalers?|showrooms?|academ(?:y|ies)|archives?|libraries|library|clinics?|practices?|surger(?:y|ies))$/;
   // Words that name no kind of business: the price question is read as one with no trade given.
   const NEUTRAL40 = /^(?:shops?|stores?|places?|sites?|locations?|branch(?:es)?|outlets?|franchises?|business(?:es)?|compan(?:y|ies)|groups?|firms?|chains?|brands?|corporations?|corp|co|ltd|inc|llc|gmbh|venues?|premises|units?|small|little|big|tiny|large|local|new|busy|independent|family|own|main|other|current|existing|one|ones|single|first|second|third|fourth|fifth|last|next)$/;
   // "X company", "X startup", "X group": read by X.
@@ -13282,6 +15359,13 @@
       const m = rest41.match(NONFOOD40);
       return { flat: false, phrase: worst ? worst.phrase : "", quote: sec && !sec.price ? sec.name : "", sign: m ? m[0].trim() : "" };
     }
+    // 3.65.0: a wine cellar or wine storage with no flat business named is the business itself: Fine Wine & Art
+    // Storage, priced by quote ("a wine cellar with 2 coolers" got Starter).
+    const wine41 = flat ? null : rest41.match(/\bwine (?:cellars?|storage|store ?rooms?|vaults?)\b|\bwein(?:keller|lager)\b/);
+    if (wine41) {
+      const sec = SECTORS.find((x) => x.slug === "wine_and_art");
+      if (sec && !sec.price) return { flat: false, phrase: wine41[0], quote: sec.name };
+    }
     // A trade priced by quote said anywhere ("we sell flowers"), or one the sign-up form calls Other.
     {
       const sec = sectorIn(unitKindsOut32(rest41));
@@ -13333,6 +15417,7 @@
     } catch (_) { names41 = false; }
     const use = said || (mineNow || names41 || !(estate || /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|dozen|couple|single)\b/i.test(String(raw || ""))) ? null : kept);
     if (!use || use.flat) return got;
+    const keep40 = { est33, fig33, last38, lost38 };
     est33 = null; fig33 = null; last38 = null; lost38 = true;
     if (use.quote !== null && use.quote !== undefined) {
       if (!use.phrase && use.sign) {
@@ -13341,9 +15426,27 @@
         return [`**${what} is priced by quote, so I won't give it a plan price.**`,
           `The pricing page prices food businesses (restaurants, cafés, bars, food shops) at ${usd(r.growth)} a month a location and pharmacies and clinics at ${usd(r.pharmacy)}; labs, research and every other trade are priced by quote. ${TALK} for one, or see the [pricing page](/pricing#calc-title).`].join("\n\n");
       }
-      return quoteAnswer38(use.quote, use.phrase || "");
+      return quoteAnswer38(use.quote, cased42(raw, use.phrase || ""));
     }
-    return whichTrade39({ phrase: use.phrase, quote: null });
+    const asked = whichTrade39({ phrase: use.phrase, quote: null }, raw);
+    if (asked) return asked;
+    // "we're a zorblat", then "how much for 3 fridges?": their own business, said before, that no rate places. No
+    // ask-back for a word that is no place or trade, and no plan price either.
+    if (!said && use === kept && kept.mine && use.phrase) return handoff42({ why: "word", said: cased42(raw, String(use.phrase).replace(/^(?:a|an|one|the|our|my)\s+/i, "")), biz: true });
+    est33 = keep40.est33; fig33 = keep40.fig33; last38 = keep40.last38; lost38 = keep40.lost38;
+    return got;
+  }
+  // A trade said by who works there ("a florist", "the dentist").
+  const TRADEW42 = /^(?:wash(?:es)?|dealerships?|cleaners?|laundr(?:y|ies)|laundromats?|manufacturers?|makers?|producers?|florists?|butchers?|bakers?|caterers?|dentists?|vets?|opticians?|tattooists?|chemists?|grocers?|greengrocers?|fishmongers?|brewers?|distillers?|winer(?:y|ies)|brewer(?:y|ies)|distiller(?:y|ies)|dispensar(?:y|ies)|hospices?|nurser(?:y|ies)|houses?|homes?|apothecar(?:y|ies)|messes|mess|galleys?|laden|geschäft|geschaeft|betrieb|praxis|klinik|salon)$/;
+  // Heads that are plainly no food place or pharmacy: every other trade is priced by quote.
+  const QUOTEHEAD42 = /^(?:wash(?:es)?|dealerships?|cleaners?|laundr(?:y|ies)|laundromats?|manufacturers?|salons?|studios?|gyms?|galler(?:y|ies)|museums?|aquariums?|aquaria|zoos?|garages?|workshops?|offices?|warehouses?|depots?|factor(?:y|ies)|plants?|cinemas?|theat(?:re|er)s?|church(?:es)?|marinas?|hangars?|mortuar(?:y|ies)|morgues?|labs?|laborator(?:y|ies)|showrooms?|archives?|librar(?:y|ies)|tattooists?)$/;
+  // A phrase as the person wrote it ("NHS hospital", "Hair Salon"), when it is there to find.
+  function cased42(raw, phrase) {
+    const p = String(phrase || "").trim();
+    if (!p) return p;
+    const esc = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+").replace(/cafe/g, "caf[eé]");
+    const m = new RegExp(`(?<![\\p{L}])${esc}(?![\\p{L}])`, "iu").exec(String(raw || ""));
+    return m ? m[0].replace(/\s+/g, " ") : p;
   }
   // 3.63.0: "on a 3-year agreement, what's year 3 for one restaurant with 5 fridges": the first year's price
   // up the agreement's yearly rise (5%) once for each year after the first: $149 x 1.05^2 = $164.27.
@@ -13355,33 +15458,49 @@
   function yearN40(raw) {
     const t = String(raw || "").replace(/[’`]/g, "'");
     const tm = t.match(TERM40);
-    const ym = t.match(YEARN40);
-    if (!tm || !ym) return null;
-    if (!/\b(?:price|cost|costs|pay|paying|bill|charge\w*|how much|what(?:'s| is| will| would)|rate)\b/i.test(t)) return null;
+    // 3.65.0: several years at once: "years 2 and 3", "year 2 and year 3".
+    const YEARS2 = /\b(?:(?:in|for|during|of)\s+)?(?:the\s+)?years?\s+(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s*(?:,|and|&|und)\s*(?:years?\s+)?(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+    const y2 = t.match(YEARS2);
+    const ym = y2 ? null : t.match(YEARN40);
+    if (!tm || (!ym && !y2)) return null;
+    if (!y2 && !/\b(?:price|cost|costs|pay|paying|bill|charge\w*|how much|what(?:'s| is| will| would)|rate)\b/i.test(t)) return null;
     const term = num40(String(tm[1] || tm[2]).toLowerCase());
-    const n = ym[4] ? term : num40(String(ym[1] || ym[2] || ym[3]).toLowerCase());
-    if (!term || !n || term < 2 || n < 2 || n > term) return null;
-    // The estate said in the question, read with the year and the term taken out; else the estimate the talk is on.
-    const rest = t.replace(TERM40, " ").replace(YEARN40, " ");
+    const ns = y2 ? [num40(String(y2[1]).toLowerCase()), num40(String(y2[2]).toLowerCase())] : [ym[4] ? term : num40(String(ym[1] || ym[2] || ym[3]).toLowerCase())];
+    if (!term || term < 2 || ns.some((n) => !n || n < 2 || n > term)) return null;
+    // The estate said in the question, read with the year and the term taken out; else the estimate the talk is on,
+    // unless the question names a business of its own ("one restaurant"): a new business always wins.
+    const rest = t.replace(TERM40, " ").replace(y2 ? YEARS2 : YEARN40, " ");
     let state = null;
+    let named = false;
     try {
       const P = said38(rest, fixTypos(normalise(rest)));
       if (!P.fail && P.readings && P.readings.length === 1 && P.readings[0].length) state = state33(P.readings[0].map((x) => x.n), { kinds: P.readings[0].map((x) => (x.kind === PHARM33 ? PHARM33 : FOOD33)) });
       else if (P.fail && P.readings && P.readings.length) return null;
     } catch (_) { state = null; }
-    if (!state && est33 && !/\d+\s+(?:fridges?|freezers?|units?|locations?|sites?)\b/i.test(rest)) state = copy33(est33);
+    try { const L = parse42(rest, null); if (L.state && L.state.sites.length) { named = true; if (!state) state = state33(L.state.sites.map((x) => x.n), { kinds: L.state.sites.map((x) => (x.kind === PHARM33 ? PHARM33 : FOOD33)) }); } } catch (_) { named = false; }
+    if (!named && /\b(?:restaurants?|caf(?:e|é)s?|pharmac(?:y|ies)|shops?|stores?|bars?|pubs?|locations?|sites?|baker(?:y|ies)|delis?)\b/i.test(rest)) named = true;
+    if (!state && !named && est33 && !/\d+\s+(?:fridges?|freezers?|units?|locations?|sites?)\b/i.test(rest)) state = copy33(est33);
     const pct = 5;
-    const factor = Math.pow(1 + pct / 100, n - 1);
-    const rises = n - 1;
+    const factors = ns.map((n) => Math.pow(1 + pct / 100, n - 1));
+    const rises = ns[ns.length - 1] - 1;
+    const yearsSaid = ns.length > 1 ? `Years ${ns[0]} and ${ns[1]}` : `Year ${ns[0]}`;
+    const both = (vals) => (vals.length > 1 ? `${usd(vals[0])} and ${usd(vals[1])}` : usd(vals[0]));
     const tail = `A term longer than a year rises ${pct}% a year after its first, worked out on the first year's price; a one-year term has no rise, and cancelling stops the bills with no fee for leaving early.`;
-    if (!state || !state.sites.length || (state.sites.some((x) => x.n === null) && !state.sites.every((x) => x.n === null)) || state.yearly) {
-      const g = Number(fig(F.restaurantPrice, "149"));
-      return [`**Year ${n} of a ${term}-year agreement is the first year's price plus ${pct}% for each year after the first (${rises} ${rises === 1 ? "rise" : "rises"}):** Growth's ${usd(g)} a month a location becomes ${usd(round2(g * factor))}.`,
+    const allNull = state && state.sites.length && state.sites.every((x) => x.n === null);
+    if (!state || !state.sites.length || (state.sites.some((x) => x.n === null) && !allNull) || state.yearly) {
+      const care = allNull && state.sites.every((x) => x.kind === PHARM33);
+      const g = care ? Number(fig(F.pharmacyPrice, "199")) : Number(fig(F.restaurantPrice, "149"));
+      const who = care ? `A pharmacy's ${usd(g)} a month` : `Growth's ${usd(g)} a month a location`;
+      if (ns.length > 1) {
+        return [`**${yearsSaid} of a ${term}-year agreement: ${both(factors.map((f) => round2(g * f)))} a month.** ${who} in the first year, up ${pct}% for each year after it.`,
+          `${tail} Say the fridges or freezers at each location for your figure. [See all prices](/pricing)`].join("\n\n");
+      }
+      return [`**Year ${ns[0]} of a ${term}-year agreement is the first year's price plus ${pct}% for each year after the first (${rises} ${rises === 1 ? "rise" : "rises"}):** ${who} becomes ${usd(round2(g * factors[0]))}.`,
         `${tail} Say the locations and the fridges or freezers at each for your figure. [See all prices](/pricing)`].join("\n\n");
     }
     const p = price33(state);
-    const v = round2(p.monthly * factor);
-    return [`**Year ${n} of a ${term}-year agreement: ${usd(v)} a month** for ${lead33(state, null)}: ${usd(p.monthly)} a month in the first year (${p.plan === "starter" ? "Starter" : "Growth"}), up ${pct}% a year after it (${rises} ${rises === 1 ? "rise" : "rises"}).`,
+    const vals = factors.map((f) => round2(p.monthly * f));
+    return [`**${yearsSaid} of a ${term}-year agreement: ${both(vals)} a month** for ${lead33(state, null)}: ${usd(p.monthly)} a month in the first year (${p.plan === "starter" ? "Starter" : "Growth"}), up ${pct}% a year after it (${rises} ${rises === 1 ? "rise" : "rises"}).`,
       `${tail} [Work out your price](${calcLink33(state)})`].join("\n\n");
   }
   // 3.64.0: "what will we pay in year 3", "year 3 if we signed for 3 years", "was zahlen wir im dritten Jahr" on the
@@ -13462,6 +15581,7 @@
   function forget38() {
     deNoted39 = false; checkNoted39 = false; refused39 = false; biz40 = null;
     est33 = null; fig33 = null; last38 = null; lost38 = false; trade36Now = null; noted33 = null; rateAsked36 = false;
+    try { g42 = null; lost42 = false; read42 = null; unit42 = "fridge"; } catch (_) { /* not yet */ }
     try { lastTopic = null; } catch (_) { /* not yet */ }
     Object.keys(memory).forEach((key) => { memory[key] = key === "text" ? "" : null; });
   }
@@ -14106,6 +16226,55 @@
     const each = all.slice(0, 6).map((i) => `${i.number || i.invoice_id}, ${usd(Number(i.total_usd) || 0)} on ${dayWords(i.issued_at)}${i.state === "paid" ? ", paid" : `, ${words(i.state || "open")}`}`);
     return `**Since you joined you've been invoiced ${usd(total)} in all: ${count(all.length, "invoice")}** (${each.join("; ")}${all.length > 6 ? "; and more" : ""}).${due.length ? ` ${count(due.length, "invoice")} not paid yet.` : " All of it is paid."} [Open your bills](${BILLS_HERE})`;
   }
+  // ---- 3.65.0: the owner's own facts, from the data Pilot already has (owner42)
+  //
+  // "remind me what we're charged each month" (the subscription's monthly total), "what would we pay with the Kitchen
+  // Safety Bundle added" (the bundle's price a location, server fact bundle-price, times the account's locations),
+  // "who signed our agreement" (the agreement's signed_by, GET /api/contracts) and "what PO number is on our invoice"
+  // (its purchase_order) were misses or a repeat of the last bill. Only on the owner's own pages; never a guess:
+  // a fact Pilot can't see says where it is.
+  function owner42(raw) {
+    if (!(ownPage && signedIn())) return null;
+    const t = String(raw || "").toLowerCase().replace(/[’`]/g, "'");
+    const dd = own();
+    if (!dd) return null;
+    const money = onConsole ? "the **Money** tab" : "the console's **Money** tab";
+    const sub = dd.subscription || {};
+    const monthly = Number(sub.monthly_total_usd);
+    const c = contract34();
+    if (/\b(?:who|which person|whose name)\b[^?]*\b(?:signed|sign)\b[^?]*\b(?:agreement|contract|deal|plan|subscription)\b|\bsigned (?:off )?by\b[^?]*\b(?:agreement|contract)\b|\b(?:agreement|contract)\b[^?]*\bsigned by\b/.test(t)) {
+      if (!c) return `**Pilot can't see your agreement on this page, so it won't guess who signed it.** It is under **Your agreement** on ${money}. [Open your bills](${BILLS_HERE})`;
+      const who = String(c.signed_by || "").trim();
+      if (!who) return `**Your agreement doesn't record who signed it.** Its dates and terms are under **Your agreement** on ${money}. [Open your bills](${BILLS_HERE})`;
+      return `**${who} signed your agreement**${c.started_at && Number.isFinite(Date.parse(c.started_at)) ? `, which started on ${dayWords(c.started_at)}` : ""}. It is under **Your agreement** on ${money}. [Open your bills](${BILLS_HERE})`;
+    }
+    if (/\b(?:po|p\.o\.|purchase[- ]order)\b(?:\s+(?:number|no\.?|#|ref(?:erence)?))?/.test(t) && /\b(?:what|which|our|my|the|is|on)\b/.test(t)) {
+      const b = billsNow();
+      const inv = b && b.ledger && Array.isArray(b.ledger.invoices) ? b.ledger.invoices.find((x) => x && x.purchase_order) : null;
+      const po = String((c && c.purchase_order) || (inv && inv.purchase_order) || "").trim();
+      if (!c && !inv) return `**Pilot can't see your agreement or bills on this page, so it won't guess the PO number.** It is under **Your agreement** on ${money}. [Open your bills](${BILLS_HERE})`;
+      if (!po) return `**No PO number is on your agreement.** To have one printed on your bills, ask support to add it to your agreement. [Open your bills](${BILLS_HERE})`;
+      return `**Your PO number is ${po}.** It is on your agreement and printed on each bill (the PO line). [Open your bills](${BILLS_HERE})`;
+    }
+    if (/\bkitchen safety bundle\b|\bomniarmor bundle\b/.test(t) && /\b(?:how much|pay|cost|costs|price|total|bill|add(?:ed|ing)?|with)\b/.test(t)) {
+      const per = Number(fig(F.bundlePrice, ""));
+      const locs = (Array.isArray(sub.line_items) ? sub.line_items : []).filter((x) => x && x.unit === "location").reduce((n, x) => n + (Number(x.units) || 0), 0)
+        || (Array.isArray(dd.sites) ? dd.sites.length : 0);
+      if (onTrialNow()) return `**The Kitchen Safety Bundle is free on the trial, like everything else.** After it, it is billed for each location while the connection is on. [See all prices](/pricing)`;
+      if (!Number.isFinite(per) || per <= 0 || !Number.isFinite(monthly) || !locs) return null;
+      const add = round2(per * locs);
+      return [`**With the Kitchen Safety Bundle: ${usd(round2(monthly + add))} a month.** Your ${usd(monthly)} now, plus ${usd(per)} a month for each of your ${locs} location${locs === 1 ? "" : "s"} (${usd(add)}).`,
+        `It is billed while the connection is switched on, so taking it off stops it. [Open your bills](${BILLS_HERE})`].join("\n\n");
+    }
+    if (/\b(?:remind me|tell me|what(?:'s| is| are)?|how much)\b[^?]*\b(?:we|i|us)(?:'re| are| am|'m)?\s+(?:being\s+)?charged\b[^?]*\b(?:each|a|per|every|by the|monthly|month)\b|\bour (?:monthly )?(?:charge|subscription cost)\b/.test(t)
+      && !/\b(?:if|would|could|suppose|add(?:ed|ing)?|more|extra|another|bundle|year(?:ly)?|annual\w*)\b|\d/.test(t)) {
+      if (onTrialNow()) return null;
+      if (!Number.isFinite(monthly) || monthly <= 0) return null;
+      const what = (Array.isArray(sub.line_items) ? sub.line_items : []).map((x) => x && x.description).filter(Boolean).join("; ");
+      return `**You're charged ${usd(monthly)} a month**: ${words(sub.plan_name) || "your plan"}${what ? `, ${what}` : ""}. Bills and the plan are on ${money}. [Open your bills](${BILLS_HERE})`;
+    }
+    return null;
+  }
   // 3.64.0: the owner's own wordings: "when does it roll over" is the renewal; "how long have we been customers",
   // "when did we join" is the agreement's start; "the grand total so far" is every invoice; "who's after Priya".
   const rollOver41 = (t) => ownPage && signedIn() && /\broll(?:s|ing|ed)?\s+over\b/i.test(t) && /\bwhen\b|\bwhat (?:date|day)\b|\bwhich (?:date|day)\b|\bdate\b|\bhow (?:long|soon)\b/i.test(t)
@@ -14138,6 +16307,8 @@
     [rollOver41, "renew41"],
     [start41, "start41"],
     [after41, "oncall"],
+    // 3.65.0: the owner's own facts Pilot had and missed (owner42).
+    [(t) => Boolean(owner42(t)), "owner42"],
   ];
   const R40_OWN_PHRASES = [
     [termLeft40, "termleft40"],
@@ -15454,13 +17625,6 @@
     // 3.59.0: one hotel (or school) with several kitchens is one location; a dentist's or vet's price says it is the pharmacy rate.
     let kitchen38 = false;
     try { const was38 = got; got = kitchens36(typed, got); kitchen38 = got !== was38; got = practice36(typed, got); } catch (_) { /* never in an answer's way */ }
-    // 3.64.0: the estimates a follow-up can build on, as they were before this answer (qty41).
-    let prevs41 = [];
-    try {
-      const own41 = ownPage && signedIn() ? own33() : null;
-      prevs41 = [last38, est33 ? { sites: est33.sites.map((x) => ({ n: x.n, kind: x.kind })) } : null, own41 && own41.sites && own41.sites.length ? { sites: own41.sites.map((x) => ({ n: x.n, kind: x.kind })) } : null]
-        .filter(Boolean).map((p) => ({ sites: p.sites.map((x) => ({ ...x })) }));
-    } catch (_) { prevs41 = []; }
     // 3.61.0: the price guard, last of all: every number placed, the estate and the figure worked out again (guard38).
     try {
       const raw38 = asking && asking.raw ? asking.raw : typed;
@@ -15482,20 +17646,32 @@
     // 3.63.0: the last gate: a flat plan price only for a business the sector data prices flat (flat40).
     try {
       const raw40 = asking && asking.raw ? asking.raw : typed;
-      got = flat40(raw40, got, { ownBill: /^\*\*Your bill/.test(String(got || "")), info: ["chainown", "billyear", "discounts", "readsday", "signal", "upfront", "yearend", "pricerise", "charity", "trialdate39", "renewdate39", "monthleft39", "surgeries39"].includes(lastTopic) || (ownPage && signedIn() && !/\b(?:if|what if|would|suppose|imagine)\b/i.test(String(raw40 || "")) && /\b(?:my|our|we|us)\b/i.test(String(raw40 || ""))) });
+      got = flat40(raw40, got, { ownBill: /^\*\*Your bill/.test(String(got || "")), info: ["chainown", "billyear", "discounts", "readsday", "signal", "upfront", "yearend", "pricerise", "charity", "trialdate39", "renewdate39", "monthleft39", "surgeries39", "owner42"].includes(lastTopic) || (ownPage && signedIn() && !/\b(?:if|what if|would|suppose|imagine)\b/i.test(String(raw40 || "")) && /\b(?:my|our|we|us)\b/i.test(String(raw40 || ""))) });
     } catch (_) { /* never in an answer's way */ }
-    // 3.64.0: every quantity said is in the estimate the answer priced, or no figure (qty41).
+    // 3.65.0: the last gate: a figure only for a message read whole, and the estate it says (gate42).
     try {
-      const raw41 = asking && asking.raw ? asking.raw : typed;
-      if (!(ownPage && signedIn())) got = mixed41(raw41, got);
-      got = qty41(raw41, got, prevs41, { info: ["chainown", "billyear", "discounts", "readsday", "signal", "upfront", "yearend", "pricerise", "charity", "trialdate39", "renewdate39", "monthleft39", "surgeries39"].includes(lastTopic) || /^\*\*Your bill/.test(String(got || "")) });
-    } catch (_) { /* never in an answer's way */ }
+      const raw42 = asking && asking.raw ? asking.raw : typed;
+      if (!(ownPage && signedIn())) got = mixed41(raw42, got);
+      const info42 = ["chainown", "billyear", "discounts", "readsday", "signal", "yearend", "charity", "trialdate39", "renewdate39", "monthleft39", "surgeries39", "owner42", "sensors", "sensorprice"].includes(lastTopic);
+      if (!info42) got = gate42(raw42, got, { ownBill: /^\*\*Your bill/.test(String(got || "")) });
+      else read42 = null;
+      // "How much would we save by paying yearly" compares the two ways; it doesn't switch the estimate to yearly, so
+      // a later "open a location in Leeds" is by the month.
+      if (g42 && /^\*\*Paying yearly would save\b/.test(String(got || ""))) g42 = { ...g42, yearly: false };
+    } catch (_) {
+      // The gate failed: a figure it couldn't check is not given (it fails closed).
+      read42 = null;
+      try {
+        const h42 = typeof got === "string" ? got.split("\n\n")[0] : "";
+        if (/\$\d/.test(h42) && !FLAT_HEAD40.test(h42) && !HANDOFF39.test(h42)) { est33 = null; fig33 = null; last38 = null; g42 = null; got = handoff42({ why: "shape" }); }
+      } catch (_e) { got = NOT_LOADED; }
+    }
     // 3.62.0: a hand-off keeps no estimate to build on: a reading Pilot refused never becomes the base for a later
     // "with 10% tax" ("3 bubble tea shops..." handed off, then "what's that with 10% tax" taxed the refused $59).
     // And the next message that says no count of its own ("and if we pay yearly" after "Which kind of business is the
     // tebtebes?") gets no figure from words the refused question left behind.
     try {
-      if (typeof got === "string" && refused39 && !(ownPage && signedIn()) && /\$\d/.test(got.split("\n\n")[0]) && (!/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|single|dozen|couple)\b/i.test(String(typed || ""))
+      if (typeof got === "string" && refused39 && !fresh42 && !(ownPage && signedIn()) && /\$\d/.test(got.split("\n\n")[0]) && (!/\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|single|dozen|couple)\b/i.test(String(typed || ""))
         && /^\s*(?:(?:ok(?:ay)?|so|right)[,\s]+)?(?:and|und|plus|with|mit|if|what if|then|also|paid|paying|yearly|annually|monthly|per|a)\b/i.test(String(typed || ""))
         // "and another one with 14 fridges": an addition to an estate Pilot never had.
         || /\b(?:another|more|add|adding|extra|also|too|as well|instead|of them|them|those|these|the other|the rest|weitere?n?|noch)\b/i.test(String(typed || "")))) {
@@ -15503,7 +17679,7 @@
       }
     } catch (_) { /* never in an answer's way */ }
     try { refused39 = typeof got === "string" && HANDOFF39.test(got.split("\n\n")[0]); } catch (_) { refused39 = false; }
-    try { if (typeof got === "string" && HANDOFF39.test(got.split("\n\n")[0])) { est33 = null; fig33 = null; last38 = null; lost38 = true; } } catch (_) { /* never in an answer's way */ }
+    try { if (typeof got === "string" && HANDOFF39.test(got.split("\n\n")[0])) { est33 = null; fig33 = null; last38 = null; lost38 = true; g42 = null; read42 = null; } } catch (_) { /* never in an answer's way */ }
     // 3.57.0: a question asked in German is answered in English, and says so.
     // 3.59.0: said only of what Pilot really reads (GERMAN_PHRASES36, GERMAN_WORDS34), and not under a miss.
     // 3.62.0: once a chat, not under every answer.
@@ -15526,7 +17702,11 @@
     const start = (x) => (keepYes ? x : plainStart(typed, x));
     // 3.56.0: the scale asked for as the question was read ("convert that to celsius" after a unit is that unit in °C).
     const readAs = asking && sameLabel(asking.raw, typed) && /\bin (?:celsius|centigrade|c|°c|degrees c|fahrenheit|f|°f|degrees f)\b/i.test(asking.text) ? asking.text : typed;
-    return got && typeof got.then === "function" ? got.then((x) => inScale(noPitch(start(x)), readAs)) : inScale(noPitch(start(got)), readAs);
+    // 3.65.0: a priced answer starts with how the message was read, so a misreading is visible.
+    const reading = read42;
+    read42 = null;
+    const lead42 = (x) => (reading && typeof x === "string" && /\$\d/.test(x.split("\n\n")[0]) ? `${reading}\n\n${x}` : x);
+    return got && typeof got.then === "function" ? got.then((x) => lead42(inScale(noPitch(start(x)), readAs))) : lead42(inScale(noPitch(start(got)), readAs));
   };
   // Nobody signed in is told to start the free trial or sign up (3.49.0):
   // a paying owner on /pricing or /help was. Every answer passes here.

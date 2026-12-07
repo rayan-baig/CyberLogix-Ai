@@ -289,8 +289,10 @@ def test_a_count_of_places_that_could_not_be_read_is_handed_off_not_dropped():
         noun = q.split()[3]
         head = lead(said["text"])
         # 3.63.0: a business Pilot can't place ("glorbs") is asked which kind it is, never priced flat (round 40).
+        # 3.65.0: the ask-back is only for a place or trade word; "glorbs" is neither, so it is handed off, named,
+        # with no figure (round 42).
         if noun == "glorbs":
-            assert head.startswith("**Which kind of business is the glorbs?**") and "$" not in head, (q, head)
+            assert HANDOFF.search(head) and "glorbs" in said["text"] and "$" not in said["text"].split("price calculator")[0], (q, head)
             continue
         assert HANDOFF.search(head) or f"{money(monthly([m] * n))} a month" in head, (q, head)
 

@@ -6977,6 +6977,11 @@ function renderFirstDay(fd) {
     return `<button class="btn btn-sm btn-go" type="button" data-go="${esc(step.key)}">${
       esc(GO_LABEL[step.key] || "Do it")}</button>`;
   };
+  // 3.65.0: on the one line, "Send a test" stays in reach until it is done, whichever step is next, so the test
+  // alert never goes out of sight before all four are ticked. One button: the line fits a phone.
+  const act = $("first-day-act");
+  const testStep = fd.steps.find((step) => step.key === "test" && !step.done);
+  if (act) act.innerHTML = line && testStep ? actions(testStep) : "";
   $("first-day-list").innerHTML = fd.steps.map((step) => `
     <li class="${step.done ? "is-done" : ""}">
       <span class="tick" aria-hidden="true">${step.done ? "&#10003;" : ""}</span>

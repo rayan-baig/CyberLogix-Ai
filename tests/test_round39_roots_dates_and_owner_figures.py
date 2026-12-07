@@ -155,7 +155,9 @@ def test_a_hand_off_forgets_the_estimate_so_a_tax_after_it_has_no_figure():
 def test_a_follow_up_to_a_business_pilot_could_not_place_gets_no_figure():
     a, b = _ask([{"at": "v", "turns": ["we run two tebtebes, ten fridges in each, how much?", "and if we pay yearly"]},
                  {"at": "p", "turns": ["I own four velmibs, five fridges in each", "what if 3 of them have 5", "and another one with 14 fridges"]}])
-    assert "Which kind of business" in lead(a[0]["text"]), a[0]
+    # 3.65.0: "tebtebes" is no place or trade head noun, so it is handed off, not asked back ("Which kind of business"
+    # is asked only for a place or trade head noun).
+    assert HANDOFF.search(lead(a[0]["text"])) and not FIGURE.search(lead(a[0]["text"])), a[0]
     assert not FIGURE.search(lead(a[1]["text"])), a[1]
     assert not FIGURE.search(lead(b[2]["text"])), b[2]
 
@@ -263,7 +265,8 @@ def test_the_own_pass_confident_wrong_answers_are_right_or_honest():
         {"at": "p", "turns": ["three cafes, 2 fridges at each", "swap one cafe for a pharmacy"]},
         {"at": "p", "turns": ["how much for 2025 fridges"]},
     ])
-    assert "Which kind of business" in lead(a[0]["text"]) and "$59" not in lead(a[0]["text"]), a[0]
+    # 3.65.0: a yoga studio is plainly no food place, so it gets its quote rather than an ask-back.
+    assert ("Which kind of business" in lead(a[0]["text"]) or "by quote" in lead(a[0]["text"])) and "$59" not in lead(a[0]["text"]), a[0]
     assert "$59 a month" not in lead(b[0]["text"]), b[0]
     assert "no yearly rise" in lead(c[0]["text"]) and "$469.35" not in c[0]["text"], c[0]
     assert "2028 costs $447 a month" in lead(c[1]["text"]), c[1]

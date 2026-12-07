@@ -48,7 +48,9 @@
       <a class="btn btn-sm" href="/console">Sign in</a>
     </nav>
   </header>
-  <main id="page"><p class="sub">Loading&hellip;</p></main>
+  <!-- 3.65.0: the page's own links are in the HTML (the index lists every industry and trade), so the page works
+       and is read before industry.js draws it. -->
+  <main id="page">%%PAGE_LINKS%%</main>
 </div>
 
 <script src="/static/circuit.js"></script>

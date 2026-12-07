@@ -1488,9 +1488,12 @@ test("3.38.0: '3 restaurants with about 8 fridges each' is 24 fridges across 3, 
       assert.match(chat.send(words).text || "(missed)", /^\*\*24 fridges across 3 locations: Growth, \$447 a month\*\*/, `${pathname}: ${words}`);
       await chat.tick();
     }
-    // A total over the places: 20 over 3 is $447 only if none is past 10 (3.62.0: it could be 18, 1 and 1), so
-    // "from $447", with what changes it; never one split nobody gave.
-    assert.match(chat.send("how much for 20 fridges across 3 restaurants").text || "", /^\*\*20 fridges or freezers across 3 locations: Growth, from \$447 a month\.\*\*/);
+    // A total over the places: 20 over 3 is $447 only if none is past 10 (3.62.0: it could be 18, 1 and 1). 3.65.0:
+    // a total shared out fits no price template, so no figure at all, not even "from $447": the plan the total
+    // decides, and a request for the split.
+    const total = chat.send("how much for 20 fridges across 3 restaurants").text || "";
+    assert.match(total, /^\*\*20 fridges or freezers in all is within Growth; the price depends on how they are split, so I won't guess a figure\.\*\*/);
+    assert.doesNotMatch(total, /\$\d/);
     await chat.tick();
     // 12 at each of 2 is 2 past the allowance at each.
     assert.match(chat.send("2 restaurants with 12 fridges each, how much?").text || "", /^\*\*24 fridges across 2 locations: Growth, \$358 a month\*\*/);
@@ -5628,7 +5631,8 @@ const ROUND28 = [
   ["we're a pub with a beer cellar and 2 fridges, which plan", "nonfridge|quote|plan", /^Starter: up to 3 units, so 2 fridges plus the cellar fits/],
   ["pub with a cellar and two fridges, which plan do we need", "nonfridge|quote|plan", /^Starter: up to 3 units/],
   ["i manage a pub, how many sensors can i have for the beer cellar on the cheap plan", "nonfridge|starter|cheapest", /^Starter: up to 3 units/],
-  ["a wine cellar and 3 fridges, what plan", "nonfridge|quote|plan", /^Growth/],
+  // 3.65.0: a wine cellar with no flat business named is Fine Wine & Art Storage, priced by quote (owner's sectors).
+  ["a wine cellar and 3 fridges, what plan", "nonfridge|quote|plan", /^A wine cellar is priced by quote/],
   ["how many fridges on the cheap plan", "starter|cheapest|plan", /^Starter: up to 3/],
   ["how many units can i have on starter", "starter|cheapest|plan|usage", /up to 3/],
   // A chain's discount.
@@ -5836,7 +5840,8 @@ test("3.51.0: the reviewer's misses and wrong answers are put right, true to the
     assert.match((await ask(o(), "what are the limits on our units")).text, /^\*\*Your 20 units are on \d limits\*\*/);
     // 3. Direct answers first.
     assert.match((await ask(t(), "we're a pub with a beer cellar and 2 fridges, which plan")).text, /^\*\*Starter: up to 3 units, so 2 fridges plus the cellar fits\.\*\*/);
-    assert.match((await ask(v(), "a wine cellar and 3 fridges, what plan")).text, /^\*\*Growth: Starter stops at 3 units, and 3 fridges plus the cellar is 4\.\*\*/);
+    // 3.65.0: a wine cellar on its own is Fine Wine & Art Storage, which the sector data prices by quote.
+    assert.match((await ask(v(), "a wine cellar and 3 fridges, what plan")).text, /^\*\*A wine cellar is priced by quote, so I won't give it a plan price\.\*\*/);
     assert.match((await ask(v(), "do restaurants with 3 locations get a discount")).text, /^\*\*No, the chain discount starts at 5 locations\.\*\* 3 locations on Growth are \$447 a month/);
     assert.match((await ask(v(), "do you give a discount for 6 restaurants")).text, /^\*\*Yes: 6 locations get the chain discount, 10% off each location's price: \$804\.60 a month\.\*\*/);
     const spain = await ask(t(), "can it text my head chef in Spain too, his number is +34 612 345 678");
@@ -5969,7 +5974,7 @@ const UNSEEN28 = [
   ["how many fridges at old mill", LOC],
   // Direct answers first.
   ["a pub with a beer cellar and 1 fridge, which plan do we need", "nonfridge|quote|plan", /^Starter: up to 3 units/],
-  ["wine cellar plus 4 fridges, what plan", "nonfridge|quote|plan", /^Growth/],
+  ["wine cellar plus 4 fridges, what plan", "nonfridge|quote|plan", /^A wine cellar is priced by quote/],
   ["do 4 restaurants get a discount", "quote", /^No, the chain discount starts at 5 locations/],
   ["is there a discount for 8 sites", "quote", /^Yes/], ["do groups of restaurants get a discount", "quote", /5 locations/],
   ["how many units can i have on the cheapest plan", "starter|cheapest|plan", /up to 3/], ["how many sites can starter have", "plan|starter", /^Starter: up to 3 units, at one location/],
