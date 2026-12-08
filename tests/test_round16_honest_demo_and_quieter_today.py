@@ -211,7 +211,9 @@ def test_the_front_page_picture_has_no_repeated_heading():
     from PIL import Image
 
     picture = Image.open(STATIC / "hero-today.webp")
-    assert picture.size == (480, 878)
+    # 3.70.0: a taller phone (390 x 844, at 2x, made 480 wide), so the
+    # alert's "I'm on it" is on the screen the 3D hero taps it on.
+    assert picture.size == (480, 1039)
     assert (STATIC / "hero-today.webp").stat().st_size < 60_000
 
 

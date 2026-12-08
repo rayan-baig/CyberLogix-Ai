@@ -20298,6 +20298,9 @@
       // aside to its handle at the screen's edge.
       .concat(path === "/demo" ? [".card", ".demo-verdict"] : [])
       .concat(onConsole ? [".tile"] : [])
+      // 3.70.0: the front page's glass fridge and the phone beside it, the
+      // product's signature picture: the robot never sits over them.
+      .concat(path === "/" ? [".kryo-box"] : [])
       // 3.52.0: at 375px the robot sat over the Money tab's "What you pay"
       // header. Listed, it keeps off the header and its note.
       .concat(onConsole ? ["#find-subscription .card-head"] : [])

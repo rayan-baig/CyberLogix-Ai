@@ -1255,7 +1255,8 @@ function render(d, health) {
   const calm = smallAccount(d) && !state.wall;
   $("tiles").innerHTML = [
     tile(`${Noun(2)} online`, `${s.sensors_online}`,
-         `of ${s.sensors_total} under watch`),
+         `of ${s.sensors_total} under watch`,
+         s.sensors_total ? s.sensors_online / s.sensors_total : null),
     tile("Out of range now", `${s.sensors_breaching}`,
          s.sensors_breaching
            ? `${noun(s.sensors_breaching)} too warm or cold`
@@ -1272,7 +1273,8 @@ function render(d, health) {
     tile("Readings in range",
          s.compliance_ready && s.compliance_percent !== null ? `${s.compliance_percent}%` : "—",
          s.compliance_ready ? inRangeNote(s)
-           : `shown after ${s.compliance_after_hours || 24} hours of readings`),
+           : `shown after ${s.compliance_after_hours || 24} hours of readings`,
+         s.compliance_ready && s.compliance_percent !== null ? Number(s.compliance_percent) / 100 : null),
     calm && !s.low_battery ? "" :
     tile("Flat batteries", `${s.low_battery ?? 0}`,
          s.low_battery ? "replace before they go dark" : "all healthy"),
@@ -1561,15 +1563,26 @@ function openAlertsNote(s) {
   return parts.length ? parts.join(" · ") : "none right now";
 }
 
-function tile(label, value, foot) {
+function tile(label, value, foot, share) {
   // data-to lets the figure count up after paint. A number that snaps
   // reads as a page reloading; one that settles reads as an instrument.
   // "6,723" counts up too, and lands with its comma (3.38.0).
   const numeric = typeof value === "string" && /^[0-9.,]+%?$/.test(value);
-  return `<div class="tile"><div class="tile-label">${esc(label)}</div>`
-       + `<div class="tile-value"${numeric ? ` data-to="${esc(value)}"` : ""}>`
+  return `<div class="tile${share != null ? " has-ring" : ""}"><div class="tile-label">${esc(label)}</div>`
+       + `<div class="tile-value"${numeric ? ` data-to="${esc(value)}" data-key="${esc(label)}"` : ""}>`
        + `${numeric ? "" : esc(value)}</div>`
-       + `<div class="tile-foot">${esc(foot)}</div></div>`;
+       + `<div class="tile-foot">${esc(foot)}</div>${tileRing(label, share)}</div>`;
+}
+
+/* A share as a ring in the tile's corner (3.70.0): how many units are
+   online, how many readings were in range. Decorative, the figure beside
+   it says it; console-fx.js fills it once, the first time it is shown. */
+function tileRing(label, share) {
+  if (share == null || !isFinite(share)) return "";
+  const part = Math.max(0, Math.min(100, share * 100)).toFixed(1);
+  return `<svg class="tile-ring" data-ring="${esc(label)}" viewBox="0 0 40 40" aria-hidden="true" focusable="false">`
+       + `<circle class="tile-ring-track" cx="20" cy="20" r="16" pathLength="100"></circle>`
+       + `<circle class="tile-ring-fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${part} 100"></circle></svg>`;
 }
 
 /* The summary tiles in rows of even length (3.38.0): as many to a row as
@@ -1641,15 +1654,24 @@ if (typeof ResizeObserver === "function" && $("tiles")) {
 
 /* Count a figure up to its value over about half a second. Skipped
    outright for anyone who has asked for reduced motion. */
+/* 3.70.0: once. The tiles are redrawn on every poll, and a figure that
+   counted up from nothing every twenty seconds read as a page reloading;
+   now a figure counts up the first time it is shown and after that only
+   when it changes, from the figure it was. */
+const shownFigures = new Map();
 function animateFigures(root) {
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   root.querySelectorAll("[data-to]").forEach((el) => {
     const raw = el.dataset.to;
+    const key = el.dataset.key || "";
+    const before = key ? shownFigures.get(key) : undefined;
+    if (key) shownFigures.set(key, raw);
     const suffix = raw.endsWith("%") ? "%" : "";
     const grouped = raw.includes(",");
     const target = parseFloat(raw.replace(/,/g, ""));
     if (!isFinite(target)) { el.textContent = raw; return; }
-    if (reduced || target === 0) { el.textContent = raw; return; }
+    if (reduced || target === 0 || before === raw) { el.textContent = raw; return; }
+    const from = before === undefined ? 0 : parseFloat(String(before).replace(/,/g, ""));
 
     const decimals = (raw.split(".")[1] || "").replace("%", "").length;
     const started = performance.now();
@@ -1658,8 +1680,9 @@ function animateFigures(root) {
       const t = Math.min(1, (now - started) / DURATION);
       // Ease out, so it decelerates into the figure rather than stopping.
       const eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = (grouped ? Math.round(target * eased).toLocaleString("en-US")
-        : (target * eased).toFixed(decimals)) + suffix;
+      const at = (isFinite(from) ? from : 0) + (target - (isFinite(from) ? from : 0)) * eased;
+      el.textContent = (grouped ? Math.round(at).toLocaleString("en-US")
+        : at.toFixed(decimals)) + suffix;
       if (t < 1) requestAnimationFrame(step);
       else el.textContent = raw;
     };

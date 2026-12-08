@@ -34,7 +34,10 @@
 <script src="/static/circuit.js" defer></script>
 <script src="/static/signedin.js" defer></script>
 <script src="/static/motion.js" defer></script>
+<script src="/static/kryo-stage.js" defer></script>
+<script src="/static/gx-pages.js" defer></script>
 <link rel="stylesheet" href="/static/landing.css">
+<link rel="stylesheet" href="/static/gx.css">
 <link rel="stylesheet" href="/static/utilities.css">
 </head>
 <body>
@@ -77,7 +80,7 @@
 
 <!-- ============================== HERO ============================== -->
 <section class="hero">
-  <div class="wrap hero-inner">
+  <div class="wrap hero-inner has-stage">
     <p class="kicker">Temperature alarms that wake somebody up</p>
     <h1>A freezer fails at two.<br>
         Nobody finds out until <em>seven</em>.</h1>
@@ -109,12 +112,29 @@
       the alert happen. No sign-up.</p>
     <!-- What it looks like (3.33.0): a real screenshot of the Today screen
          on a phone, taken from the app with pretend data, beside "See it
-         live". Labelled as an example. -->
-    <figure class="hero-shot">
-      <a class="hero-shot-frame" href="/demo" aria-label="See it live: the demo">
-        <img src="/static/hero-today.webp" width="480" height="878" decoding="async"
-             alt="Example of the Today screen on a phone, with pretend data: An alert needs you now. Walk-in fridge is too warm, with I'm on it and It's fixed buttons.">
-      </a>
+         live". Labelled as an example.
+         3.70.0: beside a glass fridge, the product's signature object. The
+         still picture (kryo-poster) is the 3D scene rendered once, in the
+         box the canvas takes; kryo-stage.js swaps in the live scene after
+         the first paint, and never for reduced motion, Save-Data or a small
+         device. The canvas is decorative; the alt text says what the
+         picture shows. -->
+    <figure class="hero-shot kryo-stage" id="kryo-stage" data-module="/static/kryo-hero.js">
+      <div class="kryo-box">
+        <img class="kryo-poster" src="/static/gx/kryo-poster-560.webp"
+             srcset="/static/gx/kryo-poster-560.webp 560w, /static/gx/kryo-poster-1000.webp 1000w"
+             sizes="(min-width: 960px) 470px, 340px" width="560" height="627" alt="" aria-hidden="true">
+        <div class="kryo-phone">
+          <a class="hero-shot-frame kryo-phone-frame gx-handset" href="/demo" aria-label="See it live: the demo">
+            <span class="gx-screen">
+              <img src="/static/hero-today.webp" width="480" height="1039" decoding="async"
+                   alt="Example of the Today screen on a phone, with pretend data: An alert needs you now. Prep fridge, bakery is too warm, with I'm on it and It's fixed buttons.">
+              <img class="kryo-ack" data-src="/static/gx/today-ack.webp" width="480" height="1039" alt="" aria-hidden="true">
+              <span class="kryo-tap" aria-hidden="true"></span>
+            </span>
+          </a>
+        </div>
+      </div>
       <figcaption>Example: the Today screen on a phone, with pretend data.</figcaption>
     </figure>
   </div>
@@ -128,6 +148,25 @@
       <p>Most monitoring stops at the message. This keeps going until a
         person says they have it.</p>
     </div>
+    <!-- 3.70.0: the real product, in device frames: the console and the
+         Today screen, screenshots of the demo business (pretend data). They
+         lean a few degrees with the scroll and the pointer (gx-pages.js).
+         Beside the band's heading on a wide screen; left out on a phone,
+         where the hero's phone already shows the Today screen (gx.css). -->
+    <figure class="gx-devices" data-gx-tilt>
+      <div class="gx-tilt">
+        <div class="gx-laptop">
+          <div class="gx-laptop-lid"><img src="/static/gx/shot-console.webp" width="1120" height="700" loading="lazy" decoding="async"
+               alt="Example of the console with pretend data: Needs you now, Commissary / Prep fridge, bakery is 46.5°F, too warm, with I'm on it and It's fixed. Below it, 20 of 20 fridges and freezers online and 99.9% of readings in range."></div>
+          <div class="gx-laptop-base" aria-hidden="true"></div>
+        </div>
+        <div class="gx-float gx-float-phone">
+          <div class="gx-handset"><span class="gx-screen"><img src="/static/hero-today.webp" width="480" height="1039" loading="lazy" decoding="async"
+               alt="Example of the Today screen on a phone with the same alert open, with pretend data."></span></div>
+        </div>
+      </div>
+      <figcaption>Example: the console and the Today screen, with pretend data.</figcaption>
+    </figure>
     <!-- Folded, on a wide screen too (3.61.0): the band's heading says it;
          the four steps are a click away, so the page is shorter. -->
     <details class="more">
@@ -290,6 +329,24 @@
       </div>
     </div>
     </details>
+    <!-- 3.70.0: the paperwork itself, in device frames: an insurance pack
+         and a proof of monitoring report from the demo business. Beside the
+         band's heading on a wide screen; on a phone it shows once "More" is
+         opened, so the page stays as short as the owner asked (gx.css). -->
+    <figure class="gx-devices gx-devices-paper" data-gx-tilt>
+      <div class="gx-tilt">
+        <div class="gx-laptop">
+          <div class="gx-laptop-lid"><img src="/static/gx/shot-pack.webp" width="1120" height="700" loading="lazy" decoding="async"
+               alt="Example of an insurance pack with pretend data: the loss event's summary, when the alert went out, how fast it was acknowledged and what happened to the food."></div>
+          <div class="gx-laptop-base" aria-hidden="true"></div>
+        </div>
+        <div class="gx-float gx-float-tablet">
+          <div class="gx-tablet"><img src="/static/gx/shot-proof.webp" width="1120" height="700" loading="lazy" decoding="async"
+               alt="Example of a proof of monitoring report with pretend data: 20 sensors watched, 100% of the time online, 2 temperature alerts, a typical answer in 7 minutes."></div>
+        </div>
+      </div>
+      <figcaption>Example: an insurance pack and a proof of monitoring report, with pretend data.</figcaption>
+    </figure>
     <p class="controls-limit">
       We are a monitoring service, not an insurer. Whether a report makes a
       difference to your policy is up to your insurer.

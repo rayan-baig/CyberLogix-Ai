@@ -27,13 +27,14 @@
 <link rel="stylesheet" href="/static/theme.css">
 <link rel="stylesheet" href="/static/motion.css">
 <link rel="stylesheet" href="/static/industry.css">
+<link rel="stylesheet" href="/static/gx.css">
 <link rel="stylesheet" href="/static/utilities.css">
 </head>
 <body>
 <canvas id="circuit" class="circuit" aria-hidden="true"></canvas>
 <div class="circuit-veil" aria-hidden="true"></div>
 
-<div class="wrap">
+<div class="wrap has-side">
   <!-- Pricing and Sign in on every size of screen (3.43.0): a phone
        had only "All trades". -->
   <header class="top">
@@ -48,12 +49,21 @@
       <a class="btn btn-sm" href="/console">Sign in</a>
     </nav>
   </header>
+  <!-- 3.70.0: the product's glass fridge, still (a picture of the front
+       page's 3D scene, tools/kryo_poster.py). Beside the column on a wide
+       screen, beside the headline on a phone; decorative. -->
+  <figure class="gx-poster gx-side" data-gx-reveal aria-hidden="true">
+    <img src="/static/gx/kryo-stage-280.webp"
+         srcset="/static/gx/kryo-stage-280.webp 280w, /static/gx/kryo-stage-560.webp 560w"
+         sizes="(min-width: 1240px) 300px, 210px" width="560" height="628" alt="" decoding="async">
+  </figure>
   <main id="page">%%BODY%%</main>
 </div>
 
 <script src="/static/circuit.js"></script>
 <script src="/static/signedin.js" defer></script>
 <script src="/static/motion.js"></script>
+<script src="/static/gx-pages.js" defer></script>
 <!--pilot-->
 </body>
 </html>

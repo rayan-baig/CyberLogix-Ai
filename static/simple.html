@@ -8,7 +8,11 @@
 <title>%%APP_SHORT%% — Today</title>
 <link rel="icon" href="/static/logo-mark.svg">
 <link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/console-fx.css">
 <link rel="stylesheet" href="/static/simple.css">
+<!-- 3.70.0: the light motion (console-fx.js). In the head, deferred, so the
+     page's own script stays the last thing in its body (build_public_demo.py). -->
+<script src="/static/console-fx.js" defer></script>
 </head>
 <body>
 <canvas id="circuit" class="circuit" aria-hidden="true"></canvas>
